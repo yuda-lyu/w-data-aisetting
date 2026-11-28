@@ -3,17 +3,20 @@
 // 對外匯出 fetchYoutubeTranscript(url, options) → { status, ... }（不 reject，失敗以 status:'error' + reason 回傳）
 //
 // 主路徑：自有套件 w-dwload-dlp 之 dwloadSubtitle（不開瀏覽器、不需登入；yt-dlp.exe 由套件依清單校驗後取得，不需全域安裝）
-// 備援路徑：主路徑發生非確定性失敗（限流、連線、需登入等）時，退回 Playwright + 本機 Chrome（專用持久 profile）走 YouTube 自家 UI。
+// 備援路徑：主路徑發生非確定性失敗（限流、連線、需登入等）時，退回本機 Chrome（專用持久 profile，經自有套件 w-playwright 啟動）以 Playwright API 走 YouTube 自家 UI。
+//   瀏覽器一律經 w-playwright 啟動、不直接載入 playwright：它每次啟動帶守門參數（依其 README，Windows 上 Chromium 153 起之真 Chrome 等未帶該參數時，
+//   每啟動一次即以錯誤密碼替目前使用者登入一次，累積即鎖帳號）。
 //   確定性失敗（無字幕、影片不存在、網址無效）不退回，直接回報。
-//   備援採階梯：預設先無頭（不跳視窗）；無頭之非確定性失敗（playwright-error、transcript-empty）才升級為有頭再試一次；
-//   走到備援代表主路徑已非確定性失敗，此時讀不到字幕軌可能是同意畫面或驗證擋住，故 no-captions 也升級；options.escalate=false 則不升級（不能跳視窗之場合）；options.headless=false 則一開始就有頭。
+//   備援預設只用無頭（不跳視窗），失敗即回報。要有頭須明給：options.headless=false（一開始就有頭），或 options.escalate=true（先無頭，
+//   非確定性失敗〔playwright-error、transcript-empty、no-captions〕才升級為有頭再試一次）。有頭不預設啟用：w-playwright 之 README 把有頭列為守門未驗之組合。
+//   no-captions 也列入可升級：走到備援代表主路徑已非確定性失敗，此時讀不到字幕軌可能是同意畫面或驗證擋住。
 //
 // 以下至 import 前為備援路徑之設計說明。
 //
 // Profile 策略：
 //   Chrome 136（2025-04）起，remote debugging（CDP）對「預設 user data directory」一律拒絕生效，
 //   而 Playwright 驅動 Chrome 全靠 CDP，故不能直接掛使用者日常的預設 profile（日常 Chrome 開著時 profile 也被鎖）。
-//   做法：launchPersistentContext 掛專用持久 profile（預設 ~/.w-yt-chrome-profile，可用 options.userDataDir 覆寫），
+//   做法：wpw.launchChromiumPersistent 掛專用持久 profile（預設 ~/.w-yt-chrome-profile，可用 options.userDataDir 覆寫；相對路徑以工作目錄解析為絕對路徑），
 //   首次在開出的視窗手動登入一次 YouTube，登入態即留在此 profile；未登入也能抓一般公開影片的字幕。
 //   本檔拒絕把 userDataDir 指向常見瀏覽器的日常 User Data 目錄（見 _isDailyBrowserDir），使「不讀不寫日常瀏覽資料」成立。
 //
@@ -42,7 +45,10 @@ const MAX_INPUT_LENGTH = 2048
 const DEFAULT_BUTTON_WAIT_MS = 8000  // 等「顯示轉錄稿」按鈕可見（含展開說明）之上限；逾時不致命，改走播放器 CC 路徑
 const BUTTON_ACTION_TIMEOUT_MS = 5000  // 對該按鈕之捲動與點擊用短逾時（Playwright 預設 30 秒）；失敗不致命
 const EXPAND_RETRY_MS = 1500  // 按鈕仍不可見時，每隔此時間再點一次「展開說明」
-const ESCALATE_REASONS = new Set(['playwright-error', 'transcript-empty', 'no-captions'])  // 無頭失敗之原因：升級為有頭再試一次。no-captions 也算：真正沒字幕者主路徑已回 [noSubtitle] 而不會走到備援，這裡多半是頁面被擋
+const ESCALATE_REASONS = new Set(['playwright-error', 'transcript-empty', 'no-captions'])  // 無頭失敗屬此者改有頭可能有用（給 escalate: true 才升級）。no-captions 也算：真正沒字幕者主路徑已回 [noSubtitle] 而不會走到備援，這裡多半是頁面被擋
+// w-playwright 拒絕啟動之錯誤碼 → 回報之 reason。重試或改有頭結果相同，故不重試、不升級（reason 不在 ESCALATE_REASONS）
+const LAUNCH_REFUSALS = { E_BROWSER_MISSING: 'missing-deps', E_PW_VERSION: 'missing-deps', E_ENV: 'launch-refused', E_LOGON_GUARD: 'launch-refused' }
+const SYSTEM_BROWSERS = { chrome: 'Google Chrome', msedge: 'Microsoft Edge' }  // 啟動前以 wpw.findSystemChrome 判定是否安裝之通道
 
 const TRANSCRIPT_BTN_KEYWORDS = ['顯示轉錄稿', '轉錄稿', '顯示文字記錄', 'Show transcript']
 
@@ -203,6 +209,24 @@ async function _tryDwloadDlp(watchUrl, videoId, preferLang, fetchedAt) {
     }
 }
 
+// ---------- 備援路徑：啟動用套件 ----------
+
+// 載入 w-playwright 並確認有備援用到之函數；載不到或版本過舊時 reject
+async function _loadWPlaywright() {
+    let mod
+    try {
+        mod = await import('w-playwright')
+    }
+    catch (err) {
+        throw new Error(`w-playwright not installed (run npm i in the skills root): ${err.code || err.message}`)
+    }
+    const wpw = mod.default || mod
+    if (['launchChromiumPersistent', 'getChromiumLaunchOptions', 'findSystemChrome'].some((k) => typeof wpw?.[k] !== 'function')) {
+        throw new Error('installed w-playwright is too old (run npm i in the skills root)')
+    }
+    return wpw
+}
+
 // ---------- 備援路徑：解析 ----------
 
 // 解析播放器 CC 的 /api/timedtext（fmt=json3）回應為 segments
@@ -339,12 +363,12 @@ function _domTimestampToMs(t) {
  * @param {object} [options]
  * @param {string} [options.language] - 偏好字幕語言（如 'zh-TW', 'en'），未指定則 zh-TW > zh-Hant > zh > en
  * @param {boolean} [options.fallback=true] - false 則主路徑發生非確定性失敗時不退回備援，直接回 reason:'primary-failed'（不開瀏覽器、不建立 profile）
- * @param {boolean} [options.headless=true] - 備援路徑：一開始是否無頭（預設 true，不顯示視窗）；首次登入 YouTube 或除錯時傳 false（一開始就有頭）
- * @param {boolean} [options.escalate=true] - 備援路徑：無頭失敗（reason 為 playwright-error、transcript-empty 或 no-captions）時，是否升級為有頭再試一次（會跳出瀏覽器視窗）。
- *   false 則不升級，無頭失敗即回報（不能跳視窗之場合用）；headless:false 時已是有頭，本選項無作用
- * @param {string} [options.chromeChannel='chrome'] - 備援路徑：playwright launch channel
+ * @param {boolean} [options.headless=true] - 備援路徑：一開始是否無頭（預設 true，不顯示視窗）；首次登入 YouTube 或除錯時傳 false（一開始就有頭；風險見 SKILL.md〈備援路徑〉）
+ * @param {boolean} [options.escalate=false] - 備援路徑：傳布林 true 時，無頭失敗（reason 為 playwright-error、transcript-empty 或 no-captions）會升級為有頭再試一次（會跳出瀏覽器視窗）。
+ *   未給或非布林 true 即不升級，無頭失敗即回報；headless:false 時已是有頭，本選項無作用
+ * @param {string} [options.chromeChannel='chrome'] - 備援路徑：啟動通道（w-playwright 之 channel，如 chrome、msedge）；非其支援之值以 reason:'invalid-option' 拒絕
  * @param {string} [options.userDataDir=~/.w-yt-chrome-profile] - 備援路徑：持久 profile 目錄；首次在此 profile 登入 YouTube 後，後續執行皆帶登入態。
- *   不可指向日常瀏覽器的 User Data 目錄（會以 reason:'invalid-option' 拒絕）
+ *   相對路徑以工作目錄解析。不可指向日常瀏覽器的 User Data 目錄（會以 reason:'invalid-option' 拒絕）
  * @param {number} [options.navigationTimeoutMs=30000] - 備援路徑
  * @param {number} [options.captionsWaitMs=30000] - 備援路徑：等 ytInitialPlayerResponse 的 timeout
  * @param {number} [options.transcriptWaitMs=60000] - 備援路徑：等 transcript 載入的 timeout（含前置廣告播完的時間）
@@ -370,12 +394,13 @@ export async function fetchYoutubeTranscript(url, options = {}) {
     const str = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
     const posInt = (v, def) => (Number.isInteger(v) && v > 0 ? v : def)
     const language = str(opt.language)
-    const userDataDir = str(opt.userDataDir) || path.join(os.homedir(), '.w-yt-chrome-profile')
+    const userDataDir = path.resolve(str(opt.userDataDir) || path.join(os.homedir(), '.w-yt-chrome-profile'))  // 持久設定檔須為絕對路徑
     if (_isDailyBrowserDir(userDataDir)) {
         return { status: 'error', url: watchUrl, videoId, message: 'userDataDir must be a dedicated profile folder, not the daily browser User Data folder', reason: 'invalid-option', fetchedAt, attempts: 0 }
     }
 
     const headless = opt.headless !== false
+    const escalate = opt.escalate === true  // 有頭只在明給時啟用
 
     // 主路徑：w-dwload-dlp——不開瀏覽器、不需登入；確定性失敗直接回報，其餘才退回 Playwright UI
     try {
@@ -389,47 +414,63 @@ export async function fetchYoutubeTranscript(url, options = {}) {
         if (opt.fallback === false) {
             return { status: 'error', url: watchUrl, videoId, message: String(err), reason: 'primary-failed', method: 'w-dwload-dlp', fetchedAt, attempts: 1 }
         }
-        process.stderr.write(`[fetch-youtube-transcript] w-dwload-dlp 路徑失敗（${String(err).split('\n')[0]}），退回 Playwright UI 路徑（${headless ? `背景執行，不顯示視窗${opt.escalate === false ? '；失敗時不升級為有頭' : '；無頭失敗時將升級為有頭模式再試一次'}` : '將開啟瀏覽器視窗'}）\n`)
+        process.stderr.write(`[fetch-youtube-transcript] w-dwload-dlp 路徑失敗（${String(err).split('\n')[0]}），退回 Playwright UI 路徑（${headless ? `背景執行，不顯示視窗${escalate ? '；無頭失敗時將升級為有頭模式再試一次' : ''}` : '將開啟瀏覽器視窗'}）\n`)
     }
 
     // 備援路徑
-    let chromium
+    const fail = (message, reason) => ({ status: 'error', url: watchUrl, videoId, message, reason, fetchedAt, attempts: 0 })  // 未啟動瀏覽器之失敗
+    let wpw
     try {
-        ({ chromium } = await import('playwright'))
+        wpw = await _loadWPlaywright()
     }
-    catch {
-        return { status: 'error', url: watchUrl, videoId, message: 'playwright not installed (run npm i in the skills root)', reason: 'missing-deps', fetchedAt, attempts: 0 }
+    catch (err) {
+        return fail(err.message, 'missing-deps')
+    }
+    const chromeChannel = str(opt.chromeChannel) || 'chrome'
+    // w-playwright 對不支援之 channel 視為未給（改起受管瀏覽器），故先拒絕，不以另一種瀏覽器開此 profile
+    if (wpw.getChromiumLaunchOptions({ channel: chromeChannel }).channel !== chromeChannel) {
+        return fail('chromeChannel is not a channel supported by w-playwright (e.g. chrome, msedge)', 'invalid-option')
+    }
+    const systemName = SYSTEM_BROWSERS[chromeChannel]
+    if (systemName && !wpw.findSystemChrome({ channel: chromeChannel })) {
+        return fail(`${systemName} not found (channel '${chromeChannel}'); install ${systemName} (the fallback does not download a browser for this channel)`, 'missing-deps')
     }
 
     const cfg = {
-        chromium,
+        wpw,
         watchUrl,
         videoId,
         language,
         userDataDir,
         fetchedAt,
-        chromeChannel: str(opt.chromeChannel) || 'chrome',
+        chromeChannel,
         navTimeout: posInt(opt.navigationTimeoutMs, DEFAULT_NAV_TIMEOUT_MS),
         captionsWaitMs: posInt(opt.captionsWaitMs, DEFAULT_CAPTIONS_TIMEOUT_MS),
         transcriptWaitMs: posInt(opt.transcriptWaitMs, DEFAULT_TRANSCRIPT_TIMEOUT_MS),
         buttonWaitMs: posInt(opt.buttonWaitMs, DEFAULT_BUTTON_WAIT_MS),
     }
 
-    // 階梯：先以 headless 指定之模式跑；無頭失敗（ESCALATE_REASONS）才升級為有頭再試一次，其餘直接回報
+    // 先以 headless 指定之模式跑；只有明給 escalate: true 時，無頭失敗（ESCALATE_REASONS）才升級為有頭再試一次，其餘直接回報
     const ladder = []
     let result = await _runBrowserRung(cfg, headless)
     ladder.push({ mode: result.mode, attempts: result.attempts, status: result.status, reason: result.reason || null })
-    if (result.status === 'error' && headless && opt.escalate !== false && ESCALATE_REASONS.has(result.reason)) {
-        process.stderr.write(`[fetch-youtube-transcript] 無頭備援失敗（${result.reason}：${String(result.message).split('\n')[0]}），升級為有頭模式再試一次（會開啟瀏覽器視窗；不想開視窗請加 --no-escalate）\n`)
-        result = await _runBrowserRung(cfg, false)
-        ladder.push({ mode: result.mode, attempts: result.attempts, status: result.status, reason: result.reason || null })
+    if (result.status === 'error' && headless && ESCALATE_REASONS.has(result.reason)) {
+        const why = `${result.reason}：${String(result.message).split('\n')[0]}`
+        if (escalate) {
+            process.stderr.write(`[fetch-youtube-transcript] 無頭備援失敗（${why}），升級為有頭模式再試一次（會開啟瀏覽器視窗）\n`)
+            result = await _runBrowserRung(cfg, false)
+            ladder.push({ mode: result.mode, attempts: result.attempts, status: result.status, reason: result.reason || null })
+        }
+        else {
+            process.stderr.write(`[fetch-youtube-transcript] 無頭備援失敗（${why}）；預設不開視窗，要用有頭模式請明給 --headed 或 --escalate（程式化呼叫 headless: false 或 escalate: true）；agent 先取得使用者同意，風險見 SKILL.md〈備援路徑〉\n`)
+        }
     }
     return { ...result, attempts: ladder.reduce((sum, x) => sum + x.attempts, 0), ladder }
 }
 
 // 備援之單一模式（無頭或有頭）：含該模式內之重試（瀏覽器啟動或導航失敗最多共 MAX_RETRIES + 1 次）；不 reject，回傳成功或失敗結果（attempts 為本模式之次數，mode 為本模式）
 async function _runBrowserRung(c, headless) {
-    const { chromium, watchUrl, videoId, language, userDataDir, fetchedAt, chromeChannel, navTimeout, captionsWaitMs, transcriptWaitMs, buttonWaitMs } = c
+    const { wpw, watchUrl, videoId, language, userDataDir, fetchedAt, chromeChannel, navTimeout, captionsWaitMs, transcriptWaitMs, buttonWaitMs } = c
     const mode = headless ? 'headless' : 'headed'
     let lastMessage = ''
     let lastReason = 'unknown'
@@ -438,14 +479,16 @@ async function _runBrowserRung(c, headless) {
         let context = null
         let interceptedTranscript = null
         let interceptedTimedtext = null  // { body, url }，路徑 C
+        let launchDetail = ''  // w-playwright 之啟動錯誤只含固定詞彙，原錯誤首行另取（供診斷；不含命令列）
         try {
             // 持久 profile：登入態留在 userDataDir，跨執行沿用（Chrome 136+ 只允許對非預設目錄開 CDP）
-            context = await chromium.launchPersistentContext(userDataDir, {
+            context = await wpw.launchChromiumPersistent(userDataDir, {
                 headless,
                 channel: chromeChannel,
                 args: ['--disable-blink-features=AutomationControlled', '--mute-audio'],
                 locale: 'zh-TW',
                 viewport: { width: 1280, height: 720 },
+                funLog: (label, safe, detail) => { if (label === 'launch-error') launchDetail = String(detail?.message || '').split('\n')[0] },
             })
             const page = context.pages()[0] || await context.newPage()
             await page.addInitScript(() => {
@@ -631,6 +674,16 @@ async function _runBrowserRung(c, headless) {
             }
         } catch (err) {
             lastMessage = err.message || String(err)
+            if (typeof err.code === 'string' && err.code.startsWith('E_')) {  // w-playwright 之錯誤碼
+                lastMessage = `[${err.code}] ${lastMessage}${launchDetail ? `: ${launchDetail}` : ''}`
+                if (Object.hasOwn(LAUNCH_REFUSALS, err.code)) {
+                    return {
+                        status: 'error', url: watchUrl, videoId,
+                        message: lastMessage, reason: LAUNCH_REFUSALS[err.code],
+                        method: 'playwright-ui', mode, fetchedAt, attempts: attempt,
+                    }
+                }
+            }
             // 已分類的錯誤直接 propagate
             if (lastReason === 'no-captions' || lastReason === 'transcript-empty') {
                 return {

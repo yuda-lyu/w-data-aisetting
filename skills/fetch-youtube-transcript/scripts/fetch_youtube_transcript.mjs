@@ -2,21 +2,21 @@
 // fetch_youtube_transcript.mjs — CLI 包裝
 //
 // 用法:
-//   node fetch_youtube_transcript.mjs <url-or-id> [outputPath] [--language=zh-TW] [--no-fallback] [--headed] [--no-escalate] [--user-data-dir=<dir>]
+//   node fetch_youtube_transcript.mjs <url-or-id> [outputPath] [--language=zh-TW] [--no-fallback] [--headed] [--escalate] [--user-data-dir=<dir>]
 //   影片 ID 以 - 開頭時，在其前加 --：node fetch_youtube_transcript.mjs -- -abcdefghij
 //
 // 離開碼: 0 成功; 1 抓取失敗(結果 JSON 之 status 為 error，reason 見 SKILL.md); 2 參數錯誤(未抓取); 3 抓取後寫檔失敗
 //
 // --no-fallback：主路徑非確定性失敗時不退回瀏覽器（回 reason:'primary-failed'）
-// --headed、--no-escalate、--user-data-dir 只影響備援路徑：備援採階梯，預設先無頭（不顯示視窗），無頭之非確定性失敗才升級為有頭再試一次；
-//   --headed 一開始就顯示視窗（首次登入 YouTube 時用）；--no-escalate 不升級為有頭（不能跳視窗之場合用）
+// --headed、--escalate、--user-data-dir 只影響備援路徑：備援預設只用無頭（不顯示視窗），失敗即回報；要有頭須明給以下任一（風險見 SKILL.md〈備援路徑〉）：
+//   --headed 一開始就顯示視窗（首次登入 YouTube 時用）；--escalate 先無頭，無頭之非確定性失敗才升級為有頭再試一次
 // 持久 profile：預設 ~/.w-yt-chrome-profile（首次登入 YouTube 後登入態沿用），--user-data-dir 可覆寫
 
 import fs from 'node:fs'
 import path from 'node:path'
 import { fetchYoutubeTranscript } from './fetchYoutubeTranscript.mjs'
 
-const USAGE = 'Usage: node fetch_youtube_transcript.mjs <url-or-id> [outputPath] [--language=zh-TW] [--no-fallback] [--headed] [--no-escalate] [--user-data-dir=<dir>]\n'
+const USAGE = 'Usage: node fetch_youtube_transcript.mjs <url-or-id> [outputPath] [--language=zh-TW] [--no-fallback] [--headed] [--escalate] [--user-data-dir=<dir>]\n'
 const LANG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,34}$/
 
 // Windows 保留裝置名（含 CONIN$／CONOUT$、COM0-9、上標 ¹²³）：不分大小寫、副檔名、尾端空白與句點，路徑中任一層都算。
@@ -61,7 +61,7 @@ function parseArgs(argv) {
         }
         else if (a === '--headed') options.headless = false
         else if (a === '--no-fallback') options.fallback = false
-        else if (a === '--no-escalate') options.escalate = false
+        else if (a === '--escalate') options.escalate = true
         else if (a.startsWith('-')) throw new Error(`未知的選項: ${a}`)
         else positional.push(a)
     }

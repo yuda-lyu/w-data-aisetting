@@ -18,7 +18,7 @@ description: |
 | 判斷檔案之換行是 CRLF 或 LF | §2.5 |
 | 殺程序、取 PID;查行程之命令列與父行程(判斷是誰起的) | §3 |
 | 刪除、殺程序、重啟服務之後;實作鎖檔而遇 `EPERM`／`EBUSY`(刪除進行中對同名路徑之操作) | §4 |
-| 以 node 起 Chromium(含一次性之截圖);常駐服務之背景繪圖或截圖、清 chrome 殘留 | §5 |
+| 以 node 起 Chromium(含一次性之截圖);常駐服務之背景繪圖或截圖、清 chrome 殘留(映像名 `chrome.exe` 與 `chrome-headless-shell.exe`) | §5 |
 | 大量刪除或複製、含目錄連結之目錄(含清 `./tmp`)、robocopy 部署、離開碼 | §6 |
 | 以 node 起子行程:背景執行之腳本再起子行程(隱藏視窗);`spawn UNKNOWN` 等起不來之判讀;使用者剛改過環境變數、外部程式像沒讀到設定;長時間背景計算比預期慢(節能排程、程式自帶之節流) | §7(§7.1、§7.2、§7.3、§7.4) |
 | 量目錄之總大小或檔案數(數萬檔以上;Git Bash `du` 逾時) | §8 |
@@ -92,7 +92,17 @@ kill 與 rm 皆**不保證成功**,執行後必回頭驗證,不可假設已成�
 
 **成因**:Windows 上 playwright 以 non-detached spawn 瀏覽器且不用 Job Object,清理只掛在 node 的 exit/signal handler——node 被 **TerminateProcess**(`taskkill /F`、崩潰、OOM)時 handler 全不執行,chrome 整樹孤兒化,服務自動重啟則逐次疊加.`--remote-debugging-pipe` 斷線自關是**盡力而為非保證**(重載/卡頓機器實測不會自關),不能當防線;上游無解也不會修,須自建回收.
 
-**回收三層**:①**啟動自掃**——常駐服務埠綁定成功後(證明無其他實例服役),查 chrome.exe 之 ExecutablePath(**限定自家瀏覽器路徑**,避免誤殺使用者瀏覽器)且**父行程已死**者,樹狀殺;②**看門狗掃已停止(stopped)之 chrome**——卡死者用一般枚舉或年齡判準看不出來,須以 `w-process-status` 之 `WProcessStatus('chrome.exe')` 查 `status==='stopped'` 才找得到,交叉自家路徑後樹狀殺;③**關閉走 tree-kill**——用 `wsemi` 之 `execProcessKillPid`(Windows 內部即 `taskkill /pid X /T /F`),**不可用 `child.kill()`**(Windows 下等同 TerminateProcess 且只殺 node 本身).
+**映像名隨啟動通道而異**(2026-11-28 本庫實測,經 `w-playwright` 1.0.7 無頭啟動,以 WMI 查啟動行程之子孫;根行程與其子行程同一映像):
+
+| 啟動選項 | 映像名 | 執行檔位置 |
+|---|---|---|
+| 未給 `channel`(預設無頭) | `chrome-headless-shell.exe` | Playwright 瀏覽器資料夾(Windows 預設 `%LOCALAPPDATA%\ms-playwright\`)內之 `chromium_headless_shell-<版次>` |
+| `channel: 'chromium'` | `chrome.exe` | 同資料夾內之 `chromium-<版次>` |
+| `channel: 'chrome'`(含持久設定檔) | `chrome.exe` | 系統安裝之 Google Chrome,與使用者日常瀏覽器同一執行檔 |
+
+故回收之查詢**兩種映像名都要查**:只查 `chrome.exe` 時,預設無頭啟動者一筆也查不到(實測).Edge 通道(`msedge`)之映像名本次未實測,用之者另行查明.
+
+**回收三層**:①**啟動自掃**——常駐服務埠綁定成功後(證明無其他實例服役),查 `chrome.exe` 與 `chrome-headless-shell.exe` 之 ExecutablePath(**限定自家瀏覽器路徑**,避免誤殺使用者瀏覽器)且**父行程已死**者,樹狀殺(`w-process-status` 1.0.67 之 `WProcessStatus(映像名)` 各項含 `exe`、`ppid`、`parentAlive`;依其 README,只有 `parentAlive === false` 可視為父死,`null` 不算);系統 Chrome(`channel: 'chrome'`)即使用者日常瀏覽器之執行檔,只憑路徑與父死會殺到使用者的瀏覽器,另須核對命令列(取法見 §3)含本服務專屬之 `--user-data-dir`(以 `launchChromiumPersistent` 指定專屬目錄者可得),分不出歸屬者回報不殺;受管瀏覽器資料夾亦為同一使用者之各專案共用,同機另有經 Playwright 啟動者時同樣以命令列區分(`--remote-debugging-pipe` 為經 Playwright 啟動者共有,不能區分彼此);②**看門狗掃已停止(stopped)之瀏覽器**——卡死者用一般枚舉或年齡判準看不出來,須以 `WProcessStatus('chrome.exe')` 與 `WProcessStatus('chrome-headless-shell.exe')` 查 `status==='stopped'` 才找得到,交叉自家路徑(系統 Chrome 同①另核對命令列)後樹狀殺;③**關閉走 tree-kill**——用 `wsemi` 之 `execProcessKillPid`(Windows 內部即 `taskkill /pid X /T /F`),**不可用 `child.kill()`**(Windows 下等同 TerminateProcess 且只殺 node 本身).
 
 **鐵則**:①殺 chrome 必殺 root 帶 `/T`,逐個殺 renderer 無效(孤兒主程序會立即補生);②判準用[歸屬(父死)+健康(stopped)],**絕不用年齡**——常駐瀏覽器持續有請求時合法活數天,年齡判準會週期性處決健康現任;③`HandleCount=0` 之終止中卡死殭屍任何工具都殺不掉(回報[查無執行中實例]),屬 OS 層狀態,殺掉 root 後不增生即可接受,重開機歸零.
 
@@ -104,7 +114,51 @@ kill 與 rm 皆**不保證成功**,執行後必回頭驗證,不可假設已成�
 
 **不用檔案總管或 `Remove-Item -Recurse` 刪大量檔案**.檔案總管會先在記憶體建完整項目清單(數百萬筆約佔 3 GB),按[取消]後卡在[正在取消]且速度歸零、無法中止,只能結束 explorer.exe.**典型錯誤形狀**:以檔案總管刪一個數百萬小檔之資料目錄,取消不了也刪不完.
 
+兩法擇一,先用不需 PowerShell 者:①以 node 起 robocopy(下列腳本,在專案根執行;目標內有目錄連結時只列出不刪,依下段拆除後再跑;2026-11-28 本庫以夾具實跑);②PowerShell(避免 PowerShell:須先徵詢使用者,全域設定 §2.2).
+
+```js
+//用法: node rm-large.mjs <目標目錄>
+import fs from 'fs'
+import path from 'path'
+import { spawnSync } from 'child_process'
+
+let target = path.resolve(process.argv[2] ?? '')
+if (!process.argv[2] || target === path.parse(target).root || !fs.lstatSync(target).isDirectory()) {
+    throw new Error('引數須為既有目錄(不可為磁碟根或目錄連結)')
+}
+if (fs.realpathSync.native(target).toLowerCase() !== target.toLowerCase()) { //路徑中段之目錄連結(lstat 只看最後一層)
+    throw new Error('目標路徑經過目錄連結(或別名路徑), 實際位置與指定者不同; 確認後改指定實際路徑')
+}
+let tmpDir = path.resolve('./tmp')
+let rel = path.relative(target, tmpDir)
+if (rel.split(path.sep)[0] !== '..' && !path.isAbsolute(rel)) { //rel 為 '' 或不以 .. 起首, 即 ./tmp 在目標之內或就是目標
+    throw new Error('目標不可為工作目錄之 ./tmp 或其上層(空目錄建在其中); 清 ./tmp 時逐一以其子目錄為目標')
+}
+//不跟進連結地列出目標內之目錄連結(robocopy /MIR 會穿過連結, 刪到目標外之內容)
+let links = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+    let p = path.join(d, e.name)
+    return e.isSymbolicLink() ? [p] : (e.isDirectory() ? links(p) : [])
+})
+let found = links(target)
+if (found.length > 0) {
+    throw new Error(`目標內有連結, 先逐一拆除:\n${found.join('\n')}`)
+}
+fs.mkdirSync(tmpDir, { recursive: true })
+let empty = fs.mkdtempSync(path.join(tmpDir, '__empty__'))
+let r = spawnSync('robocopy', [empty, target, '/MIR', '/MT:32', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/R:0', '/W:0'], { windowsHide: true, stdio: 'ignore' })
+fs.rmdirSync(empty)
+if (r.error || r.status >= 8) {
+    throw new Error(`robocopy 失敗(status=${r.status} ${r.error?.code ?? ''})`)
+}
+fs.rmSync(target, { recursive: true, force: true })
+if (fs.existsSync(target)) {
+    throw new Error(`仍存在: ${target}`)
+}
+console.log(`已刪除: ${target}`)
+```
+
 ```powershell
+# PowerShell 法(須先徵詢);不檢查目錄連結,執行前先依下段列出並拆除
 $empty = '<專案根>\tmp\__empty__'
 New-Item -ItemType Directory -Force $empty | Out-Null
 $rcArgs = @('/MIR','/MT:32','/NFL','/NDL','/NJH','/NJS','/NC','/NS','/R:0','/W:0')
@@ -147,7 +201,13 @@ Claude Code 之安全掃描會把同一指令內 robocopy 之參數(`/MIR`,`/E`)
 
 - **鐵則**:Windows 上,以 detached 起之 node 行程沒有主控台;它再起之每個子行程若未設 `windowsHide: true`,系統即為該子行程開一個新的終端機視窗(Windows 11 預設為 Windows Terminal,標題為該執行檔之路徑),每起一次跳一次,干擾正在使用機器之人.故凡可能在背景執行之腳本,其**每一處**起子行程之呼叫皆設 `windowsHide: true`,不論子行程是否會再起孫行程;起背景行程本身亦同.
 - 只把最外層行程設 `windowsHide` 不夠:隱藏的是它自己的視窗,不會傳給它再起之子行程.有主控台之子行程(如經 `powershell`、`cmd` 起者)之孫行程沿用其(隱藏之)主控台,不另開視窗;沒有主控台者才會跳.
-- **驗收**:背景行程跑起來後,以 `Get-Process | Where-Object { $_.MainWindowHandle -ne 0 }` 查無新出現之 `WindowsTerminal`／`cmd`／`conhost`／`node` 視窗,且在其起子行程之時點過後再查一次.
+- **驗收**:背景行程跑起來後查無新出現之 `WindowsTerminal`／`cmd`／`conhost`／`node` 視窗,且在其起子行程之時點過後再查一次.兩法擇一,先用不需 PowerShell 者:①`tasklist /v`:起背景行程前先取一份基準,其後以 PID 對基準,找上列映像名中新出現且末欄(視窗標題)不是佔位字之列(基準已有者不算;部分常駐行程本就列有標題);②PowerShell `Get-Process | Where-Object { $_.MainWindowHandle -ne 0 }`(避免 PowerShell:須先徵詢使用者,全域設定 §2.2).①之指令(Git Bash;輸出為 cp950,只印上列映像名;含帳號名與視窗標題,不整段貼入文件或回報):
+
+```bash
+MSYS_NO_PATHCONV=1 tasklist /v /fo csv /nh | node -p "new TextDecoder('big5').decode(require('fs').readFileSync(0)).split(/\r?\n/).filter((s) => /^\"(WindowsTerminal|cmd|conhost|node)\.exe\"/i.test(s)).join('\n')"
+```
+
+  2026-11-28 本庫實測(中文版 Windows):無視窗者之標題欄為「不適用」(他語系未測);隱藏起之背景 node 與其子行程(`cmd`、`conhost`、`ping`)皆為「不適用」,使用中之應用程式列有標題;一次約 11 秒(254 個行程).**真的跳出視窗時①能否查出,未以實際跳窗驗**;每個行程只列一個標題,終端機程式原已在執行時,新開之視窗可能併入其既有行程而不產生新列(推論,未實測),故①查無新列只能排除「新行程帶出視窗」,另以上列盤點確認每一處呼叫皆設 `windowsHide`.
 - **典型錯誤形狀**:跟跑測試之背景行程以 `spawnSync` 起測試執行器而未設 `windowsHide`,每輪測試即跳出標題為 `node.exe` 之終端機視窗;由前景 shell 起時有主控台而看不出來,改為 detached 起之後才發作.
 
 ### 7.2 起不來:`spawn UNKNOWN` 等啟動失敗之判讀
@@ -179,7 +239,7 @@ Claude Code 之安全掃描會把同一指令內 robocopy 之參數(`/MIR`,`/E`)
 **判讀順序**(依序做;第 1 步見因整機負載逾上限而持續暫停者屬成因二,仍做第 3 步查負載來源;因他故暫停者〔如外部服務限流、配額〕依其紀錄另查):
 
 1. **先讀該程式自己之節流或暫停紀錄**(狀態檔、日誌;有資源閘門、併發上限或退避者,看暫停次數是否持續增加、暫停占多少時間).
-2. **看各邏輯處理器之負載**而非整機讀數:`typeperf "\Processor(*)\% Processor Time" -sc 3`(Git Bash 內前置 `MSYS_NO_PATHCONV=1`),或 Windows PowerShell 5.1 之 `(Get-Counter '\Processor(*)\% Processor Time').CounterSamples`(兩者於本機實測可列出各邏輯處理器).一組邏輯處理器(混合架構上為節能核心)滿載、另一組(效能核心)閒置,即成因一;整機讀數低不代表有餘裕,因此再加工作者只會更擠.
+2. **看各邏輯處理器之負載**而非整機讀數,兩法擇一,先用不需 PowerShell 者:①`typeperf "\Processor(*)\% Processor Time" -sc 3`(Git Bash 內前置 `MSYS_NO_PATHCONV=1`);②Windows PowerShell 5.1 之 `(Get-Counter '\Processor(*)\% Processor Time').CounterSamples`(避免 PowerShell:須先徵詢使用者,全域設定 §2.2).兩者於本機實測可列出各邏輯處理器.一組邏輯處理器(混合架構上為節能核心)滿載、另一組(效能核心)閒置,即成因一;整機讀數低不代表有餘裕,因此再加工作者只會更擠.
 3. **整機負載偏高者查來源與歸屬**:哪些行程在佔用、是誰起的(父行程與命令列之取法見 §3).
 
 **成因一:無視窗之行程被排到節能核心**.條件:Windows 11、混合架構 CPU(效能核心與節能核心並存)上,以脫離式(detached)起之無視窗 node 行程做長時間計算(多工作者),而全機 CPU 讀數不高.判讀指令、API 實測與結構見 `references/power-throttling.md`.
@@ -276,7 +336,8 @@ let dirSize = (src, dst = './tmp/__null__') => new Promise((resolve, reject) => 
 
 ## 完成前勾選
 
-- [ ] 查行程之命令列或父行程時先用不需 PowerShell 之法,命令列只截前段(§3)
+- [ ] 查行程之命令列或父行程、大量刪檔、查有無跳出視窗、看各邏輯處理器負載時先用不需 PowerShell 之法(改用 PowerShell 前已徵詢),命令列只截前段(§3、§6(1)、§7.1、§7.4)
+- [ ] 清瀏覽器殘留之查詢涵蓋 `chrome.exe` 與 `chrome-headless-shell.exe`;系統 Chrome(`channel: 'chrome'`)另核對命令列,未只憑執行檔路徑與父死就殺(§5)
 - [ ] 殺程序、刪除、重啟之後已回驗(§4),未以健康檢查代替「新行程即服務者」之確認
 - [ ] 新寫或修改之 Chromium 啟動(含一次性之截圖)經 `w-playwright`;缺瀏覽器以 `ensureChromium()` 或 `autoInstall` 取得,未用 `npx playwright install`、未以 `executablePath` 指向他版(§5)
 - [ ] 刪除含目錄連結之目錄前已以不跟進連結之方式列出並拆除,回驗連結目標完好(§6(1))

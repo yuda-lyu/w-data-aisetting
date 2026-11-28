@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
-import { chromium } from 'playwright'
+import wpw from 'w-playwright'
 
 const __dir = path.dirname(fileURLToPath(import.meta.url))   //test/tools
 export const projRoot = path.join(__dir, '..', '..')           //專案根: 本模組位於 test/tools/, 上兩層
@@ -25,7 +25,14 @@ if (REGEN && (process.env.E2E_BARE || process.env.E2E_DIAG)) {
     throw new Error('拒絕在診斷 env 下寫入正式 baseline')
 }
 
-//C1 launch wrapper (唯一 chromium.launch)
+//C1 瀏覽器取得與啟動 (啟動唯一出口, 經 w-playwright)
+//取得集中於此: 測試檔之 before 呼叫 ensureBrowser(), 時限掛 BROWSER_HOOK_TIMEOUT_MS(可能遇首次下載, 不沿用 --timeout)
+//案內啟動不自動下載(autoInstall: false): 瀏覽器尚未安裝時, 漏接取得點者以 E_BROWSER_MISSING 失敗; 取不到即失敗, 不 skip
+export const BROWSER_HOOK_TIMEOUT_MS = wpw.LAUNCH_HOOK_TIMEOUT_MS   //w-playwright 依其下載預算推得之 before 時限
+export async function ensureBrowser() {
+    await wpw.ensureChromium()                                       //受管 headless shell, 已安裝者不重複下載
+}
+//w-playwright 未給 --lang 時補主機系統語系(影響 sans-serif 等 generic 字族之選字); 需跨機器一致者在此給 lang
 const chromiumLaunchArgs = [
     '--disable-gpu',
     '--force-color-profile=srgb',
@@ -35,7 +42,7 @@ const chromiumLaunchArgs = [
     '--disable-partial-raster',
 ]
 export async function launchBrowser() {
-    return await chromium.launch({ headless: true, args: chromiumLaunchArgs })
+    return await wpw.launchChromium({ headless: true, autoInstall: false, args: chromiumLaunchArgs })
 }
 
 //C2 server lifecycle
@@ -61,7 +68,7 @@ async function waitPort(url, label, timeoutMs = 30000) {
     throw new Error(`等待 ${label} (${url}) 逾時 ${timeoutMs}ms`)
 }
 function spawnSrv(name, cmd, args, opts = {}) {
-    const child = spawn(cmd, args, { cwd: projRoot, stdio: ['ignore', 'pipe', 'pipe'], ...opts })
+    const child = spawn(cmd, args, { cwd: projRoot, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, ...opts })
     child.stdout.on('data', () => {})
     child.stderr.on('data', () => {})
     spawned.push({ name, child })
@@ -79,7 +86,7 @@ export function cleanup() {
     //同步殺 (exit handler 內非同步 spawn 不會被等待)
     for (const { child } of spawned) {
         try {
-            if (isWin) execSync(`taskkill /F /T /PID ${child.pid}`, { stdio: 'ignore' })
+            if (isWin) execSync(`taskkill /F /T /PID ${child.pid}`, { stdio: 'ignore', windowsHide: true })
             else child.kill('SIGKILL')
         }
         catch (e) {}

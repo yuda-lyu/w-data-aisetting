@@ -2,20 +2,21 @@
 
 對應 SKILL.md §3。**函式名可依專案慣例改，行為不可少**。以下片段中的 `$vo` / `csLogin` / WDrawer / ag-grid / eng-cht 為姊妹專案（Vue 2 + w-component-vue）**範例**；換框架時只替換「登入就緒條件」「settle 訊號」「表格 editor」三處 adapter。
 
-## 0. 最小可執行骨架（clean-room 驗證過，2026-09-01）
+## 0. 最小可執行骨架（clean-room 驗證過，2026-09-01；改經 `w-playwright` 取得與啟動後於 2026-11-28 重跑）
 
-[minimal-skeleton/](minimal-skeleton/) 內為一個不依賴任何業務專案的完整範例：靜態頁 + 靜態 server + 契約實作 + 一個雙語 case。在任何已安裝 `playwright`、`sharp`、`pixelmatch`、`pngjs`、`mocha` 的 Node 專案內：
+[minimal-skeleton/](minimal-skeleton/) 內為一個不依賴任何業務專案的完整範例：靜態頁 + 靜態 server + 契約實作 + 一個雙語 case。瀏覽器經自有套件 `w-playwright` 啟動（不直接依賴 `playwright`／`playwright-core`，也不用 `npx playwright install`；理由見 skill[role-command-windows] §5〈啟動〉，測試中取得瀏覽器之時機依本檔 C1）。在任何已安裝 `w-playwright`、`sharp`、`pixelmatch`、`pngjs`、`mocha` 的 Node 專案內：
 
 ```
 minimal-skeleton/
   srv.mjs                    靜態服務 (port 18090; /health 回 { project } 供 reuse 辨識)
   app/index.html             輸入 + 按鈕 + 300ms 延遲顯示訊息 + CSS spinner
-  test/tools/e2e-setup.mjs   C1/C2/C5/C6/C7/C8/C9/C10/C11/C13/C14 實作 (約 220 行；輔助工具放 test/tools/，不帶 .test.)
+  test/tools/e2e-setup.mjs   C1/C2/C5/C6/C7/C8/C9/C10/C11/C13/C14 實作 (約 240 行；輔助工具放 test/tools/，不帶 .test.)
   test/e2e-hello.test.mjs    E2E-001 × eng/cht：真人輸入 → 點按鈕 → 偵測訊息 → 紅框截圖 + 遮罩 → 語意斷言 → 比對
 ```
 
 ```bash
-npm i -D playwright sharp pixelmatch pngjs mocha && npx playwright install chromium
+npm i -D w-playwright sharp pixelmatch pngjs mocha   # 安裝來源依全域設定 §5.1
+# 不必另行安裝瀏覽器: 受管 headless shell 缺檔時由測試檔之 before 經 ensureBrowser() 下載 (C1)
 npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000 --baseline   # regen → test/pics/hello/hello-{eng,cht}-E2E-001-greet.png
 npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000              # 比對 → 2 passing；cleanup 後 netstat 無 18090
 ```
@@ -28,7 +29,7 @@ npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000              #
 
 | 契約 | 套件模組（皆 default export） | 專案組態點 |
 |---|---|---|
-| C1 | `launchBrowser`、`chromiumLaunchArgs`（六旗標） | 無 |
+| C1 | `launchBrowser`、`chromiumLaunchArgs`（六旗標；1.0.60 另含 `--lang=zh-TW`、`--disable-smooth-scrolling` 共八項；經 `w-playwright` 啟動） | 瀏覽器之取得掛 `before`；`launchBrowser` 之 `autoInstall`、`installDeps` 預設皆 `true`，專案 wrapper 固定傳 `false`（C1） |
 | C2 / C3 | `createServiceManager`（1.0.11 起 `services[].port` 為基準埠，探測、`spawn({ port })`、`killListeners`、`portOf(name)` 皆用 `E2E_PORT_OFFSET` 位移後之實際埠；reuse 政策；`failureMode:'once'｜'sticky'`；`restart` 殺自建後等 port 釋放、殺後仍被佔或無自建而被佔時 `killForeignOnRestart` 才殺監聽者；服務之 `beforeSpawn({phase,hookArg})` 做「spawn 前必須完成」之前置如 build、重建資料庫）、`resolveE2ePort(基準埠)`（1.0.11 起；基準埠＋環境變數 `E2E_PORT_OFFSET`，未設、空或 `0` 原樣；專案組 `baseUrl`、設定檔內之埠與 `killPortListeners` 之對象一律經此）、`registerCleanupHooks`（root after＋exit／訊號備援，可給 `teardown` 與自訂訊號）、`createTempSettings`（`forbiddenKeys`）、`probeHttp`（`accept`、`identify`）、`killPortListeners`／`listenerPids`／`parseListenerPids`（port 政策原語，只可用於映射表登錄之專屬 port）、`killOwnTree`／`isChildAlive`／`waitChildExit`／`pidExists`／`sleepSync`（所有權原語） | 服務清單、探測判準、是否殺外部監聽者；own 政策（只用自建、port 被佔即拋錯、跨行程互斥）未入套件 v1，沿用專案自建 harness |
 | C5 | `openCasePage(browser, { contextOptions, onDialog })` | viewport 等確定性參數 |
 | C6 | `captureStable`（`settle[]`、`beforeShots[]`、`strict`／`strictDefault`、`maskImgSmil`、`imgSmilFill:'static'｜'black'`（`<img>` 內 SVG 動畫區貼去動畫之靜態影格，預設 static；black 僅供等價對照）、`smilRectBasis`、`shotOpts`）、`waitColResizeOverlay`、`waitDrawerReady`、`resetAgGridScroll`、`probeStuckTooltip(page, { rootSel, createError })`（1.0.3 起；`beforeShots` 掛鉤：游標已移開後仍顯示之 hover 型提示框（w-component-vue WTooltip `mode='tooltip'`）即拋錯，SKILL §10〈提示框／hover 殘留〉） | settle 組合、strict 來源、殘留時之錯誤訊息 |
@@ -46,15 +47,19 @@ npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000              #
 ## C1 launchBrowser
 
 ```js
-import { chromium } from 'playwright'
+import wpw from 'w-playwright'
 const chromiumLaunchArgs = [
     '--disable-gpu', '--force-color-profile=srgb', '--disable-lcd-text',
     '--disable-font-subpixel-positioning', '--disable-skia-runtime-opts', '--disable-partial-raster',
 ]
-export async function launchBrowser() { return await chromium.launch({ headless: true, args: chromiumLaunchArgs }) }
+export const BROWSER_HOOK_TIMEOUT_MS = wpw.LAUNCH_HOOK_TIMEOUT_MS
+export async function ensureBrowser() { await wpw.ensureChromium() }   //測試檔之 before 呼叫
+export async function launchBrowser() { return await wpw.launchChromium({ headless: true, autoInstall: false, args: chromiumLaunchArgs }) }
 ```
 
-測試端、regen 端、探查腳本全部走 wrapper。旗標組改動＝全量重產，先授權（範圍為全部之定點重產，不是全量執行之全量趟，SKILL §7.9 ①）。
+**瀏覽器之取得集中於 `ensureBrowser()`**（skill[role-coder-for-test] §5.3）：各測試檔於 `before` 先 `this.timeout(BROWSER_HOOK_TIMEOUT_MS)` 再 `await ensureBrowser()`（可能遇首次下載，不沿用 `--timeout`），直跑之產製入口與探查腳本於啟動前呼叫；**案內啟動不自動安裝**：`w-playwright` 之 `autoInstall`、`installDeps` 預設即 `false`；`w-package-tools-e2e` 之 `launchBrowser` 兩者預設皆 `true`，而 `runBaselineCase` 以不帶引數之方式呼叫 `launch`，故專案以自己的 wrapper 固定關閉——`export const launchBrowser = (o) => lib.launchBrowser({ ...o, autoInstall: false, installDeps: false })`（`lib` 為經橋接檔取得之套件函數；Linux 之系統相依於 `before` 以 `ensureChromium` 之 `installDeps` 取得）。瀏覽器尚未安裝時，漏接取得點者即以 `E_BROWSER_MISSING` 失敗；取不到即失敗，不 `skip`。多行程同時首次下載只靠 Playwright 之安裝目錄鎖：後到者最久等約 7.8 分鐘，先到者屆時仍在下載則後到者以 `E_INSTALL` 失敗（依 `w-playwright` README）。
+
+測試端、regen 端、探查腳本全部走 wrapper。旗標組改動＝全量重產，先授權（範圍為全部之定點重產，不是全量執行之全量趟，SKILL §7.9 ①）。啟動一律經 `w-playwright`（`launchChromium`；持久設定檔用 `launchChromiumPersistent`），不直接用 `playwright`／`playwright-core`。**呼叫端未給 `--lang` 時 `w-playwright` 補主機系統語系**（影響 `sans-serif` 等 generic 字族之選字，截圖因而隨主機而變；依該套件 README，本技能未重現）：需跨機器一致者在 wrapper 明給 `lang`（或 `args` 之 `--lang=…`；w-package-tools-e2e 1.0.60 之 `launchBrowser` 預設已帶 `--lang=zh-TW`，本節片段與骨架未帶）。既有專案由直接啟動改經 `w-playwright` 會使啟動命令列改變（多了 `--lang` 與守門停用之功能；`playwright-core` 版次亦可能不同），依上列旗標組改動辦理（先授權）。
 
 ## C2 startServersOnce / cleanup
 
@@ -67,14 +72,14 @@ function httpOk(url, timeoutMs = 2500) {            //health 應回專案識別�
     })
 }
 async function waitPort(url, label, timeoutMs) { const t0 = Date.now(); while (Date.now() - t0 < timeoutMs) { if (await httpOk(url)) return; await new Promise((r) => setTimeout(r, 500)) } throw new Error(`等待 ${label} 逾時`) }
-function spawnSrv(name, cmd, args, opts = {}) { const child = spawn(cmd, args, { cwd: projRoot, stdio: ['ignore', 'pipe', 'pipe'], ...opts }); child.stdout.on('data', () => {}); child.stderr.on('data', () => {}); spawned.push({ name, child }); return child }
+function spawnSrv(name, cmd, args, opts = {}) { const child = spawn(cmd, args, { cwd: projRoot, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, ...opts }); child.stdout.on('data', () => {}); child.stderr.on('data', () => {}); spawned.push({ name, child }); return child }
 export async function startServersOnce({ backendOnly = false } = {}) {
     if (!startedBackend) { startedBackend = true; if (!(await httpOk(`${apiBaseUrl}/health`))) { await seedDb(); spawnSrv('backend', 'node', ['srv.mjs']); await waitPort(`${apiBaseUrl}/health`, 'backend', 60000) } }
     if (backendOnly) return                                                     //單一 started 旗標會讓前端永遠沒被 spawn
     if (!startedFrontend) { startedFrontend = true; if (!(await httpOk(baseUrl))) { spawnSrv('frontend', 'npm', ['run', 'serve', '--', '--port', String(FRONTEND_PORT)], { shell: isWin }); await waitPort(baseUrl, 'frontend', 180000) } }
 }
 export function cleanup() {                          //同步殺：exit handler 內非同步 spawn 不會被等待
-    for (const { child } of spawned) { try { isWin ? execSync(`taskkill /F /T /PID ${child.pid}`, { stdio: 'ignore' }) : child.kill('SIGKILL') } catch (e) {} }
+    for (const { child } of spawned) { try { isWin ? execSync(`taskkill /F /T /PID ${child.pid}`, { stdio: 'ignore', windowsHide: true }) : child.kill('SIGKILL') } catch (e) {} }
     spawned = []
 }
 if (typeof globalThis.after === 'function') { globalThis.after(function() { this.timeout(20000); cleanup() }) }
@@ -394,16 +399,17 @@ async function generateBaseline() {
     process.env.E2E_STRICT_CAPTURE = '1'
     let gate = createBaselineGate({ langs, cases })   //截圖「之前」解析 --names / --langs / --write-mode / E2E_BASELINE_OUT_DIR；不符即拋錯
     console.log(gate.describe())
+    await ensureBrowser()   //C1: 取得瀏覽器(直跑入口無 mocha 時限)
     await startServersOnce()
     for (let lang of gate.langs) for (let c of gate.casesFor(lang)) await runCase('regen', lang, c, { gate })
     gate.finalize()   //--names 任一項未產出即拋錯（不靜默略過）；另依宣告靜態檢查標準圖目錄之孤兒圖（runBaselineCase 經 gate.usePathOf 告知 pathOf），有即拋錯列出
     cleanup()         //【必】非 mocha 環境須顯式呼叫
 }
 if (process.argv.includes('--baseline')) { generateBaseline().catch((err) => { console.error(err); process.exit(1) }) }
-else { for (let lang of langs) describe(`<flow> [${lang}]`, function() { for (let c of cases) it(c.title, async function() { await runCase('compare', lang, c, { onKnownDefect: () => this.skip() }) }) }) }
+else { for (let lang of langs) describe(`<flow> [${lang}]`, function() { before(async function() { this.timeout(BROWSER_HOOK_TIMEOUT_MS); await ensureBrowser() }); for (let c of cases) it(c.title, async function() { await runCase('compare', lang, c, { onKnownDefect: () => this.skip() }) }) }) }
 ```
 
-(b) mocha REGEN（同一個 `it()` 在 `--baseline`／`E2E_REGEN=1` 時寫圖）：`it()` 內同樣呼叫 `runBaselineCase({ mode: REGEN ? 'regen' : 'compare', gate: REGEN ? createBaselineGate({ langs, cases }) : null, ... })`——**不可**在流程中逐階段「比對函式兼寫檔」（先寫圖後斷言，後面斷言失敗時已寫入半套新圖）；兩案共用同一張圖者其一宣告 `compareOnly`（否則同一張被兩案重寫）。個別檔不得自行 spawn / 判讀 REGEN。
+(b) mocha REGEN（同一個 `it()` 在 `--baseline`／`E2E_REGEN=1` 時寫圖）：`before` 同 (a) 之比對分支先取得瀏覽器（C1），`it()` 內同樣呼叫 `runBaselineCase({ mode: REGEN ? 'regen' : 'compare', gate: REGEN ? createBaselineGate({ langs, cases }) : null, ... })`——**不可**在流程中逐階段「比對函式兼寫檔」（先寫圖後斷言，後面斷言失敗時已寫入半套新圖）；兩案共用同一張圖者其一宣告 `compareOnly`（否則同一張被兩案重寫）。個別檔不得自行 spawn / 判讀 REGEN。
 
 **篩選語意（`createBaselineGate`）**：`--names` 每項可帶 `<語系>-` 前綴；解析順序①完全等於已宣告之階段圖鍵→只寫該張 ②案例鍵之完全或**邊界**前綴（`E2E-005` 命中 `E2E-005-x`、不命中 `E2E-0051-x`）→該案全部階段 ③階段圖鍵之邊界前綴 ④案例未宣告 stages 時依編號執行、執行後未產出由 `finalize()` 拋錯；命中只比對之案例、不符任何鍵、旗標缺值或值以 `--` 開頭一律拋錯並列出可用鍵；`--langs` 完全比對；`--write-mode all｜missing｜changed`（missing＝追加案例只補缺圖；changed＝只寫差異超過差異上限（預設＝比對容差；設 `E2E_BASELINE_KEEP_SAME=1` 時其判定改由下段之有變更才改寫取代）或尺寸不同者，機械化「不重寫已審過之圖」）；`E2E_BASELINE_OUT_DIR` 只改寫出路徑（等價驗證用），比對端讀取不受影響。自檢：`node test/e2e-<flow>.test.mjs --baseline --names __none__` 須於啟動任何服務之前報錯並列出可用鍵。
 
@@ -427,7 +433,8 @@ export const testDir = join(projRoot, 'test')                                   
 ## Audit 指令（改一檔就掃全部 `test/e2e-*.test.mjs` 與 `test/tools/*.mjs`）
 
 ```bash
-grep -rn "chromium.launch" test/ | grep -v launchBrowser                                        # 應為空
+grep -rnE "chromium\.launch|(from |require\(|import\()['\"](@playwright/test|playwright(-core)?)(/[^'\"]*)?['\"]" test/   # 應為空：啟動一律經 w-playwright，不直接依賴 playwright
+grep -rlE "launchChromium" test/                                                                 # 自寫 wrapper 者只列 wrapper 所在檔；wrapper 取自 w-package-tools-e2e 者應為空
 grep -lE "process\.argv\.includes\('--baseline'\)" test/e2e-*.test.mjs | while read f; do grep -q "cleanup()" "$f" || echo "MISSING cleanup(): $f"; done
 grep -rln "spawn(" test/e2e-*.test.mjs                                                           # 個別檔不得自行 spawn server
 grep -rn "\.fill(\|vm\.\|\$store\.commit" test/e2e-*.test.mjs                                   # act 階段不得出現（setup 例外須註解）

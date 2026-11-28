@@ -3,7 +3,7 @@
 //  test : npx mocha tmp/e2e-dryrun/test/e2e-hello.test.mjs
 import assert from 'assert'
 import path from 'path'
-import { startServersOnce, launchBrowser, openApp, setLang, typeIntoInput, waitUntilExist, captureStableWithBox, assertBaselineMatch, testDir } from './tools/e2e-setup.mjs'   //輔助工具在 test/tools/
+import { ensureBrowser, BROWSER_HOOK_TIMEOUT_MS, startServersOnce, launchBrowser, openApp, setLang, typeIntoInput, waitUntilExist, captureStableWithBox, assertBaselineMatch, testDir } from './tools/e2e-setup.mjs'   //輔助工具在 test/tools/
 
 const LANGS = ['eng', 'cht']
 const KP = { eng: { btn: 'Submit', hello: 'Hello, ' }, cht: { btn: '送出', hello: '你好, ' } }
@@ -31,7 +31,11 @@ for (const lang of LANGS) {
     describe(`e2e-hello (${lang})`, function() {
         this.timeout(60000)
         let browser = null
-        before(async function() { await startServersOnce() })
+        before(async function() {
+            this.timeout(BROWSER_HOOK_TIMEOUT_MS)   //首次執行可能下載瀏覽器
+            await ensureBrowser()
+            await startServersOnce()
+        })
         beforeEach(async function() { browser = await launchBrowser() })
         afterEach(async function() { if (browser) { await browser.close(); browser = null } })
         for (const c of CASES) {

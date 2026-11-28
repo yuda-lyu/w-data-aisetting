@@ -92,7 +92,7 @@ description: |
 
 | # | 能力 | 要求 |
 |---|---|---|
-| C1 | `launchBrowser()` | 全專案唯一 `chromium.launch` 出口，內含確定性渲染旗標組（§8.4） |
+| C1 | `launchBrowser()` | 全專案唯一啟動出口，經自有套件 `w-playwright`（`launchChromium`；不直接依賴 `playwright`），內含確定性渲染旗標組（§8.4）；受管瀏覽器於測試之 `before` 經共用函數以 `ensureChromium()` 取得、掛下載預算時限，案內啟動不自動下載（contract C1） |
 | C2 | `startServersOnce()` / `cleanup()` | 埠經 `reserveE2ePorts`（做法見 §9 進場；w-package-tools-e2e ≥ 1.0.22）：沒有占用即基準埠，被占用時整組移位並寫入 `E2E_PORT_OFFSET`；`createServiceManager` 之 `services[].port` 寫基準埠、其餘經 `resolveE2ePort(基準埠)`；有多服務時 once 旗標依服務分拆；cleanup 只殺自己 spawn 的、exit 備援走同步指令；兩條觸發來源（§9）；可寫路徑一律以 `projRoot` 解析 |
 | C6 | `captureStable(page, opts)` | 所有 pixel 截圖唯一入口；retry-until-stable；`strict` 時未 settle 即 throw（regen 用） |
 | C7 | `captureStableWithBox(page, target, opts)` | 紅框 #f26 / 5px / 圓角 4，**截圖後 sharp 合成**，不注入 DOM；多個 target 取聯集畫**一個**框；接受直接給定之矩形 |
@@ -437,12 +437,12 @@ token 檔不存在時由服務自動產生（啟動輸出不印全文）；一�
 
 ### 11.4 探測腳本（Playwright 直跑）紀律
 
-探測腳本的目的是取得計畫檔要的事實（§1.5、dispatch-and-review-workflow §2）。它跑在共用後端上，寫壞會拖垮後面所有工作：
+探測腳本的目的是取得計畫檔要的事實（§1.5、dispatch-and-review-workflow §2）。「Playwright 直跑」指直接使用 Playwright 之 API（相對於 w-screenctl），瀏覽器仍經 wrapper（C1，`w-playwright`）啟動（下列第 4 點除外）。它跑在共用後端上，寫壞會拖垮後面所有工作：
 
 1. **收尾不可省**：`finally` 一律關瀏覽器、呼叫 cleanup、再 `process.exit`——失敗路徑沒關瀏覽器，node 就永遠不退出，串接在後面的等待迴圈與其他代理全部卡死（殷鑑：一支探測拋錯後掛了 40 分鐘，使用者問「怎麼這麼久」時才發現）。
 2. **等待條件以殼層寫入的行首標記為準**（`echo "EXIT $?" >> log`），不以腳本自己印的字樣為準；每次執行用沒用過的 log 名；等待迴圈要有上限（背景執行時 `timeout` 明給且大於該上限，見 §11.1），逾時就查程序清單（以命令列比對，只殺自己啟動的），不空等。
 3. **只做使用者做得到的動作**：探測與正式案例一樣走 L1–L3（§4.1），用畫面既有的過濾把目標帶進視野（§4.4）；探測用捷徑（程式捲動、`locator.click` 自動捲入、直接呼叫元件方法）製造的現象不能寫進計畫檔當事實，也不能當產品缺陷回報。
-4. **「像缺陷」的現象先在真瀏覽器重現**：用不帶確定性旗標的有頭瀏覽器跑同一操作；只在 headless／旗標／全頁截圖（§8.5）之一才出現的是環境問題；此外先檢查語意（視野是否離開主體、資料本來就是空）再檢查渲染。
+4. **「像缺陷」的現象先在真瀏覽器重現**：用不帶確定性旗標的有頭瀏覽器（此步不走 wrapper，探測腳本直接呼叫 `w-playwright` 之 `launchChromium({ headless: false })`；完整 Chromium 缺檔時 `ensureChromium({ kind: 'chromium' })`）跑同一操作；只在 headless／旗標／全頁截圖（§8.5）之一才出現的是環境問題；此外先檢查語意（視野是否離開主體、資料本來就是空）再檢查渲染。
 5. 產物：腳本、log、截圖各自留在暫存區並由計畫檔引用；截圖用過即刪（Read 進 API 前先驗 magic number）。
 
 ## 12. 完成前勾選
@@ -466,7 +466,7 @@ token 檔不存在時由服務自動產生（啟動輸出不印全文）；一�
 - [ ] 每步兩張依 §7.1 粒度（一個操作一步、兼任圖只框下一步之目標、共通進場路徑一案記錄）；spec 以「非決定性」為由不拍者已改以假時鐘／遮罩處理
 - [ ] 交審形式：圖文對照之審圖報告只收本輪新增／變動案例、每圖附圖鍵與框住對象；下游手冊已同輪更新；涉信流程之寄信點已全盤點，模板／〈信件對照〉／測試期望三處一致
 - [ ] baseline 命名 <flow>-<lang>-E2E-NNN-<序>-…；regen 有授權（定點重產逐次授權；全量趟〔單趟收集或重產趟〕由主責 agent 或主控自行發動，寫出／收集不等於採用，採用者已逐張列入回報供事後檢視）；--names 截圖前 gate；strict settle；git diff --stat 僅預期；certify 通過
-- [ ] 核心契約無缺口，條件式 adapter 已標適用/不適用；chromium.launch 只在 wrapper；紅框後合成；cleanup 兩來源；setup 與 runner 在 test/tools/；基準埠 ≥ 8000 且不隨機，經 `reserveE2ePorts` 自動換埠，已實跑占用基準埠；下殺只動本實例
+- [ ] 核心契約無缺口，條件式 adapter 已標適用/不適用；啟動只在 wrapper 且經 `w-playwright`（無直接引用 `playwright`／`playwright-core`、無 `chromium.launch`）；瀏覽器取得掛在 `before`（時限取下載預算、取不到即失敗），案內 `autoInstall: false`（contract C1）；紅框後合成；cleanup 兩來源；setup 與 runner 在 test/tools/；基準埠 ≥ 8000 且不隨機，經 `reserveE2ePorts` 自動換埠，已實跑占用基準埠；下殺只動本實例
 - [ ] --grep 單跑與全跑一致；testPending 無本輪殘留；./tmp 清乾淨；netstat 無殘留 server；非自己啟動的程序已回報
 - [ ] 變體覆蓋：資料型別、內容型別、鍵盤觸發入口各有 case；具名資料為結果最豐富者
 - [ ] 全量執行（§7.11）：實體檔清單開跑前後各核對；本輪副本與開發資料庫已備份並核對；首選收集趟（`E2E_COLLECT=1`＋`E2E_STRICT_CAPTURE=1`，起始時間 T 已記；逐案例狀態「未執行」為 0）→ 審差異（`--since <T>` 分類，分類表無空格、failed 案例未採用、只在不可固定之值者已補遮蔽）→ `--accept`（先 `--dry-run`）；次選重產趟（`KEEP_SAME`＋`KEEP_MAXDIFF=0` 或隔離輸出）→ 審差異（不能證明為雜訊者未還原、還原自副本並核對雜湊）→ 比對趟；採用與刪除清單已逐張列入回報供使用者事後檢視（否決即自副本還原）；報告數字只取比對模式之執行並附對帳表；差異回報依成因列表（「雜訊」「超容差」不當結論，「不穩定」限連跑兩輪證實者，〈穩定度量測〉）；收尾先停服務再還原資料庫；臨時實例已以不跟進連結之方式拆連結、回驗正式專案完好後才刪除，`./tmp/<本輪>/` 下無殘留連結

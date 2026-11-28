@@ -1,6 +1,6 @@
 # 背景 node 行程之節能排程(Power Throttling):判讀指令與 API 實測紀錄(`SKILL.md` §7.4 成因一之細節)
 
-實測日 2026-11-19.環境:Windows 11 Pro(10.0.26300,中文版)、Node v24.22.1、Windows PowerShell 5.1;本機為虛擬機,CPU 名稱顯示 12th Gen Intel Core i7-12700,系統只露出 4 核 8 個邏輯處理器.下列 PowerShell 僅為量測(讀取各邏輯處理器負載、驗證 API 可呼叫),不是解除用之範例程式.
+實測日 2026-11-19.環境:Windows 11 Pro(10.0.26300,中文版)、Node v24.22.1、Windows PowerShell 5.1;本機為虛擬機,CPU 名稱顯示 12th Gen Intel Core i7-12700,系統只露出 4 核 8 個邏輯處理器.下列 PowerShell 僅為量測(讀取各邏輯處理器負載、驗證 API 可呼叫),不是解除用之範例程式;使用 PowerShell 前須先徵詢使用者(全域設定 §2.2),讀各邏輯處理器之負載先用 §2 之 `typeperf`.
 
 ## 1. 本機有無效能核心／節能核心之區分
 
@@ -21,7 +21,7 @@ logical=7 core=6 efficiencyClass=0
 
 ## 2. 判讀各邏輯處理器之負載
 
-兩種寫法皆於本機實測可用(皆列出 8 個邏輯處理器與 `_Total`):
+兩種寫法皆於本機實測可用(皆列出 8 個邏輯處理器與 `_Total`),先用第一種(不需 PowerShell);PowerShell 寫法須先徵詢使用者(全域設定 §2.2):
 
 ```bash
 # Git Bash(須 MSYS_NO_PATHCONV=1,否則 \Processor 之反斜線與 / 旗標被改寫;輸出為 cp950,只看數字時可略)
@@ -29,7 +29,7 @@ MSYS_NO_PATHCONV=1 typeperf "\Processor(*)\% Processor Time" -sc 3
 ```
 
 ```powershell
-# Windows PowerShell 5.1
+# Windows PowerShell 5.1(須先徵詢使用者)
 (Get-Counter '\Processor(*)\% Processor Time').CounterSamples | Select-Object Path, CookedValue
 ```
 

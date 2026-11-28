@@ -37,13 +37,13 @@ description: 抓取任意網頁的文章內容並提取純文字。支援四種�
 | 方法 | 系統需求 |
 |---|---|
 | curl | 系統有 `curl`（Windows 10 1803+ 內建） |
-| Playwright 無頭 | Chrome／Chromium |
-| Playwright 有頭 | Chrome／Chromium + 桌面 session |
+| Playwright 無頭 | Google Chrome（`w-fetch-web` 經 `w-playwright` 以 `channel: 'chrome'` 啟動，不用 Playwright 受管之瀏覽器） |
+| Playwright 有頭 | Google Chrome（啟動方式同上）+ 桌面 session |
 | Camofox | 首次安裝會下載 Firefox binary（~200MB） |
 
 ### 本技能直接依賴
 
-所需套件：**`w-fetch-web`**（抓取與解析實作皆由其提供；`@mozilla/readability`、`jsdom`、`playwright`、`wsemi`、`lodash-es` 為其內部相依，會隨之自動安裝）
+所需套件：**`w-fetch-web`**（抓取與解析實作皆由其提供；`@askjo/camofox-browser`、`@mozilla/readability`、`jsdom`、`w-playwright`（帶入 `playwright-core`）、`wsemi` 為其內部相依，會隨之自動安裝；不需、也不應另裝 `playwright`）
 
 執行前驗證：
 ```bash
@@ -68,12 +68,12 @@ npm install w-fetch-web
 npm install w-fetch-web
 ```
 
-> **`w-fetch-web` v1.0.1 起已內含全部相依**：`@askjo/camofox-browser`、`@mozilla/readability`、
-> `jsdom`、`playwright`、`wsemi`、`lodash-es`，裝這一個即可跑完四階。
+> **`w-fetch-web` v1.0.1 起已內含全部相依**（現行版為 `@askjo/camofox-browser`、`@mozilla/readability`、
+> `jsdom`、`w-playwright`、`wsemi`），裝這一個即可跑完四階；②③另需本機已安裝 Google Chrome。
 > （v1.0.0 未含 camofox，須另裝；若卡在 `camofox-not-found`，先確認 `w-fetch-web` 已升到 v1.0.1+。）
 > 首次安裝會下載 Camofox 的 Firefox binary（~200MB）。
 >
-> ⚠️ 本技能依網站防禦強度自動階梯升級（curl → Playwright 無頭 → Playwright 有頭 → Camofox），長期執行必定會遇到需要 Playwright/Camofox 的場景，依賴未裝齊會導致對應方法回 `missing-deps` 失敗。
+> ⚠️ 本技能依網站防禦強度自動階梯升級（curl → Playwright 無頭 → Playwright 有頭 → Camofox），長期執行必定會遇到需要 Playwright/Camofox 的場景：`w-fetch-web` 本身或 `@mozilla/readability`、`jsdom`、`w-playwright` 缺漏時匯入即失敗（`Cannot find package …`／`Cannot find module …`）；缺 `@askjo/camofox-browser` 只使④回 `camofox-not-found`；未裝 Google Chrome 時②③回 `playwright-error`（`browser launch failed`）。
 
 ## 技術原理
 
@@ -194,7 +194,7 @@ node fetch-web/scripts/fetch_web.mjs "https://mp.weixin.qq.com/s/xxx" ./result.j
   "attempts": [
     { "method": "curl", "status": "failed", "reason": "http-error", "message": "HTTP 403" },
     { "method": "playwright-headless", "status": "failed", "reason": "captcha", "message": "CAPTCHA detected (headless blocked)" },
-    { "method": "playwright-headed", "status": "failed", "reason": "missing-deps", "message": "missing playwright" }
+    { "method": "playwright-headed", "status": "failed", "reason": "playwright-error", "message": "browser launch failed" }
   ]
 }
 ```
@@ -211,8 +211,9 @@ node fetch-web/scripts/fetch_web.mjs "https://mp.weixin.qq.com/s/xxx" ./result.j
 
 | 錯誤 | 原因 | 解法 |
 |------|------|------|
-| `missing @mozilla/readability or jsdom` | `w-fetch-web` 未安裝或其相依不全 | 執行 `npm install w-fetch-web` |
-| `missing playwright` | `w-fetch-web` 未安裝或其相依不全 | 執行 `npm install w-fetch-web` |
+| 匯入即失敗（`Cannot find package …`／`Cannot find module …`） | `w-fetch-web` 未安裝，或 `@mozilla/readability`、`jsdom`、`w-playwright` 缺漏 | 執行 `npm install w-fetch-web` |
+| `playwright-error`：`browser launch failed` | 本機未安裝 Google Chrome，或瀏覽器啟動失敗 | 安裝 Google Chrome 後重試 |
+| `playwright-error`：`unsupported environment: …`、`playwright-core version … does not match …` 或登入守門拒絕 | `w-playwright` 拒絕啟動（`PWDEBUG` 為 inspector 模式之值、`SELENIUM_REMOTE_URL` 有值；依賴樹之 `playwright-core` 版本與 `w-playwright` 不符；或 `W_PLAYWRIGHT_LOGON_GUARD` 開啟且守門拒絕） | 依訊息清除該環境變數、重裝使版本一致，或排除守門原因；拒絕條件持續期間重試無效（`w-fetch-web` README〈拒絕啟動之情形〉） |
 | `camofox-browser not installed` | `w-fetch-web` 為 v1.0.0（未含 camofox 相依），或該相依被清理掉 | 升級 `npm install w-fetch-web@latest`（v1.0.1+ 已內含）；或單獨補裝 `npm install @askjo/camofox-browser` |
 | `HTTP 403` | TLS 指紋被擋（curl 也被擋） | 嘗試 `--method=playwright` 或 `--method=playwright-headed` |
 | `CAPTCHA or challenge page` | 網站要求驗證碼 | 嘗試 `--method=playwright-headed`（需桌面環境） |
