@@ -6,7 +6,9 @@ import { spawnSync } from 'child_process'
 import { fileURLToPath, pathToFileURL } from 'url'
 import { loadDeps } from './lib.mjs'
 
-let { chromium, PNG } = loadDeps()
+let { launch, PNG } = loadDeps()
+//先試啟動一次: 受管瀏覽器缺檔時 launch 印出取得方式並以離開碼 2 結束, 此時尚未建暫存夾
+await (await launch()).close()
 let dirSelf = path.dirname(fileURLToPath(import.meta.url))
 let dirAssets = path.resolve(dirSelf, '../assets')
 //暫存只放 <工作路徑>/tmp/showcase-selftest; tmp 或該夾為連結(symlink/junction)時不執行, 免得刪除穿到他處
@@ -129,7 +131,7 @@ let cases = {
     peersame: { html: [title(), colL, colR, '<div class="abs" data-peer style="left:60px;top:200px;font-size:40px;font-weight:700">甲</div><div class="abs" data-peer style="left:60px;top:300px;font-size:40px;font-weight:700">乙</div>'].join(''), want: null },
 }
 let run = (name, args = []) => {
-    let r = spawnSync(process.execPath, [path.join(dirSelf, 'check-layout.mjs'), '--dir', dir, ...args, name], { encoding: 'utf8', cwd: process.cwd() })
+    let r = spawnSync(process.execPath, [path.join(dirSelf, 'check-layout.mjs'), '--dir', dir, ...args, name], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     return r.stdout
 }
 let bad = 0
@@ -151,12 +153,13 @@ try {
         bad += ok ? 0 : 1
         console.log(`${ok ? 'OK' : 'FAIL'} 選色器 ${msg}`)
     }
-    let b1 = await chromium.launch()
+    let b1 = await launch()
     let p1 = await b1.newPage()
     await p1.goto(url)
     check(await p1.locator('#colorTool').count() === 0, '截圖環境不顯示')
     await b1.close()
-    let b2 = await chromium.launch({ ignoreDefaultArgs: ['--enable-automation'], args: ['--disable-blink-features=AutomationControlled'] })
+    //w-playwright 保留非功能開關之 args 與 ignoreDefaultArgs, 另加其守門與語系參數
+    let b2 = await launch({ ignoreDefaultArgs: ['--enable-automation'], args: ['--disable-blink-features=AutomationControlled'] })
     let p2 = await b2.newPage()
     await p2.goto(url)
     check(await p2.locator('#colorTool').isVisible(), '實際瀏覽器顯示')
@@ -233,14 +236,14 @@ try {
     }
     for (let [name, c] of Object.entries(cropCases)) {
         fs.writeFileSync(path.join(dir, `${name}.html`), page(c.html), 'utf8')
-        let r = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dir, ...(c.args || []), name], { encoding: 'utf8', cwd: process.cwd() })
+        let r = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dir, ...(c.args || []), name], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
         let ngs = r.stdout.split('\n').filter((l) => l.startsWith('NG'))
         let ok = c.want === null ? ngs.length === 0 && r.status === 0 : ngs.some((l) => l.includes(c.want))
         bad += ok ? 0 : 1
         console.log(`${ok ? 'OK' : 'FAIL'} ${name}: 預期 ${c.want || '無'}; 實得 ${ngs.length === 0 ? '無' : ngs.join('｜').slice(0, 80)}`)
     }
     //規則檔格式不符(既無 re 也無 when/need): 離開碼 2 並寫明原因
-    let rBadRule = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dir, '--rules', badRuleFile, 'cropgood'], { encoding: 'utf8', cwd: process.cwd() })
+    let rBadRule = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dir, '--rules', badRuleFile, 'cropgood'], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     {
         let ok = rBadRule.status === 2 && rBadRule.stderr.includes('規則格式')
         bad += ok ? 0 : 1
@@ -252,7 +255,7 @@ try {
         bad += ok ? 0 : 1
         console.log(`${ok ? 'OK' : 'FAIL'} ${msg}`)
     }
-    let runRender = (name, scale) => spawnSync(process.execPath, [path.join(dirSelf, 'render.mjs'), '--dir', dir, '--out', path.join(dir, 'png'), '--scale', String(scale), name], { encoding: 'utf8', cwd: process.cwd() })
+    let runRender = (name, scale) => spawnSync(process.execPath, [path.join(dirSelf, 'render.mjs'), '--dir', dir, '--out', path.join(dir, 'png'), '--scale', String(scale), name], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     let r1 = runRender('good', 2)
     let pGood = PNG.sync.read(fs.readFileSync(path.join(dir, 'png/good.png')))
     check2(r1.status === 0 && pGood.width === 3840 && pGood.height === 2160, `render 倍率 2 輸出 ${pGood.width}x${pGood.height}, 離開碼 ${r1.status}`)
@@ -263,7 +266,7 @@ try {
     //viewer: 視窗 1920x1080 時比例為 1(不影響截圖); 其他視窗依比例縮放, 滾輪放大, 雙擊還原
     fs.copyFileSync(path.join(dirAssets, 'viewer.js'), path.join(dir, 'viewer.js'))
     fs.writeFileSync(path.join(dir, 'view.html'), page(good).replace('</body>', '<script src="viewer.js"></script></body>'), 'utf8')
-    let b3 = await chromium.launch()
+    let b3 = await launch()
     let scaleOf = (p) => p.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.stage')).transform).a)
     let p3 = await b3.newPage({ viewport: { width: 1920, height: 1080 } })
     await p3.goto(pathToFileURL(path.join(dir, 'view.html')).href)
@@ -282,7 +285,7 @@ try {
     await p4.close()
 
     //骨架範例須通過檢核
-    let rEx = spawnSync(process.execPath, [path.join(dirSelf, 'check-layout.mjs'), '--dir', dirAssets, 'example'], { encoding: 'utf8', cwd: process.cwd() })
+    let rEx = spawnSync(process.execPath, [path.join(dirSelf, 'check-layout.mjs'), '--dir', dirAssets, 'example'], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     let ngEx = rEx.stdout.split('\n').filter((l) => l.startsWith('NG'))
     check2(rEx.status === 0 && ngEx.length === 0, `骨架範例 check-layout 不合格 ${ngEx.length} 項 ${ngEx.join('｜').slice(0, 120)}`)
 
@@ -302,17 +305,17 @@ try {
     await b3.close()
 
     //--allow-runs: 把 cropframe 回報之紅框線段列入允許後, 不應再回報紅框線段
-    let rFrame = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dir, 'cropframe'], { encoding: 'utf8', cwd: process.cwd() })
+    let rFrame = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dir, 'cropframe'], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     let runs = rFrame.stdout.match(/橫y\d+@x\d+|直x\d+@y\d+/g) || []
     fs.writeFileSync(path.join(dir, 'allow.json'), JSON.stringify({ 'frame.png': runs }), 'utf8')
-    let rAllow = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dir, '--allow-runs', path.join(dir, 'allow.json'), 'cropframe'], { encoding: 'utf8', cwd: process.cwd() })
+    let rAllow = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dir, '--allow-runs', path.join(dir, 'allow.json'), 'cropframe'], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     check2(runs.length > 0 && rFrame.stdout.includes('紅框線段') && !rAllow.stdout.includes('紅框線段'), `--allow-runs 允許 ${runs.length} 段後不再回報紅框線段`)
 
     //render 之 data-t 出界與 --baseline 圖源檢查
     fs.writeFileSync(path.join(dir, 'datat.html'), page(`${title()}<div class="abs" data-t style="left:1800px;top:200px;font-size:40px;white-space:nowrap">資料文字超出畫布</div>`), 'utf8')
     let rT = runRender('datat', 1)
     check2(rT.status === 1 && rT.stdout.includes('出界'), `render data-t 出界回報, 離開碼 ${rT.status}`)
-    let runRenderBase = (name) => spawnSync(process.execPath, [path.join(dirSelf, 'render.mjs'), '--dir', dir, '--out', path.join(dir, 'png'), '--scale', '1', '--baseline', 'test/pics/', name], { encoding: 'utf8', cwd: process.cwd() })
+    let runRenderBase = (name) => spawnSync(process.execPath, [path.join(dirSelf, 'render.mjs'), '--dir', dir, '--out', path.join(dir, 'png'), '--scale', '1', '--baseline', 'test/pics/', name], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     let rB1 = runRenderBase('cropsrc')
     let rB2 = runRenderBase('cropgood')
     check2(rB1.status === 1 && rB1.stdout.includes('非標準圖') && rB2.status === 0, `render --baseline 非標準圖離開碼 ${rB1.status}、標準圖離開碼 ${rB2.status}`)
@@ -325,11 +328,11 @@ try {
     fs.writeFileSync(path.join(dirList, 'index.html'), '<!doctype html><title>檢視頁</title>', 'utf8')
     fs.writeFileSync(path.join(dirList, 'x-index.html'), '<!doctype html><title>檢視頁</title>', 'utf8')
     fs.writeFileSync(path.join(dirList, 'note.txt'), '不是 html', 'utf8')
-    let rList = spawnSync(process.execPath, [path.join(dirSelf, 'check-layout.mjs'), '--dir', dirList], { encoding: 'utf8', cwd: process.cwd() })
+    let rList = spawnSync(process.execPath, [path.join(dirSelf, 'check-layout.mjs'), '--dir', dirList], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     check2(rList.status === 0 && rList.stdout.includes('-- ok:') && !rList.stdout.includes('index'), `未指名列檔只檢核 ok.html, 離開碼 ${rList.status}`)
 
     //骨架範例須通過 check-crops(無 .pic 時裁切 0 個)
-    let rEx2 = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dirAssets, 'example'], { encoding: 'utf8', cwd: process.cwd() })
+    let rEx2 = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dirAssets, 'example'], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     check2(rEx2.status === 0 && rEx2.stdout.includes('不合格 0 項'), `骨架範例 check-crops 離開碼 ${rEx2.status}: ${rEx2.stdout.trim().split('\n').pop()}`)
 
     //標準圖路徑含中文與空格仍能檢核(以 file URL 轉路徑, 不自行拼接)
@@ -337,18 +340,18 @@ try {
     fs.mkdirSync(dirOdd, { recursive: true })
     fs.copyFileSync(path.join(dirPics, 'frame.png'), path.join(dirOdd, '框 圖.png'))
     fs.writeFileSync(path.join(dir, 'cropname.html'), page([title(), pic('test/pics/中文 夾/框 圖.png', -150, -150)].join('')), 'utf8')
-    let rOdd = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dir, 'cropname'], { encoding: 'utf8', cwd: process.cwd() })
+    let rOdd = spawnSync(process.execPath, [path.join(dirSelf, 'check-crops.mjs'), '--dir', dir, 'cropname'], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     check2(rOdd.status === 0, `check-crops 圖源路徑含中文與空格 離開碼 ${rOdd.status} ${rOdd.stdout.split('\n').filter((l) => l.startsWith('NG')).join('｜').slice(0, 100)}`)
 
     //外部連線一律封鎖: 127.0.0.1:9 無人監聽, 未封鎖時錯誤為 ERR_CONNECTION_REFUSED, 封鎖時為 ERR_BLOCKED_BY_CLIENT
     fs.writeFileSync(path.join(dir, 'net.html'), page(`${title()}<div class="pic" style="left:40px;top:112px;width:300px;height:200px"><img src="http://127.0.0.1:9/x.png" alt="外連"></div>`), 'utf8')
-    let rNet = spawnSync(process.execPath, [path.join(dirSelf, 'render.mjs'), '--dir', dir, '--out', path.join(dir, 'png'), '--scale', '1', 'net'], { encoding: 'utf8', cwd: process.cwd() })
+    let rNet = spawnSync(process.execPath, [path.join(dirSelf, 'render.mjs'), '--dir', dir, '--out', path.join(dir, 'png'), '--scale', '1', 'net'], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     check2(rNet.status === 1 && rNet.stdout.includes('ERR_BLOCKED_BY_CLIENT') && !rNet.stdout.includes('ERR_CONNECTION_REFUSED'), `render 封鎖外部連線, 離開碼 ${rNet.status}`)
     let rNet2 = run('net')
     check2(rNet2.includes('NG 外連'), 'check-layout 封鎖外部連線並記為不合格')
 
     //參數與路徑防護: 未知選項、缺值、錯誤色碼、圖名含路徑皆離開碼 2; 圖名含 .. 不得寫到 --out 之外
-    let cli = (script, args) => spawnSync(process.execPath, [path.join(dirSelf, script), ...args], { encoding: 'utf8', cwd: process.cwd() })
+    let cli = (script, args) => spawnSync(process.execPath, [path.join(dirSelf, script), ...args], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true })
     let r3 = cli('check-layout.mjs', ['--dir', dir, '--acent', '#FFFFFF', 'good'])
     check2(r3.status === 2 && r3.stderr.includes('未知選項'), `未知選項離開碼 ${r3.status}`)
     let r4 = cli('check-layout.mjs', ['good', '--dir'])
@@ -359,9 +362,20 @@ try {
     check2(r6.status === 2 && !fs.existsSync(path.join(dir, 'good.png')) && !fs.existsSync(path.join(dir, 'png2/../good.png')), `圖名含路徑離開碼 ${r6.status}, 未寫出 --out 之外`)
 
     //缺依賴: 於磁碟根目錄(無 node_modules)執行, 應印出原因並離開碼 2; 根目錄有 node_modules 而解得到依賴時略過
-    let r7 = spawnSync(process.execPath, [path.join(dirSelf, 'check-layout.mjs'), '--dir', dir, 'good'], { encoding: 'utf8', cwd: path.parse(process.cwd()).root })
+    let r7 = spawnSync(process.execPath, [path.join(dirSelf, 'check-layout.mjs'), '--dir', dir, 'good'], { encoding: 'utf8', cwd: path.parse(process.cwd()).root, windowsHide: true })
     let r7missing = r7.stderr.includes('請於專案根執行')
     check2((r7missing && r7.status === 2) || r7.stdout.includes('不合格'), `缺依賴報錯離開碼 ${r7.status}${r7missing ? '' : '(磁碟根目錄解得到依賴, 本項改驗可正常執行)'}`)
+
+    //瀏覽器啟動失敗: 三支程式皆離開碼 2. ①缺受管瀏覽器: 印取得方式且不自動下載(指向不存在之瀏覽器資料夾, 執行後仍不存在)
+    //②其他啟動錯誤: 以 w-playwright 拒絕之環境變數 SELENIUM_REMOTE_URL 觸發 E_ENV(不啟動瀏覽器)
+    let dirNoBrowser = path.join(dir, 'no-browser')
+    for (let [script, args] of [['render.mjs', ['--dir', dir, '--out', path.join(dir, 'png'), 'good']], ['check-layout.mjs', ['--dir', dir, 'good']], ['check-crops.mjs', ['--dir', dir, 'cropgood']]]) {
+        let runEnv = (env) => spawnSync(process.execPath, [path.join(dirSelf, script), ...args], { encoding: 'utf8', cwd: process.cwd(), windowsHide: true, env: { ...process.env, ...env } })
+        let r = runEnv({ PLAYWRIGHT_BROWSERS_PATH: dirNoBrowser })
+        check2(r.status === 2 && r.stderr.includes('受管瀏覽器未安裝') && !fs.existsSync(dirNoBrowser), `缺受管瀏覽器 ${script} 離開碼 ${r.status}`)
+        let re = runEnv({ SELENIUM_REMOTE_URL: 'http://127.0.0.1:9' })
+        check2(re.status === 2 && re.stderr.includes('瀏覽器啟動失敗(E_ENV)'), `啟動被拒 ${script} 離開碼 ${re.status}`)
+    }
 }
 finally {
     fs.rmSync(dir, { recursive: true, force: true })

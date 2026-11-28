@@ -1,4 +1,4 @@
-# 背景 node 行程之節能排程(Power Throttling):判讀指令與 API 實測紀錄(`SKILL.md` §7.4 之細節)
+# 背景 node 行程之節能排程(Power Throttling):判讀指令與 API 實測紀錄(`SKILL.md` §7.4 成因一之細節)
 
 實測日 2026-11-19.環境:Windows 11 Pro(10.0.26300,中文版)、Node v24.22.1、Windows PowerShell 5.1;本機為虛擬機,CPU 名稱顯示 12th Gen Intel Core i7-12700,系統只露出 4 核 8 個邏輯處理器.下列 PowerShell 僅為量測(讀取各邏輯處理器負載、驗證 API 可呼叫),不是解除用之範例程式.
 
@@ -17,7 +17,7 @@ logical=6 core=6 efficiencyClass=0
 logical=7 core=6 efficiencyClass=0
 ```
 
-8 個邏輯處理器之 `EfficiencyClass` 全為 0:本機**沒有**效能核心與節能核心之區分,故提案端所述「節能核心滿載、效能核心閒置」**無法於本機重現**,§7.4 之現象依提案端兩次觀察,標為未實測.依該 API 之說明,混合架構機器上 `EfficiencyClass` 會出現不同之值(值較小者較省電),本機未驗.
+8 個邏輯處理器之 `EfficiencyClass` 全為 0:本機**沒有**效能核心與節能核心之區分,故提案端所述「節能核心滿載、效能核心閒置」**無法於本機重現**,§7.4 成因一之現象依提案端兩次觀察,標為未實測.依該 API 之說明,混合架構機器上 `EfficiencyClass` 會出現不同之值(值較小者較省電),本機未驗.
 
 ## 2. 判讀各邏輯處理器之負載
 

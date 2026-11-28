@@ -5,7 +5,7 @@ import path from 'path'
 import { pathToFileURL } from 'url'
 import { loadDeps, parseArgs, needNum, listFigs, blockNetwork } from './lib.mjs'
 
-let { chromium } = loadDeps()
+let { launch } = loadDeps()
 let opt = parseArgs(process.argv.slice(2), ['dir', 'out', 'scale', 'baseline'])
 let dir = path.resolve(process.cwd(), opt.dir || '.')
 let out = path.resolve(process.cwd(), opt.out || path.join(dir, 'png'))
@@ -13,7 +13,7 @@ let scale = needNum(opt.scale || 2, '--scale', 0.5, 4)
 let names = listFigs(dir, opt._)
 fs.mkdirSync(out, { recursive: true })
 
-let browser = await chromium.launch()
+let browser = await launch()
 let nProblem = 0
 try {
     let context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: scale })

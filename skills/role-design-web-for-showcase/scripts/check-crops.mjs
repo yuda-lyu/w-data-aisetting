@@ -9,7 +9,7 @@ import path from 'path'
 import { pathToFileURL, fileURLToPath } from 'url'
 import { loadDeps, parseArgs, listFigs, blockNetwork } from './lib.mjs'
 
-let { chromium, PNG } = loadDeps()
+let { launch, PNG } = loadDeps()
 let opt = parseArgs(process.argv.slice(2), ['dir', 'baseline', 'rules', 'allow-runs'])
 let dir = path.resolve(process.cwd(), opt.dir || '.')
 let names = listFigs(dir, opt._)
@@ -79,7 +79,7 @@ let findRuns = (p, x0, y0, x1, y1) => {
     return at
 }
 
-let browser = await chromium.launch()
+let browser = await launch()
 let bad = 0
 let total = 0
 let ng = (msg) => {

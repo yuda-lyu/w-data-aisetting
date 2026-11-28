@@ -8,7 +8,7 @@ import path from 'path'
 import { pathToFileURL } from 'url'
 import { loadDeps, parseArgs, needHex, needNum, listFigs, blockNetwork, hexToRgb, hueOf } from './lib.mjs'
 
-let { chromium, PNG } = loadDeps()
+let { launch, PNG } = loadDeps()
 let opt = parseArgs(process.argv.slice(2), ['dir', 'accent', 'max-accent', 'skip-align'])
 let dir = path.resolve(process.cwd(), opt.dir || '.')
 let names = listFigs(dir, opt._)
@@ -375,7 +375,7 @@ let rgbToHex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0
 let hueAcc = hueOf(ACCENT)
 let hueDiff = (h) => ((h - hueAcc + 540) % 360) - 180
 
-let browser = await chromium.launch()
+let browser = await launch()
 let bad = 0
 let ng = (msg) => {
     bad++

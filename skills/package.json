@@ -12,6 +12,7 @@
     "w-dwload-dlp": "^1.0.92",
     "w-fetch-web": "^1.0.69",
     "w-orm-lmdb": "^1.0.90",
+    "w-playwright": "^1.0.7",
     "w-zip": "^1.0.87",
     "wsemi": "^1.9.83"
   },

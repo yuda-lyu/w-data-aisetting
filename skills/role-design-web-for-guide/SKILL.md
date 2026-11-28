@@ -1,7 +1,7 @@
 ---
 name: role-design-web-for-guide
 description: |
-  製作報告或手冊用「功能指引圖」之規範:在系統頁面之全畫面截圖上,以紅框圈選各功能區,以雙段灰色引線(斜線＋水平線)指至四周,並於水平線上方寫功能文字,一張圖概覽一頁之功能(含既有功能).內容:定位與在報告中之落點;樣式預設值;取景(全畫面為主,疊圖才裁;等畫面穩定);框之量法(可見內容之聯集;find 四種寫法與 fit/box);引線與文字之 11 條排版規則(上方 1 層優先、同層間距平分且左右對稱、順序依引線起點、框緣優先序、過擠才換向、下方層文字避讓、無法自動排入才穿框);標籤與圖名用字;以自有套件 w-guidechart(WGuidechart(conf, opt),使用端自備 playwright)產製之安裝、設定檔、三層覆寫、問題碼與錯誤碼;交付前勾選與陷阱表.
+  製作報告或手冊用「功能指引圖」之規範:在系統頁面之全畫面截圖上,以紅框圈選各功能區,以雙段灰色引線(斜線＋水平線)指至四周,並於水平線上方寫功能文字,一張圖概覽一頁之功能(含既有功能).內容:定位與在報告中之落點;樣式預設值;取景(全畫面為主,疊圖才裁;等畫面穩定);框之量法(可見內容之聯集;find 四種寫法與 fit/box);引線與文字之 11 條排版規則(上方 1 層優先、同層間距平分且左右對稱、順序依引線起點、框緣優先序、過擠才換向、下方層文字避讓、無法自動排入才穿框);標籤與圖名用字;以自有套件 w-guidechart(WGuidechart(conf, opt),使用端自備 w-playwright 並注入其啟動函數)產製之安裝、設定檔、三層覆寫、問題碼與錯誤碼;交付前勾選與陷阱表.
   觸發條件:要製作,修改,審查功能指引圖(或稱操作說明圖,功能說明圖,畫面標註圖,callout 圖),或對其框,灰線,功能文字之位置與間距不滿;必先調用本技能,整篇入 context 逐項比對後才動工.亮點展示圖走 role-design-web-for-showcase;操作手冊之逐步標準圖(每步一個紅框)走 role-coder-for-test-e2e 與 role-writer-report-e2e-to-manual;圖在報告中之挑選,圖名與引用句屬 role-writer-report-final.
 ---
 
@@ -11,7 +11,7 @@ description: |
 
 **名詞**:「功能區」指畫面上要指引之一塊(按鈕列、清單、圖組等);「框」為圈選功能區之紅框;「引線」為自框緣出發之灰色斜線;「水平線」為引線所接、其上寫功能文字之灰色橫線;「層」為截圖上方或下方放水平線之一排(每側至多 4 層);「起點」為引線自框緣出發之點;「接點」為引線與水平線相接之端;「文字區」為水平線全長(文字寬＋2×`layout.pad`〔8〕,下方層另含規則 9 之避讓).
 
-**本技能依 w-guidechart 1.0.1 撰寫**:鍵名、預設值與介面以套件為準;套件升版後以其 README 與 `WGuidechart.defaultStyle`、`WGuidechart.defaultLayout` 核對,本技能與之不符時以套件為準並通報修正(全域設定 §13).
+**本技能依 w-guidechart 1.0.1 撰寫(§7 第 1、2 步之安裝與瀏覽器啟動依 1.0.27 之 README)**:鍵名、預設值與介面以套件為準;套件升版後以其 README 與 `WGuidechart.defaultStyle`、`WGuidechart.defaultLayout` 核對,本技能與之不符時以套件為準並通報修正(全域設定 §13).
 
 **與其他技能之分工**:
 
@@ -101,22 +101,22 @@ description: |
 1. **安裝**(專案內;套件之安裝來源依全域設定 §5.1):
 
    ```
-   npm i w-guidechart
-   npm i -D playwright
-   npx playwright install chromium
+   npm i w-guidechart w-playwright
    ```
 
-   套件執行期只依賴 wsemi,**不含 playwright**:使用端自備 playwright(套件以 `^1.64.1` 驗證)與其瀏覽器,於 `env.launchBrowser` 注入.離線環境:於可連網之機器以同版 playwright 執行上列指令,把其瀏覽器資料夾複製至目標機,以環境變數 `PLAYWRIGHT_BROWSERS_PATH` 指向該資料夾.套件只在 Windows 11 以 Chromium 實跑驗證;字寬以繪製時之瀏覽器量測,輸出隨瀏覽器版本與系統字型而變.
+   套件執行期只依賴 wsemi,**不含瀏覽器啟動工具**:使用端自備自有套件 `w-playwright`(它帶入 `playwright-core`,使用端不另裝 `playwright` 或 `playwright-core`,也不用 Playwright 命令列安裝瀏覽器),於 `env.launchBrowser` 注入.**注入之啟動須經 `w-playwright`**:以 Chromium 系瀏覽器實作者注入 `wpw.launchChromium()`,未經它之啟動會使其守門失效(依套件說明:Windows 上 Chromium 153 起每啟動一個瀏覽器根行程即以無效密碼呼叫一次 `LogonUser`,累積即鎖帳號;不帶守門參數時,預設無頭之 headless shell 本即不觸發,有頭、完整 Chromium 或真 Chrome 即會;經它啟動者帶守門參數,有頭模式該套件列為未驗).受管瀏覽器於該機器未安裝時,由使用端程式執行一次 `await wpw.ensureChromium()`(headless shell;有頭或需完整 Chromium 加 `{ kind: 'chromium' }`),或啟動時給 `autoInstall: true`;預設不自動下載,未安裝而啟動即 `E_BROWSER_MISSING`(經 `WGuidechart` 呼叫時以 `E_BROWSER` reject,該碼在 `cause.code`).離線環境:於可連網之機器以同版 `w-playwright` 執行 `ensureChromium()`(需完整 Chromium 者另執行 `ensureChromium({ kind: 'chromium' })`),把 Playwright 之瀏覽器資料夾(Windows 預設 `%LOCALAPPDATA%\ms-playwright`)複製至目標機,以環境變數 `PLAYWRIGHT_BROWSERS_PATH` 指向該資料夾(須在載入 `w-playwright` 之前設定).套件只在 Windows 11 以 Chromium(headless shell)實跑驗證;字寬以繪製時之瀏覽器量測,輸出隨瀏覽器版本與系統字型而變.
 
 2. **設定檔**(每份報告一份;設定檔是程式碼,以使用端之權限執行):
 
    ```js
-   import { chromium } from 'playwright'
+   import wpw from 'w-playwright'
    import WGuidechart from 'w-guidechart'
+
+   await wpw.ensureChromium() //受管之 headless shell; 該機器未安裝時才會下載
 
    let conf = {
        dirWork: './guide-work', //必給; shots/、data/、svg/ 置於其下
-       env: { launchBrowser: () => chromium.launch() }, //必給; 取景與繪製共用, 套件用完即 close
+       env: { launchBrowser: () => wpw.launchChromium() }, //必給; 取景與繪製共用, 套件用完即 close
        views: [{
            name: 'home', //必給; 安全檔名, 全部 views 唯一
            cap: '首頁之功能指引圖', //使用端自有之鍵, 套件不讀
@@ -207,6 +207,7 @@ description: |
 - [ ] 逐張原尺寸目視:框不切圖示、不壓字;標籤對得上功能區;同層間距平分、左右對稱;順序依出發位置
 - [ ] 畫布寬一致(`res` 各筆之 `w` 相同,報告內字級一致;含疊圖裁切者以 `canvasW` 統一)
 - [ ] 標籤與圖名用字已過專案 lint;圖名唯一、末字為「圖」,與報告之圖清單一致
+- [ ] `env.launchBrowser` 注入之啟動經 `w-playwright`(§7 第 1 步)
 - [ ] 在報告中之位置與引圖句依 §1
 
 ## 11. 陷阱表
@@ -230,5 +231,6 @@ description: |
 | 只改排版設定卻每次重新取景,或改了 `find` 卻沒重新取景(`E_STALE`) | 只改排版省略 `capture`;改 `find`、增刪功能區須 `capture: true` |
 | 把圖名(中文)放進 `views[].name`,被拒收或成為檔名 | `name` 用安全檔名,圖名放使用端自有之鍵 |
 | 以為套件會以離開碼 1 結束 | 套件不設離開碼;由使用端以 `res` 之 `issues` 自設 |
+| 自行另裝瀏覽器自動化套件、直接以它啟動後注入 `launchBrowser`(取景除錯改有頭時尤易發生) | 注入 `wpw.launchChromium(…)`(§7 第 1 步);要有頭(須另取完整 Chromium)或真 Chrome 以其選項 `headless: false`、`channel` 指定 |
 | 設定之字型不在,以替代字型量測與繪製(`FONT_FALLBACK`) | 在有該字型之機器產製,或確認替代字型可接受後才交付 |
 | 只看自動檢核就交付 | 逐張原尺寸目視 |

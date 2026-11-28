@@ -5,16 +5,36 @@ import path from 'path'
 import { createRequire } from 'module'
 
 //loadDeps: 依賴自專案根(執行時之工作路徑)載入, 技能本身不帶 node_modules; 缺依賴時印出原因並以離開碼 2 結束
+//launch: 瀏覽器一律經 w-playwright 啟動(預設無頭; 啟動參數之守門由該套件處理); 啟動失敗以離開碼 2 結束(1 保留給不合格項), 受管瀏覽器缺檔時另印取得方式, 不自動下載
 export function loadDeps(cwd = process.cwd()) {
     let require = createRequire(path.join(cwd, 'noop.js'))
+    let wpw
+    let PNG
     try {
-        return { chromium: require('playwright').chromium, PNG: require('pngjs').PNG }
+        wpw = require('w-playwright')
+        PNG = require('pngjs').PNG
     }
     catch (err) {
-        console.error('請於專案根執行, 且專案須安裝 playwright 與 pngjs(npm i -D playwright pngjs; 另需 npx playwright install chromium)')
+        console.error('請於專案根執行, 且專案須安裝 w-playwright 與 pngjs(npm i -D w-playwright pngjs)')
         console.error(err.message)
         process.exit(2)
     }
+    let launch = async (opt) => {
+        try {
+            return await wpw.launchChromium(opt)
+        }
+        catch (err) {
+            if (err.code === 'E_BROWSER_MISSING') {
+                console.error('受管瀏覽器未安裝: 於專案根執行一次 node -e "require(\'w-playwright\').ensureChromium()"(由 w-playwright 取得, 不改用 Playwright 命令列安裝)')
+            }
+            else {
+                console.error(`瀏覽器啟動失敗(${err.code || err.name})`)
+            }
+            console.error(err.message)
+            process.exit(2)
+        }
+    }
+    return { launch, PNG }
 }
 
 //die: 參數錯誤一律離開碼 2
