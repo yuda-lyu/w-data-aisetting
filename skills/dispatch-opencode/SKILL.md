@@ -347,6 +347,23 @@ await wda.dispatchOpencode('分析附件', {
 
 `--format json` 會輸出 JSONL 事件，因此不可使用只接受單一 JSON 文件的 `validate: 'json'`。
 
+## 指示檔與技能之自動載入：提示詞不是被派工者之全部依據
+
+opencode 起動時，除提示詞外還會把下列內容送入模型（2026-11-29 於 opencode **1.19.6** 以執行檔之字串查核，技能一列另以 `opencode debug skill` 實查；升版後以 `grep -a -c disableClaudeCodePrompt <opencode 執行檔>` 確認字串仍在，再重查本表）：
+
+| 層 | 送入什麼 | 規則 | 停用 |
+|---|---|---|---|
+| 使用者 | `<opencode 設定夾>/AGENTS.md`，不存在時改送 `~/.claude/CLAUDE.md` | 兩者**只取第一個存在者**；設定夾沒有 `AGENTS.md` 之機器（一般如此）每次派工都送出使用者之全域設定 | `~/.claude/CLAUDE.md`：`OPENCODE_DISABLE_CLAUDE_CODE=1` 或 `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1` |
+| 專案 | 自 `cwd` 向上至專案根（git 倉庫根）依序找 `AGENTS.md` → `CLAUDE.md` → `CONTEXT.md` | **先找到之檔名勝出**，該路徑上同名者全送；找到 `AGENTS.md` 即不再送 `CLAUDE.md` | 只去 `CLAUDE.md`：同上列；整層：`OPENCODE_DISABLE_PROJECT_CONFIG=1`（連專案之 `opencode.json` 與 `.opencode` 一併停用；未實測） |
+| 讀檔時附帶 | 模型讀某檔時，該檔與專案根之間各層資料夾內之同一組檔（每層取第一個存在者），以 `Instructions from: <路徑>` 附在讀檔結果 | 同一工作階段每檔一次 | `CLAUDE.md`：同上列；`OPENCODE_DISABLE_PROJECT_CONFIG` 不管這一層（依字串） |
+| 技能 | `.claude` 技能夾（含 `~/.claude/skills`）下**任何深度**之 `SKILL.md`：名稱與描述列入系統提示詞，模型可用 skill 工具載入全文 | 本機實查 55 個：`~/.claude/skills` 50（多於頂層之 38 個技能夾）、其 `node_modules` 內第三方套件自帶 4（playwright-core 3、@zumer/snapdom 1）、內建 1；描述合計約 60 KB，**每次派工都送** | `OPENCODE_DISABLE_CLAUDE_CODE=1`（實查剩內建 1）或 `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` |
+
+- **凡「只依提示詞行事」之派工（審計、複審、迴圈之節點、送往會保留資料之免費模型者），一律帶 `env: { OPENCODE_DISABLE_CLAUDE_CODE: '1' }`**。不帶時：被派工者照專案 `CLAUDE.md`（寫給主代理之規則，如「接續工作先讀某狀態檔」）去讀任務書未列之檔；全域設定與約 60 KB 之技能描述隨每次派工送給模型供應商並占脈絡；審計之獨立性也受影響（讀到與主代理相同之規則與結論性文字）。
+- **用 `opt.env` 逐次帶，不要改父行程之 `process.env`**：2026-11-29 以 `w-dispatch-ai` **1.0.119** 之 `dispatchOpencode` 搭假執行檔實查，`opt.env` 之值有傳到子程序、父行程之環境不變（`env` 併入父行程環境，同名以 `opt.env` 為準）。改 `process.env` 亦有效（提出方以此實測），但其後該行程起之每個子程序都會繼承。
+- 停用之後專案 `CLAUDE.md` 就不會自動送出；被派工者確實要依某些規則行事時，在提示詞裡**列出要讀之檔**（或把規則寫進提示詞），不要依賴自動載入。要在目錄放 `AGENTS.md` 給被派工者時，只放在臨時副本或沙箱夾：放進倉庫會被提交、隨包發布，且 Codex 亦讀 `AGENTS.md`。
+- **驗證**：①零呼叫：同一環境下跑 `opencode debug skill`，設了變數應只剩內建 1 個（`OPENCODE_DISABLE_CLAUDE_CODE=1 opencode debug skill`）；②記號檔（提出方 2026-11-29 實測，模型 `opencode-go/deepseek-v4.1-flash`、權限全 deny）：沙箱夾只放 `CLAUDE.md`（內含記號 C），提示詞要求「不用任何工具，列出已收到之指示內以某前綴開頭之字串」，設了變數應回「無」。`CLAUDE.md` 與 `AGENTS.md` 並放之案**分辨不出**變數有無生效（`AGENTS.md` 本來就先勝出）。不設變數之對照會把使用者之全域設定送出，不要為了驗證而做。
+- 典型錯誤形狀：任務書明列可讀之檔，被派工者之操作紀錄卻出現讀取專案狀態檔或設定檔、或照抄設定檔內之字樣；主代理以為是模型不守規矩，實為執行環境另給了指示。
+
 ## 權限：先定能力下限，再往下收斂
 
 派工前先回答一個問題：**這個任務少了哪一項能力就做不出來？** 那是下限。安全考量只能在下限之上收斂範圍（專案目錄），不能低於下限——低於下限不是比較安全，是拿不到結果。
@@ -502,6 +519,8 @@ const probe = await wda.dispatchOpencode(
 ```
 
 探測失敗時先修目錄範圍與代理權限，不要改提示詞重試。
+
+探測與正式派工之選項還要**一併決定是否停用指示檔與技能之自動載入**（`env: { OPENCODE_DISABLE_CLAUDE_CODE: '1' }`；只依提示詞行事之派工一律帶，見〈指示檔與技能之自動載入〉），兩者帶法要一致，否則探測過了不代表正式派工收到同樣之指示。
 
 ## 逾時與等待：正式派工一律 4 小時，以 detached 行程執行
 
@@ -762,6 +781,8 @@ opencode run --help
 ```
 
 `w-dispatch-ai` 裝在技能根、由使用者統籌更新（見「套件裝在哪」），**不要在專案裡 `npm install w-dispatch-ai`**。
+
+升版 opencode 後另查指示檔與技能之自動載入是否改變：`grep -a -c disableClaudeCodePrompt <opencode 執行檔>` 應非 0，`opencode debug skill` 與 `OPENCODE_DISABLE_CLAUDE_CODE=1 opencode debug skill` 之個數應有差（見〈指示檔與技能之自動載入〉；1.19.6 為 55 對 1）。
 
 2026-11-24 對照（1.0.112）：以 `w-dispatch-ai` **1.0.112** 之原始碼（`src/providers.mjs`、`src/resolveProviders.mjs`、`src/dispatchOpencode.mjs`）與 README 行為變更紀錄第 89 條核對（**未重跑 opencode、未實際呼叫模型**；免費池盤點與 `hy4-flash-free` 之實測為套件側於 opencode 1.19.5 所做，本技能未重驗；1.0.111 對本轉接器無使用端改變）。`dispatchOpencode()` 之固定參數、自用鍵與選項自 1.0.110 起不變；**變的是內建條目表**——使用端若以 `pick` 寫死 id，或依賴全取鏈之長度與順序，須留意：
 
