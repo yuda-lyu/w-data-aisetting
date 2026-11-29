@@ -2,7 +2,7 @@
 name: role-command-windows
 description: |
   Windows 上執行指令、組路徑、管理程序與大量檔案之規範:PowerShell 5.1 之已知雷區、.bat 含中文一律 Big5;路徑與檔案 I/O(兩種出檔場景、禁用 URL.pathname、git-bash 之 /c/ 路徑不可交給原生程式或 node、tar 不吃磁碟機代號、寫入前驗收);Git Bash 下 taskkill 寫法、取 PID(wmic 已移除)與命令列、父行程;刪除／殺程序／重啟後必回驗(只殺到在監聽者、memory-mapped 舊映射、健康檢查分不出新舊實例;鎖檔遇刪除中之 EPERM／EBUSY 比照 EEXIST 重試);起 Chromium 經 w-playwright、Chrome 孤兒程序三層回收;大量檔案以 robocopy 鏡像空目錄刪除、目錄連結先拆再刪(robocopy 會穿過 junction)、robocopy 與 Remove-Item 分兩道指令、/E 與 /MIR 之分、離開碼判讀表;以 node 起子行程(背景行程再起之子行程一律 windowsHide、spawn UNKNOWN 等啟動失敗之判讀、session 啟動後才設之環境變數不繼承、背景計算變慢之判讀);量目錄大小用 robocopy /L 不用 du.
-  觸發條件:Windows 上殺程序、取 PID 或查行程之命令列與父行程;量目錄之總大小或檔案數(含數萬檔以上之目錄,或 du 逾時);刪除或複製數萬以上檔案、刪除可能含目錄連結之目錄(含清 ./tmp)、以 robocopy 部署或覆蓋目錄、判讀離開碼;以 node 起 Chromium(含一次性之截圖、繪圖、自檢)或清 chrome 殘留;撰寫或修改會以背景方式(detached、nohup、排程、常駐服務)執行且會再起子行程之腳本;node 之 spawn/exec 起外部程式失敗(spawn UNKNOWN、errno -4094);使用者說剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔而遇 EPERM／EBUSY;Git Bash 之 tar 報 Cannot connect to C:;寫 .bat;須用 PowerShell(Windows 內建為 5.1);組裝路徑而工作目錄含空格、中文或須在 git-bash 與原生程式之間傳遞——必先調用本技能,整篇入 context 逐項比對後才動工.
+  觸發條件:Windows 上殺程序、取 PID 或查行程之命令列與父行程;量目錄之總大小或檔案數(數萬檔以上,或 du 逾時);刪除或複製數萬以上檔案、刪除可能含目錄連結之目錄(含清 ./tmp)、以 robocopy 部署或覆蓋目錄、判讀離開碼;以 node 起 Chromium(含一次性之截圖、繪圖、自檢)或清 chrome 殘留;撰寫或修改會以背景方式(detached、nohup、排程、常駐服務)執行且會再起子行程之腳本;node 之 spawn/exec 起外部程式失敗(spawn UNKNOWN、errno -4094);使用者說剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 EPERM／EBUSY;Git Bash 之 tar 報 Cannot connect to C:;寫 .bat;須用 PowerShell(Windows 內建為 5.1);組裝路徑而工作目錄含空格、中文或須在 git-bash 與原生程式之間傳遞——必先調用本技能,整篇入 context 逐項比對後才動工.
 ---
 
 # role-command-windows — Windows 之指令、路徑、程序與大量檔案操作
@@ -16,6 +16,7 @@ description: |
 | 須用 PowerShell(Windows 內建為 5.1);寫 `.bat` | §1 |
 | 組裝路徑、寫檔、在 git-bash 與原生程式／node 之間傳路徑;Git Bash 之 `tar` 報 `Cannot connect to C:`,或 `-C` 報 `Cannot open`(含 node 起 tar) | §2(§2.3) |
 | 判斷檔案之換行是 CRLF 或 LF | §2.5 |
+| 實作原子寫入(暫存檔＋改名取代);原子寫入偶發 `EPERM`(`syscall: rename`) | §2.6 |
 | 殺程序、取 PID;查行程之命令列與父行程(判斷是誰起的) | §3 |
 | 刪除、殺程序、重啟服務之後;實作鎖檔而遇 `EPERM`／`EBUSY`(刪除進行中對同名路徑之操作) | §4 |
 | 以 node 起 Chromium(含一次性之截圖);常駐服務之背景繪圖或截圖、清 chrome 殘留(映像名 `chrome.exe` 與 `chrome-headless-shell.exe`) | §5 |
@@ -60,6 +61,16 @@ Git Bash 下以 `grep` 判 CR 不可靠(2026-11-23 本庫實測,GNU grep 3.0;提
 1. `git ls-files --eol -- <檔>`:`i/` 為索引、`w/` 為工作樹之換行(`lf`、`crlf`、`mixed`);未追蹤之檔預設不列,加 `--others` 才列(只有 `w/` 欄).
 2. node:`fs.readFileSync(f, 'utf8').includes('\r\n')`——依換行調整之程式(變異腳本之錨點、逐字比對)以此於程式內自適應.
 3. `file <檔>`:CRLF 者印 `with CRLF line terminators`.
+
+### 2.6 原子寫入(暫存檔＋改名取代):目標被他行程開著即 EPERM
+
+為防寫到一半中斷而留半截檔,常以「寫同夾暫存檔 → 改名取代正式檔」寫入.Windows 上**目標檔只要被任何其他行程開著(即使只是讀取)**,改名取代即失敗(`EPERM`,`syscall: rename`;同步與非同步皆然),目標維持舊內容;同樣情形下**就地覆寫(`writeFileSync(目標)`)與 `copyFileSync` 會成功**(但不具原子性).實測(2026-11-29,Windows 11 Pro 10.0.26300,Node v24.22.1,NTFS;只用內建 `fs`;提案端與本庫各一次):另一個 node 行程以 `fs.openSync(目標, 'r')`(提案端另測 `fs.createReadStream`,結果相同)持檔 1.5 秒,其間各試一次:`writeFileSync(暫存)`＋`renameSync`(提案端另測 `fs.promises.rename`)→ `EPERM (rename)`、目標為舊內容、暫存檔留下;`writeFileSync(目標)`、`copyFileSync` → 成功、目標為新內容.持有者為其他程式(防毒、備份、下載串流之伺服器)之方式未逐一實測.
+
+- 失敗是安全的(舊內容完整),故原子寫入之呼叫端:①遇 `EPERM`／`EBUSY`／`EACCES` **有上限地重試**(間隔遞增),重試總時長依讀取端之持有時間決定,不只數百毫秒(提案端之包裝重試 3 次約 330 ms 即用盡);②重試用盡即拋錯(或回報失敗),由上層之「下一輪重試」接手,**不得靜默改回就地覆寫**(會失去原子性,讀取端可能讀到半截檔);③暫存檔於任何失敗路徑都要清除(上述實測之暫存檔即留下).
+- 讀取端長時間持有之目標(下載 API 以串流送出之大檔、備份壓縮之來源、被持續 tail 之日誌):另評估寫入時機或改寫至新檔名(以指標檔或版本號切換),不靠重試.
+- 測試:原子寫入之測試須含「目標被另一行程開著時」之案(以子行程 `openSync` 持檔;確認重試、最終拋錯、目標維持舊內容、無暫存殘留);只在無人讀取時測,全綠也看不到此行為.
+- 與 §4 之區別:§4 為「刪除進行中對同名路徑之操作」(鎖檔之 `unlink`／`link`);本節為「改名取代至被開著之檔」.兩者皆回 `EPERM`,成因不同,處置皆為有上限之重試.
+- **典型錯誤形狀**:把寫檔改為原子寫入以防中斷留半截檔,測試全綠;上線後目標檔被讀取端開著之瞬間寫入,改名失敗拋錯——「就地覆寫時從不失敗」之處開始偶發錯誤,被誤當成權限或鎖檔問題排查;讀取端長時間持有之大檔則連續數輪失敗.
 
 ## 3. Windows / Git Bash 下 `taskkill` 與取 PID
 
