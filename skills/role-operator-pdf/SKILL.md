@@ -53,6 +53,7 @@ const mupdf = await import(pathToFileURL(req.resolve('mupdf')).href)   // 純 ES
 
 - **不要用絕對路徑 `require` 套件資料夾**（如 `require('<技能根>/node_modules/xxx')`）。只用 `exports` 指定進入點、沒有 `main` 的套件會找不到模組；以技能根的 `package.json` 建立 `createRequire` 再用套件名稱載入，才會套用 `exports`。
 - **`mupdf` 不能 `require`**：它是純 ESM 並在載入時以 top-level await 初始化 WASM，只能用 `import()` 載入 `req.resolve('mupdf')` 解析出的檔案。
+- **`unpdf` 2.x 為純 ESM、須 Node ≥ 24**（`engines`）：無 top-level await，故 Node 24 之 `require(esm)` 下 `req('unpdf')` 照常可用（2026-11-29 以 2.2.1 實測）；Node 版本較舊之機器先升 Node。其 `package.json` 不在 `exports` 內，查版本改讀 `<技能根>/node_modules/unpdf/package.json`。
 
 ## 2. 工具分工
 
@@ -488,6 +489,8 @@ console.log(JSON.stringify(await verify('<輸出.pdf>', { mustHave: ['<應出現
 ## 9. 實測數據附錄
 
 2026-10-04 於 Windows（Node 24）實測；套件版本 `@cantoo/pdf-lib` 2.11.1、`fontkit` 2.0.4、`mupdf` 1.28.1、`unpdf` 1.8.1、`@napi-rs/canvas` 1.0.10。
+
+2026-11-29 升 `unpdf` 2.2.1 後重測（Windows、Node 24.22.1、`@napi-rs/canvas` 1.1.1;沙箱以本技能之載入法）：`req('unpdf')` 可載入；`renderPageAsImage` 回 `Uint8Array`（PNG，以 `Buffer.from` 寫檔照常）；`getDocumentProxy` 加 `extractText({ mergePages: false })` 正確讀回 2 頁之英文；`scale: 0` 拋 `Invalid canvas size`（2.x 起之行為；本技能之配方皆用正值）。下表之中文、塗銷與替換各列仍為 1.8.1 時之結果，未於 2.2.1 逐列重跑。
 
 | 實測 | 結果 |
 |---|---|
