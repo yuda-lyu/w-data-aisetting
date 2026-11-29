@@ -23,7 +23,7 @@ description: 凡涉及 .pdf 檔案之任務皆須使用本技能——讀取或�
 | 套件 | 用途 | 授權 |
 |---|---|---|
 | `@cantoo/pdf-lib` | 建立、加字加圖、頁面操作、表單、加密解密（pdf-lib 仍在維護的分支） | MIT |
-| `fontkit` | 中文字型解析與子集化（上游 2.x 版） | MIT |
+| `fontkit` | 中文字型解析與子集化（上游 3.x 版） | MIT |
 | `mupdf` | 讀取、帶座標擷取、搜尋、真塗銷、轉圖片（官方 MuPDF 的 WASM 版） | AGPL-3.0 |
 | `unpdf` ＋ `@napi-rs/canvas` | 以 pdf.js 轉圖片，交付前檢查在 pdf.js 系檢視器的樣子 | MIT |
 
@@ -54,6 +54,7 @@ const mupdf = await import(pathToFileURL(req.resolve('mupdf')).href)   // 純 ES
 - **不要用絕對路徑 `require` 套件資料夾**（如 `require('<技能根>/node_modules/xxx')`）。只用 `exports` 指定進入點、沒有 `main` 的套件會找不到模組；以技能根的 `package.json` 建立 `createRequire` 再用套件名稱載入，才會套用 `exports`。
 - **`mupdf` 不能 `require`**：它是純 ESM 並在載入時以 top-level await 初始化 WASM，只能用 `import()` 載入 `req.resolve('mupdf')` 解析出的檔案。
 - **`unpdf` 2.x 為純 ESM、須 Node ≥ 24**（`engines`）：無 top-level await，故 Node 24 之 `require(esm)` 下 `req('unpdf')` 照常可用（2026-11-29 以 2.2.1 實測）；Node 版本較舊之機器先升 Node。其 `package.json` 不在 `exports` 內，查版本改讀 `<技能根>/node_modules/unpdf/package.json`。
+- **`fontkit` 3.x 亦為純 ESM**：Node 22 起之 `require(esm)` 下 `req('fontkit')` 照常可用，取得之模組物件含 `create`、`registerFormat` 等具名匯出，§4.3 之 `{ ...fontkit, create }` 寫法不變（2026-11-30 以 3.0.0 實測：微軟正黑體、新細明體之中文子集嵌入與抽字皆正確，與 2.0.4 產出之頁面像素逐位元組相同）。查版本同樣讀 `<技能根>/node_modules/fontkit/package.json`。
 
 ## 2. 工具分工
 
