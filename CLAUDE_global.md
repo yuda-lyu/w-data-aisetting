@@ -84,7 +84,7 @@
 
 ## 7. 實作規範:路徑與檔案 I/O
 
-**觸發**:任何組裝路徑,寫檔,跨 shell/程式傳遞路徑的操作.細節與殷鑑見 skill[role-command-windows].
+**觸發**:任何組裝路徑,寫檔,跨 shell/程式傳遞路徑的操作.細節與殷鑑見 skill[role-command-windows];以檔案或資料夾為階段中介之專案(排程管線)之刪除、列舉、寫入與失敗政策,另調用 skill[role-coder-for-file-pipeline].
 
 - **出檔場景**:輸出落在使用者工作路徑(測試暫存,報告,腳本產物)→ cwd-relative(`./tmp/foo.json`),絕不用 `import.meta.url`(套件被 install 後輸出會落到 `node_modules/<pkg>/`);輸出落在腳本/模組所在資料夾(套件自帶 user_data)→ `fileURLToPath(import.meta.url)` + `dirname` + `join`.
 - **永遠不要用 `new URL(import.meta.url).pathname` 取路徑**:它回 URL-encoded 字串(`%20`、中文、Windows 多 leading `/D:/`),fs 會把這些字面字元當實體資料夾名建立;URL → 實體路徑只用 `fileURLToPath()`.
