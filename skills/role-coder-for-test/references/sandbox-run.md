@@ -60,7 +60,7 @@ NODE_OPTIONS="--import=file:///<守門模組絕對路徑>" SANDBOX_ROOT=<沙箱�
 ## 3. 沙箱配置
 
 1. 沙箱自建 `node_modules`,放相依套件之**發布包複本**(`npm pack <套件>@<版本>` 解開之內容),不建目錄連結.
-2. 不用 git(沙箱在另一個倉庫之樹下時,git 會向上找到上層專案之倉庫);eslint 明指該套件之設定:`-c <設定檔>`(eslint 8 另有 `--no-eslintrc`,8.57.1 實測有此旗標;9 以上之 flat config 無此旗標,依其說明).
+2. 不用 git(沙箱在另一個倉庫之樹下時,git 會向上找到上層專案之倉庫);eslint 明指該套件之設定並隔絕上層之設定:eslint 8 為 `-c <設定檔> --no-eslintrc --resolve-plugins-relative-to <沙箱根>`.只給 `-c` 時 `-c` 之設定是**追加**的,檔案所在目錄往上之 `.eslintrc*` 照樣合併,直到某層寫有 `root: true`(2026-11-30 以 8.57.1 實測:上層設 `no-console`、下層設 `semi`,只給 `-c 下層` 時兩條規則皆報,加 `--no-eslintrc` 後只報 `semi`);提案端另見上層與沙箱各載入同名 plugin 而無輸出,本庫未重現.9 以上之 flat config 無此旗標,依其說明.
 3. 於發布包解開之目錄跑全套:`npm pack` 之發布包**不含 `.gitignore`**(實測 `npm pack --dry-run`,tarball 內只有 `package.json` 與原始檔),依賴它之測試於此配置必敗,驗證步驟須寫明哪些測試因此排除;安裝相依所產生之 `package-lock.json` 於提案端環境含倉庫位址,須在跑「發布內容不含內網位址」類之測試前檢查並刪除(本機 npm 12.1.0 所產鎖檔無 `resolved` 欄,視 npm 版本與設定而異,故不假設,以檢查為準).
 4. 以 `npm --prefix <根> test` 起測時,script 之 `process.cwd()` 即 `<根>`(實測);但帶守門時不用此法(見 §2),改以沙箱根為工作目錄直接以 node 起 mocha.
 5. **發布包配置之全套(每輪)**(提案端之作法,本庫未另行實跑):`npm pack` → 解開 → 複製 lockfile → `npm ci`(依 lockfile 精確安裝)→ 被測物會起外部程式者,移除真實 CLI 之 PATH 並以 `where`／`which` 驗證(SKILL §5.2)→ 平行執行時 `--jobs` 不超過邏輯核數減 2(以免占滿使用中之機器).
