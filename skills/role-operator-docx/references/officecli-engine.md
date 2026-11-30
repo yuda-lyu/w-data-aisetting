@@ -187,4 +187,4 @@ officecli add "$FILE" "/body/p[1]" --type table --after "find:First sentence." -
 
 各格式補充:
 
-- **xlsx**:`add --type row` 與 `add --type col` 之 `--index` 有例外,見 role-operator-xlsx 之〈索引基準(xlsx 例外)〉.
+- **xlsx**:只有 `add --type col` 之 `--index` 為例外(1 起算,`--index 0` 回無效路徑 `col[]`);`add --type row` 照一般規則(0 起算).已對 1.0.161 夾具實測(2026-11-30),見 role-operator-xlsx 之〈索引基準(xlsx 例外)〉.

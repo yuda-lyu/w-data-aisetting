@@ -13,7 +13,7 @@ description: |
 
 **閱讀順序**：§0 勘查 → §1 交付物 → §1.5 作業模式（單人或派工）→ §2 從 spec 到 case → §3 契約 → §4 act → §5 assert → §6 隔離 → §7 標準圖（操作手冊用圖）→ §8 穩定性 → §9 lifecycle → §10 場景 → §11 執行、探索與探測腳本 → §12 勾選。深入：[references/baseline-as-manual.md](references/baseline-as-manual.md)、[references/dispatch-and-review-workflow.md](references/dispatch-and-review-workflow.md)、[references/e2e-setup-contract.md](references/e2e-setup-contract.md)、[references/full-run-and-instances.md](references/full-run-and-instances.md)、[references/pixel-mismatch-diagnosis.md](references/pixel-mismatch-diagnosis.md)、[references/unfixable-values-masking.md](references/unfixable-values-masking.md)、[references/research-review-discipline.md](references/research-review-discipline.md)。
 
-**沿革與版本**：本檔（SKILL.md）只寫現行規則。日期事件、已淘汰之舊版分支（共用層 < 1.0.11、w-component-vue < 2.5.24、Playwright ≤ 1.62 等）與實例數字集中於 [references/test-e2e-check-history.md](references/test-e2e-check-history.md)；共用套件版本以現行版為準（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30），專案落後現行版者依該檔之舊版分支；references/ 內各檔所列之 < 1.0.11 退路屬契約與全量執行之細節，仍留在各檔。
+**沿革與版本**：本檔（SKILL.md）只寫現行規則。日期事件、已淘汰之舊版分支（共用層 < 1.0.11、w-component-vue < 2.5.24、Playwright ≤ 1.62 等）與實例數字集中於 [references/test-e2e-check-history.md](references/test-e2e-check-history.md)；共用套件版本以現行版為準（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30），專案落後現行版者依該檔之舊版分支；references/ 內各檔之日期事件與 < 1.0.11 退路亦已移入該檔（第 39～69 筆），各檔只留「（1.0.11 起）」等最低版本錨點。
 
 ## 0. 動手前的專案勘查（5 分鐘，寫進回報）
 

@@ -103,7 +103,7 @@ await wda.dispatchOpencode(prompt, {
 });
 ```
 
-`key` 與 `provider` 都必須是非空字串。轉接器不會把兩者寫入磁碟，而是為子程序建立 `OPENCODE_AUTH_CONTENT`。不可印出金鑰，也不可把金鑰放進提示詞。**`key` 有效而 `provider` 給了非空字串以外之定義值（數字、布林、物件、陣列、`String` 包裝物件、已撤銷之 `Proxy` 等）回 `params`**（1.0.109 起；修前 `provider` 無效即不注入 `OPENCODE_AUTH_CONTENT`，`key` 被悄悄捨棄而改用 `auth.json` 既有登入，計費路徑與所指定之金鑰不同）；`provider` 未給（`undefined`／`null`）或 `''`、`provider` 無效而未給 `key` 者維持現狀（不拒絕、不注入）。`key` 本身給了而無效亦回 `params`（1.0.105 起）。
+`key` 與 `provider` 都必須是非空字串。轉接器不會把兩者寫入磁碟，而是為子程序建立 `OPENCODE_AUTH_CONTENT`。不可印出金鑰，也不可把金鑰放進提示詞。**`key` 有效而 `provider` 給了非空字串以外之定義值（數字、布林、物件、陣列、`String` 包裝物件、已撤銷之 `Proxy` 等）回 `params`**（1.0.109 起）；`provider` 未給（`undefined`／`null`）或 `''`、`provider` 無效而未給 `key` 者維持現狀（不拒絕、不注入）。`key` 本身給了而無效亦回 `params`（1.0.105 起）。
 
 若使用 OpenCode 未內建的供應商（`opencode models <名稱>` 回 `Provider not found` 者），還須透過 `config` 傳入物件或 JSON 字串，內含該供應商的 base URL、模型與憑證來源；轉接器會將其序列化為該子程序的 `OPENCODE_CONFIG_CONTENT`。供應商、模型、base URL 與憑證必須互相對應，缺一就會以上述 `UnknownError` 收場。
 
@@ -208,7 +208,7 @@ await wda.dispatchOpencode(prompt, {
 ### 推理模型長提示詞回空字串或被截斷：單次輸出上限
 
 - **症狀**：推理模型配 `--variant high` 跑長提示詞（約 3 萬字元）時 `ok: true`、離開碼 0，stdout 卻是空的或半截，stderr 只有標頭，日誌沒有 ERROR。容易誤判成模型能力不足而去降檔位。
-- **根因**：opencode CLI 端單次輸出預設上限 32000 token，reasoning 加 output 合計，**不是閘道限制**。請求之 `max_tokens` ＝ min(型錄 `limit.output`, `OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX` 或 32000)，無效值被 CLI 靜默忽略。1.0.75 起 `dispatchOpencode` 預設調為 128000，`opt.outputTokenMax` 可覆寫；**須為正整數（數字或其十進位數字字串）**，1.0.110 起給了而無效（`0`、負數、小數、`''`、`Infinity`、`'abc'`、布林、物件等）回 `params`、不起子程序（修前悄悄改用呼叫端環境之值或預設 128000，輸出上限與計費隨之改變）；未給（`undefined`／`null`）才走「呼叫端環境〔`opt.env` 或 `process.env`〕已設之有效值 ＞ 預設 128000」，**環境內之無效值仍視為未給**（不報錯，照舊用預設）。
+- **根因**：opencode CLI 端單次輸出預設上限 32000 token，reasoning 加 output 合計，**不是閘道限制**。請求之 `max_tokens` ＝ min(型錄 `limit.output`, `OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX` 或 32000)，無效值被 CLI 靜默忽略。1.0.75 起 `dispatchOpencode` 預設調為 128000，`opt.outputTokenMax` 可覆寫；**須為正整數（數字或其十進位數字字串）**，1.0.110 起給了而無效（`0`、負數、小數、`''`、`Infinity`、`'abc'`、布林、物件等）回 `params`、不起子程序；未給（`undefined`／`null`）才走「呼叫端環境〔`opt.env` 或 `process.env`〕已設之有效值 ＞ 預設 128000」，**環境內之無效值仍視為未給**（不報錯，照舊用預設）。
 - **診斷**：`opencode session list --format json` 取 sessionID，`opencode export <id>` 看 `finish` 與 tokens；`finish=length` 且 reasoning＋output 等於上限即中。條目開 `detectTruncation: true` 時（`ocgo:` 10 條已開），截斷回 `ok: false`、`errorType: 'incomplete'`、`truncated: true`。
 - **處置**：調高上限，不要降檔位。調高後長推理會跑完（3 萬字元加 high 實測 382～511 秒），`timeoutMs` 要給足，建議至少 900000。截斷是確定性的，不要重試同一請求，也不要靠加大 `timeoutMs` 解決，遞補下一條目。
 - **代價**：上限每調高 N，可用輸入約少 N（伺服器以輸入加 `max_tokens` 驗 context），所以 context 26 萬級之條目維持 32000；單次 token 用量也會上升。
@@ -220,7 +220,7 @@ await wda.dispatchOpencode(prompt, {
 **為什麼免費模型要刻意匿名**：未注入金鑰時 opencode 會自動沿用 `auth.json` 的登入，而該帳號工作區若沒開某個免費模型就回 `Error: Model is disabled`——**同一個模型在「沒有 auth.json」的機器上卻匿名可用**，於是結果隨執行機器而異。套件以 `XDG_DATA_HOME` 指向含金鑰的暫存 `auth.json` 實測：不帶 key → `Model is disabled`；加 `'{}'` → 7.0s 成功；改注入 `''` → 仍 `Model is disabled`（**空字串無效，所以這個旗標不開放呼叫端自填內容**）；`auth.json` 前後 md5 一致。
 
 - 同時給 `key` 與 `provider` 時，金鑰注入本就整份取代 `auth.json`，此旗標**不再作用**。
-- **`useStoredAuth` 只接受原始布林**（1.0.109 起）：給了非布林（`'false'`、`'true'`、`0`、`1`、`''`、物件、陣列、`Boolean` 包裝物件等）回 `params`、`attempts: 0`、不起子程序；修前非布林一律視為 `true`（沿用 `auth.json` 之登入），`'false'` 字串因而等於沒關。`true`、`false`、未給（`undefined`／`null`）照舊。遞補層於發 `try` 之前即判。
+- **`useStoredAuth` 只接受原始布林**（1.0.109 起）：給了非布林（`'false'`、`'true'`、`0`、`1`、`''`、物件、陣列、`Boolean` 包裝物件等）回 `params`、`attempts: 0`、不起子程序。`true`、`false`、未給（`undefined`／`null`）照舊。遞補層於發 `try` 之前即判。
 - 風險備忘（套件檔頭記載）：原始碼的 `Auth.set` 會以注入內容為底寫回 `auth.json`，但只在 OAuth 權杖刷新等寫入時發生；api 型金鑰與空憑證皆無刷新，實測未觸發。
 
 ### 展開條目：`resolveProviders` 的五個回傳欄位
@@ -277,7 +277,7 @@ let r = resolveProviders(providers, {
 - **`exes` 解的是 `ENOENT`**：作業系統排程於 session 0 執行時 `PATH` 可能不含 npm 全域目錄，靠指令名會找不到執行檔。
 - **`patch` 是逐條覆寫任意欄位的正規入口**：本技能要的 `max`、4 小時逾時、放開權限鎖，三件事都在這裡補，不必改套件也不必自建條目表。
 - **`config` 是整個覆寫不是深層合併**：`patch` 為淺合併，給了 `config` 就會整顆換掉——第三方條目的 `provider` 定義也在 `config` 內，覆寫時要連同定義一起寫回，否則注入的設定少了 provider 定義，會以 `UnknownError` 收場。
-- **`env`、`exes` 給了而非物件即同步 throw**（`resolveProviders`、`resolveCatalogue` 與建構時經它們之 `createAiCaller`，1.0.109 起）：給了字串（含 `''`）、數字、布林、陣列、`Map`、函數或不可讀者（拋錯之 getter、已撤銷之 `Proxy`）拋 `env must be an object when given…`／`exes must be an object when given…`（訊息不回顯值；這些函數沒有 `params` 結果通道）；修前 `env` 非物件會改用 `process.env`（`resolveCatalogue` 另改讀 `envFile`，**金鑰來源被悄悄換掉**）、`exes` 非物件被略過（執行檔改用 PATH 上之預設）。未給（`undefined`／`null`）、一般物件（含空物件）、`process.env` 本身照舊。**1.0.110 起再收嚴（同樣同步 throw，訊息不回顯值、變數名、kind 名與 id）**：`exes` 各 kind 之值須為非空字串（`''`、數字、布林、物件等 throw，修前被略過而令條目之 `exe` 維持未給、子程序用 PATH 上之預設執行檔；`undefined`／`null` 為未給該 kind）；`env`（金鑰來源）資料屬性之值與被取用之變數值須為字串（`undefined` 為缺值而停用條目，如前；`null`、數字等 throw，修前數字被 `String()` 轉成金鑰、`null` 被當缺值而悄悄停用條目）；`pick` 給了而非陣列 throw（修前視同未給而**全取、含付費條目**，`pick` 為字串即全取；空陣列與未給照舊＝全取）；`patch` 給了而非物件、或其內逐 id 之值給了而非一般物件 throw（修前整份或該 id 被略過，覆寫之欄位如 `model`、`config` 悄悄丟掉；id 之值為 `undefined`／`null` 視為未給該 id，未列之 id 照舊）；`resolveCatalogue`／`createAiCaller` 之 `catalogue` 給了而非陣列 throw（修前改用含付費條目之內建目錄；未給才用內建目錄，`[]` 為合法之空目錄，只用 `extraProviders`）。
+- **`env`、`exes` 給了而非物件即同步 throw**（`resolveProviders`、`resolveCatalogue` 與建構時經它們之 `createAiCaller`，1.0.109 起）：給了字串（含 `''`）、數字、布林、陣列、`Map`、函數或不可讀者（拋錯之 getter、已撤銷之 `Proxy`）拋 `env must be an object when given…`／`exes must be an object when given…`（訊息不回顯值；這些函數沒有 `params` 結果通道）。未給（`undefined`／`null`）、一般物件（含空物件）、`process.env` 本身照舊。**1.0.110 起再收嚴（同樣同步 throw，訊息不回顯值、變數名、kind 名與 id）**：`exes` 各 kind 之值須為非空字串（`''`、數字、布林、物件等 throw；`undefined`／`null` 為未給該 kind）；`env`（金鑰來源）資料屬性之值與被取用之變數值須為字串（`undefined` 為缺值而停用條目，如前；`null`、數字等 throw）；`pick` 給了而非陣列 throw（空陣列與未給照舊＝全取）；`patch` 給了而非物件、或其內逐 id 之值給了而非一般物件 throw（id 之值為 `undefined`／`null` 視為未給該 id，未列之 id 照舊）；`resolveCatalogue`／`createAiCaller` 之 `catalogue` 給了而非陣列 throw（未給才用內建目錄，`[]` 為合法之空目錄，只用 `extraProviders`）。
 - **條目 `envVar` 與無效 `keys`**（1.0.109 起）：條目帶 `envVar` 而 `keys` 給了而無效（字串、物件、數字、元素全無效）者，原樣通過並留待遞補層以 `params` 拒絕，不再被環境變數之金鑰取代；`keys` 未給（`undefined`／`null`／`[]`／元素全空）才依 `envVar` 展開。
 
 ### 自帶條目與 id 命名
@@ -609,29 +609,29 @@ fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 - **回三視窗原值，不換算金額**：`usage.rolling`／`weekly`／`monthly`，各為 `{ status, percent, resetsAt }`（`percent` 為 0～100 整數）。端點無分模型用量、無金額（只回整把金鑰的百分比），「某模型還剩幾次」得依官方各模型月額表自行換算（該表已抄入套件 `providers.mjs` 檔頭，2026-11-07 抄錄、未實測）。
 - **判讀用 `available`（三視窗皆在且 `status` 皆為 `'ok'`），不要用 `!limited`**：`limited` 只在某視窗恰為 `'rate-limited'` 時為真（`limitedWindows` 列出是哪些），視窗缺漏或出現未知狀態字時 `available` 為 `false`、`unknownStatus` 列出它們——未知值不得當正常。
 - **`nextResetAt` 取被限視窗 `resetsAt` 的最晚者**（同時被限的多個視窗須全部重置才恢復；取最早者會在其餘視窗仍被限時誤判可用），被限視窗有任一個缺漏或無法解析時為 `null`；此為依狀態語意的推論，**撞限後實際何時恢復未驗證**。`'rate-limited'` 這個狀態字原來自第三方記載，**2026-11-30 本機首次實見**（第 1 把金鑰之月視窗 `percent: 100`、`status: 'rate-limited'`；函數回 `limited: true`、`limitedWindows: ['monthly']`、`available: false`，`quotaGate` 據以略過該把）；`nextResetAt` 在該情形之實際值與其後恢復時刻，本技能未驗。
-- **永不 reject**：失敗以 `ok: false` 加 `errorType`（`params`／`auth`／`forbidden`／`ratelimit`／`http`／`parse`／`timeout`／`network`／`toolarge`／`other`，是額度查詢共用的詞彙，與轉接器的不同）回報；403 且本文為 `EntitlementError` 時另帶 `noGoSubscription: true`（金鑰有效但其工作區沒有 Go 訂閱，與一般 403 區分）。`key` 須為 6 字元以上、無空白的可見 ASCII，否則 `params` 失敗且不發請求；金鑰只放在 `Authorization` 標頭，不入結果、錯誤訊息與日誌，但**會送往 `baseURL`，勿指向不信任的主機**；`baseURL` 未給（`undefined`／`null`）用預設官方網址；**給了而非 http(s) 網址者回 `params`、不發請求**（1.0.109 起；修前視為未給而改用預設官方網址，金鑰因而改送官方）。
+- **永不 reject**：失敗以 `ok: false` 加 `errorType`（`params`／`auth`／`forbidden`／`ratelimit`／`http`／`parse`／`timeout`／`network`／`toolarge`／`other`，是額度查詢共用的詞彙，與轉接器的不同）回報；403 且本文為 `EntitlementError` 時另帶 `noGoSubscription: true`（金鑰有效但其工作區沒有 Go 訂閱，與一般 403 區分）。`key` 須為 6 字元以上、無空白的可見 ASCII，否則 `params` 失敗且不發請求；金鑰只放在 `Authorization` 標頭，不入結果、錯誤訊息與日誌，但**會送往 `baseURL`，勿指向不信任的主機**；`baseURL` 未給（`undefined`／`null`）用預設官方網址；**給了而非 http(s) 網址者回 `params`、不發請求**（1.0.109 起）。
 - **遞補層 1.0.73 起預設以 `quotaGate` 接這個函數**（見〈逾時與等待〉選項表）：選到 `ocgo:` 條目之某把金鑰前先查用量，任一視窗 `percent ≥ 95` 即略過該把金鑰；判定只認「成功回應且 `percent` 為有效數字 ≥ 門檻」或「`status` 明確 `rate-limited`」，查詢失敗與未知形狀一律不擋。它是「到頂前即停」；呼叫中途才到頂者由 `dispatchOpencode`（1.0.96 起）偵測錯誤列即終止並回 `errorType: 'quota'`（見「OpenCode Go」）。單次派工、自訂排程仍宜派工前先查 `available`，並一律以 `timeoutMs` 封頂（防未知形狀）。因端點只回整把金鑰的百分比，`quotaGate` 擋的是該把金鑰的全部 `ocgo:` 條目（含不計額度的免費期模型），見「OpenCode Go」。同一個 `quotaGate` 鍵自 1.0.79 起另作用於訂閱類條目，與本節的 Go 用量無關，見〈逾時與等待〉選項表。
 
 ## 轉接器契約（w-dispatch-ai 1.0.110）
 
-**給了而無效之處置（1.0.109 起，勿再依賴「無效即退回預設」）**：影響安全或計費路徑之 opt（`exe`、`cwd`、`env`、`key`、`useStoredAuth`，以及 `key` 有效時之 `provider`）**給了而無效即以 `params` 拒絕**（`ok: false`、`attempts: 0`、不起子程序、訊息不回顯值）；`undefined`／`null` 才視為未給。`timeoutMs`、`maxRetries` 等量級／次數類則**視為未給而用預設**（不報錯）。**維持現狀（給了無效仍沿用既有設定或預設）**：`agent` 給了無效（回 `build` 代理）、`provider: ''`（含 `key` 有效時）、`provider` 無效而未給 `key`。要用預設就**不給該欄**。
+**給了而無效之處置（1.0.109 起，勿再依賴「無效即退回預設」）**：影響安全或計費路徑之 opt（`exe`、`cwd`、`env`、`key`、`useStoredAuth`，以及 `key` 有效時之 `provider`）**給了而無效即以 `params` 拒絕**（`ok: false`、`attempts: 0`、不起子程序、訊息不回顯值）；`undefined`／`null` 才視為未給。`timeoutMs`、`maxRetries` 等量級／次數類則**視為未給而用預設**（不報錯）。**維持現狀（給了無效仍沿用既有設定或預設）**：`agent` 給了無效（回 `build` 代理）、`provider: ''`（含 `key` 有效時）、`provider` 無效而未給 `key`。要用預設就**不給該欄**。改前無效值被悄悄退回預設，後果例：`key` 有效而 `provider` 無效時 `key` 被悄悄捨棄而改用 `auth.json` 既有登入，計費路徑與所指定之金鑰不同；`useStoredAuth: 'false'` 字串被視為 `true` 而等於沒關；`config` 被略過而沿用使用者既有設定檔，其內可載 model、provider 之預設，計費路徑隨之改變；`env` 非物件被視為未給而令子程序繼承 `process.env`；各項改前行為逐列見 [references/opencode-check-history.md](references/opencode-check-history.md)〈轉接器契約內給了無效值之改前行為括注〉。
 
-**1.0.110 起再加三類，同樣回 `params`、`attempts: 0`、不起子程序（見下表各列）**：①影響計費之 `model`（給了而非原始非空字串）——修前整段 `-m` 旗標不出現而改用 CLI 預設模型；**`model: ''` 與未給照舊不帶旗標**；`outputTokenMax`（給了而非正整數）——修前悄悄改用預設 128000 或呼叫端環境之值；`config`（給了而非字串亦非一般物件）——修前被略過而沿用使用者既有設定檔（其內可載 model、provider 之預設，計費路徑隨之改變）。②`env` 各變數之值須為字串——`undefined` 合法（代表移除該變數，可遮蔽繼承值）、`''` 合法；`null`、數字、布林、物件、陣列、包裝物件、函數、`Symbol`、`BigInt` 回 `params`（修前被 Node 轉成字面字串 `'null'`／`'123'` 交給子程序，`Symbol` 則使 spawn 拋錯；訊息只寫不合規個數與首個之 `typeof`，不含值與變數名），**要移除變數就給 `undefined`，不要給 `null`**；`filterOpencodeFree` 之 `env` 同。③條目展開之同類收嚴見〈展開後的後處理：`exes` 與 `patch`〉。**仍維持「給了無效視為未給」者**（不改變計費）：`agent`（無效退回 `build`）、`stopOnLimit`、`detectTruncation`、`continueLoopOnDeny`、`maxRetries`、`timeoutMs`、`retryDelayMs`、`extraArgs`、`spawnGate` 等。
+**1.0.110 起再加三類，同樣回 `params`、`attempts: 0`、不起子程序（見下表各列）**：①影響計費之 `model`（給了而非原始非空字串）；**`model: ''` 與未給照舊不帶旗標**；`outputTokenMax`（給了而非正整數）；`config`（給了而非字串亦非一般物件）。②`env` 各變數之值須為字串——`undefined` 合法（代表移除該變數，可遮蔽繼承值）、`''` 合法；`null`、數字、布林、物件、陣列、包裝物件、函數、`Symbol`、`BigInt` 回 `params`（訊息只寫不合規個數與首個之 `typeof`，不含值與變數名），**要移除變數就給 `undefined`，不要給 `null`**；`filterOpencodeFree` 之 `env` 同。③條目展開之同類收嚴見〈展開後的後處理：`exes` 與 `patch`〉。**仍維持「給了無效視為未給」者**（不改變計費）：`agent`（無效退回 `build`）、`stopOnLimit`、`detectTruncation`、`continueLoopOnDeny`、`maxRetries`、`timeoutMs`、`retryDelayMs`、`extraArgs`、`spawnGate` 等。
 
 | 選項 | 轉接器預設值 | 行為 |
 |---|---:|---|
-| `exe` | `opencode` | 執行檔名稱或絕對路徑；給了而非非空字串（含 `''`）回 `params`（1.0.109 起，修前退回 PATH 上之 `opencode`） |
-| `model` | 省略 | 展開為 `-m <provider/model>`；給了而非原始非空字串回 `params`（1.0.110 起，修前整段旗標不出現而改用 CLI 預設模型）；未給（`undefined`／`null`）與 `''` 照舊不帶旗標 |
+| `exe` | `opencode` | 執行檔名稱或絕對路徑；給了而非非空字串（含 `''`）回 `params`（1.0.109 起） |
+| `model` | 省略 | 展開為 `-m <provider/model>`；給了而非原始非空字串回 `params`（1.0.110 起）；未給（`undefined`／`null`）與 `''` 照舊不帶旗標 |
 | `agent` | `build` | 展開為 `--agent build` |
 | `key`、`provider` | 省略 | 兩者同時存在時建立單次程序用的 `OPENCODE_AUTH_CONTENT`；`key` 給了而無效回 `params`（1.0.105 起）；`key` 有效而 `provider` 給了非空字串以外之定義值回 `params`（1.0.109 起；`provider` 未給或 `''` 者維持現狀＝不注入） |
-| `useStoredAuth` | `true` | **1.0.34 新增**。`false` 時注入空憑證 `{}`，令本次不讀 `auth.json` 而以匿名免費存取；已同時給 `key` 與 `provider` 時不作用。只接受布林值（1.0.109 起給了非布林回 `params`，修前視為 `true`），**不開放自填內容**（實測空字串無效） |
-| `config` | 省略 | 將物件／字串注入為 `OPENCODE_CONFIG_CONTENT`；不可序列化（BigInt、循環參照）或不可讀時回 `errorType: 'params'`（1.0.48 起，此前 reject）；**須為字串或一般物件**：給了而非兩者（數字、布林、陣列、`Map`、函數、包裝物件等）回 `params`、不起子程序（1.0.110 起，修前被略過而沿用使用者既有設定檔，其內可載 model、provider 之預設）；未給（`undefined`／`null`）、`''`、字串（含非 JSON 者，原樣注入）、一般物件（序列化後注入）照舊 |
-| `outputTokenMax` | `128000` | 單次回應輸出上限（注入 `OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX`，見〈推理模型長提示詞回空字串或被截斷：單次輸出上限〉）；須為正整數（數字或其十進位數字字串），給了而無效回 `params`（1.0.110 起，修前悄悄改用呼叫端環境之值或預設）；未給才走「呼叫端環境已設之有效值 ＞ 預設 128000」，環境內之無效值仍視為未給 |
+| `useStoredAuth` | `true` | **1.0.34 新增**。`false` 時注入空憑證 `{}`，令本次不讀 `auth.json` 而以匿名免費存取；已同時給 `key` 與 `provider` 時不作用。只接受布林值（1.0.109 起給了非布林回 `params`），**不開放自填內容**（實測空字串無效） |
+| `config` | 省略 | 將物件／字串注入為 `OPENCODE_CONFIG_CONTENT`；不可序列化（BigInt、循環參照）或不可讀時回 `errorType: 'params'`（1.0.48 起，此前 reject）；**須為字串或一般物件**：給了而非兩者（數字、布林、陣列、`Map`、函數、包裝物件等）回 `params`、不起子程序（1.0.110 起）；未給（`undefined`／`null`）、`''`、字串（含非 JSON 者，原樣注入）、一般物件（序列化後注入）照舊 |
+| `outputTokenMax` | `128000` | 單次回應輸出上限（注入 `OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX`，見〈推理模型長提示詞回空字串或被截斷：單次輸出上限〉）；須為正整數（數字或其十進位數字字串），給了而無效回 `params`（1.0.110 起）；未給才走「呼叫端環境已設之有效值 ＞ 預設 128000」，環境內之無效值仍視為未給 |
 | `continueLoopOnDeny` | `false` | **1.0.109 新增**，自用鍵、不轉交 `execCli`。恰為 `true` 才把 `experimental.continue_loop_on_deny: true` 併入注入之 `config`，令 `ask` 被自動拒絕時只把錯誤交回模型、工作階段續跑（權限規則不變）；其餘值視為未給。唯讀條目不建議加；細節見〈`ask` 被自動拒絕…〉 |
-| `env` | 省略 | 額外子程序環境變數，與轉接器注入的 `OPENCODE_AUTH_CONTENT`／`OPENCODE_CONFIG_CONTENT`／`PWD` 合併後交出；以淺層副本轉傳（只讀一次）；**給了而非可讀之一般物件（字串含 `''`、數字、布林、陣列、`Map`、函數、包裝物件、不可讀者）於啟動前回 `errorType: 'params'`**（1.0.109 起，修前非物件視為未給而令子程序繼承 `process.env`）；**各變數之值須為字串**（1.0.110 起，`undefined` 與 `''` 合法，`null`、數字、布林、物件等回 `params`，見本節開頭） |
+| `env` | 省略 | 額外子程序環境變數，與轉接器注入的 `OPENCODE_AUTH_CONTENT`／`OPENCODE_CONFIG_CONTENT`／`PWD` 合併後交出；以淺層副本轉傳（只讀一次）；**給了而非可讀之一般物件（字串含 `''`、數字、布林、陣列、`Map`、函數、包裝物件、不可讀者）於啟動前回 `errorType: 'params'`**（1.0.109 起）；**各變數之值須為字串**（1.0.110 起，`undefined` 與 `''` 合法，`null`、數字、布林、物件等回 `params`，見本節開頭） |
 | `extraArgs` | `[]` | 接在 OpenCode 固定參數之後 |
 | `timeoutMs` | `300000` | 逾時時終止程序樹；須為 1～2147483647 之整數或其十進位數字字串，其餘（0、負數、小數、超過上限、`Infinity`、`'0x10'`、包裝物件）視為未給而用 300000，不夾上限、不報錯（1.0.92 起） |
-| `cwd` | 目前目錄 | 傳給子程序的工作目錄；給了而非非空字串（含 `''`）回 `params`（1.0.109 起，修前退回目前目錄）；其絕對路徑同步注入 `PWD`（opencode 以繼承的 `PWD` 優先於真實 cwd 決定 session 目錄），呼叫端 `env` 內的 `PWD` 會被覆寫 |
+| `cwd` | 目前目錄 | 傳給子程序的工作目錄；給了而非非空字串（含 `''`）回 `params`（1.0.109 起）；其絕對路徑同步注入 `PWD`（opencode 以繼承的 `PWD` 優先於真實 cwd 決定 session 目錄），呼叫端 `env` 內的 `PWD` 會被覆寫 |
 | `validate` | 省略 | 由套件自身判定（`src/runExecCli.mjs`；1.0.49 起不交 `execCli`）：規則字串或自訂函數，函數可回傳 Promise，等待時間算在同一次嘗試的 `timeoutMs` 內；拋錯、reject、逾時皆為 `OUTPUT_VALIDATION_FAILED`（`errorType: 'validation'`） |
 | `spawnGate` | 未給＝預設啟用 | **1.0.73 新增**，自用鍵、不轉交 `execCli`。每次 spawn 前守門（驗證不過而重試者每次重守；`maxRetries>0` 且未給 `validate` 之 `execCli` 自理重試不重守）；細節與預設之依據見〈逾時與等待〉選項表 |
 | `maxRetries` | `0` | 須為 0～4294967295 之整數或其十進位數字字串，其餘（`Infinity`、`'0x10'`、小數、負數、超過上限）視為未給＝0（1.0.109 起）；以判定後之值轉交 `execCli` |

@@ -1,9 +1,11 @@
 //check-skills.mjs 之離線測試: node tools/test-check-skills.mjs → 末行 RESULT cases=N fail=0
-//涵蓋新增之兩項檢查([同步區塊]逐字比對、[工具]技能內指令用到本機沒有之工具)與既有行為之回歸;
+//涵蓋新增之檢查([同步區塊]逐字比對、[工具]技能內指令用到本機沒有之工具〔含 pwsh、wmic〕、[連結]略過行內程式碼、[節號]「§N.M」自我引用之存在性)與既有行為之回歸;
 //每案於暫存夾建假 repo(tools/check-skills.mjs 之副本＋最小合格之 skills/、CLAUDE_global.md、sync.bat、settings_global.json,並 git init),
 //以子行程執行其 check-skills.mjs,解析首行 CHECK-SKILLS errors=N warnings=M 與各 ERROR／WARN 訊息;不動本機真實設定
 //斷言標籤: [S1]~[S4]＝同步區塊之規則①~④(成員資料夾不存在;缺區塊／同名多組／標記不成對;內容不一致;非成員或未列於設定);
-//          [T1]＝圍欄程式碼區塊內之指令位置; [T2]＝行內程式碼; [Ta]~[Tc]＝排除(a)同行或同段表明本機無或條件式、(b)同行含改用或替代、(c)路徑例外; [Tp]＝散文不算; [R]＝既有行為回歸
+//          [T1]＝圍欄程式碼區塊內之指令位置; [T2]＝行內程式碼; [Ta]~[Tc]＝排除(a)同行或同段表明本機無或條件式、(b)同行含改用或替代、(c)路徑例外; [Tp]＝散文不算;
+//          [Tw1]~[Tw4]＝清單加入 pwsh、wmic(指令位置、行內、已移除／須另裝／未內建之排除與其對照、散文不算); [L1]~[L5]＝連結檢查略過行內程式碼與其對照;
+//          [N1]~[N10]＝節號(對得到、對不到、圍欄、跨文件前綴、最近之指向、本技能名、緊鄰檔名、聯集、路徑例外、CRLF); [R]＝既有行為回歸
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -273,6 +275,108 @@ check('[T1] SKILL.md 為 CRLF 時行號仍正確', sameSet(warnAt(r, 'skills/rol
 //--quiet: 首行之 warnings 計數保留, 但不印 WARN 行
 r = run(mkRepo('quiet', { 'skills/role-plain/SKILL.md': plainMd('role-plain', L('用 `jq .q1` 解析.')) }), ['--quiet'])
 check('[T2] --quiet: 首行仍計 warnings=1, 不印 WARN 行', r.nWarn === 1 && r.warns.length === 0, r.out)
+
+//====== 檢查三: [工具] 清單加入 pwsh、wmic ======
+//[Tw1] 圍欄內指令位置
+let tw1 = plainWarn('tw1-fence', L('一般說明.', '', `${F}bash`, 'pwsh -File a.ps1 # w1', 'wmic process get name # w2', 'cat x | pwsh -c y # w3', 'echo pwsh # n1', 'ls ./wmic/x # n2', 'mypwsh x # n3', F))
+check('[Tw1] 圍欄內 pwsh、wmic 之指令位置(行首、管線後)各報一條, 非指令位置(echo、路徑、字尾相連)不報', sameSet(tw1.got, [`${lineOf(tw1.txt, '# w1')}:pwsh`, `${lineOf(tw1.txt, '# w2')}:wmic`, `${lineOf(tw1.txt, '# w3')}:pwsh`]), `${tw1.got.join(' ')}\n${tw1.r.out}`)
+check('[Tw1] 訊息含替代說明(pwsh: powershell.exe 5.1; wmic: tasklist)', has(tw1.r.warns, `:${lineOf(tw1.txt, '# w1')}:`, 'pwsh(Windows 內建為 powershell.exe(5.1)') && has(tw1.r.warns, `:${lineOf(tw1.txt, '# w2')}:`, 'wmic(Windows 11 已移除;取 PID 用 tasklist'), tw1.r.out)
+//[Tw2] 行內程式碼
+let tw2 = plainWarn('tw2-inline', L('用 `pwsh -c x` 執行 w1.', '', '只有工具名 `wmic` 亦算 w2.', '', '非指令位置: `pwsh-lint`、`.wmic`.'))
+check('[Tw2] 行內程式碼: `pwsh -c x`、僅工具名 `wmic` 各報一條, 非指令位置不報', sameSet(tw2.got, [`${lineOf(tw2.txt, 'w1.')}:pwsh`, `${lineOf(tw2.txt, 'w2.')}:wmic`]), `${tw2.got.join(' ')}\n${tw2.r.out}`)
+//[Tw3] 寫明已移除、未內建、須另裝者不報(名稱之後 24 字內); 對照: 無此字樣仍報; 字樣離名稱太遠仍報
+let tw3 = plainWarn('tw3-removed', L('取 PID 勿用 `wmic`(Windows 11 已移除).', '', 'PowerShell 7〔`pwsh`〕須另裝.', '', '本機未內建 `pwsh`.', '', '`wmic` 查程序(Windows 11 已移除,查詢回空不報錯).'))
+check('[Tw3] 「已移除」「須另裝」「未內建」寫在名稱前後 24 字內 → 不報(warnings=0)', tw3.r.nWarn === 0 && tw3.r.nErr === 0, tw3.r.out)
+let tw3b = plainWarn('tw3-control', L('可用 `pwsh` 執行 c1.', '', '`wmic` ' + '，說明'.repeat(10) + ' 已移除 c2.'))
+check('[Tw3] 對照: 無條件字樣之 `pwsh`、字樣離名稱逾 24 字之 `wmic` 仍報', sameSet(tw3b.got, [`${lineOf(tw3b.txt, 'c1.')}:pwsh`, `${lineOf(tw3b.txt, 'c2.')}:wmic`]), `${tw3b.got.join(' ')}\n${tw3b.r.out}`)
+//[Tw3] 字樣前之名稱須為獨立字(rg 不因 targets 之 rg 而被放行)
+let tw3c = plainWarn('tw3-boundary', L('搜尋用 `rg -n foo` c3, 詳見下列說明文字與 org 及 rgx 已移除.'))
+check('[Tw3] 條件字樣前之名稱須為獨立字: 詞尾之 rg(org)、詞首之 rg(rgx)不使行內 `rg` 被放行', sameSet(tw3c.got, [`${lineOf(tw3c.txt, 'c3')}:rg`]), `${tw3c.got.join(' ')}\n${tw3c.r.out}`)
+//[Tw4] 散文不算
+let tw4 = plainWarn('tw4-prose', L('Windows 內建為 PowerShell 5.1, pwsh 須另裝; wmic 於 Windows 11 已移除.', '', '| 工具 | 說明 |', '| --- | --- |', '| pwsh | PowerShell 7 |'))
+check('[Tw4] 散文與表格中無反引號之 pwsh/wmic 字樣 → 不報', tw4.r.nWarn === 0 && tw4.r.nErr === 0, tw4.r.out)
+
+//====== 檢查四: [連結] 略過行內程式碼 ======
+let linkRun = (name, body) => {
+    let txt = plainMd('role-plain', body)
+    let r = run(mkRepo(name, { 'skills/role-plain/SKILL.md': txt }))
+    return { r, txt, gone: r.errors.filter((s) => s.includes('連結目標不存在')).map((s) => /連結目標不存在: (\S+)/.exec(s)[1]).sort() }
+}
+let l1 = linkRun('l1-inline', L('正規式寫成行內程式碼: `[x](missing.md)` 與 `a](b.md`, 不是連結.'))
+check('[L1] 行內程式碼內之 [x](missing.md) 與 a](b.md) 不算連結 → errors=0 warnings=0', l1.r.code === 0 && l1.r.nErr === 0 && l1.r.nWarn === 0, l1.r.out)
+let l2 = linkRun('l2-mixed', L('`](in-code.md)` 並見 [y](missing2.md).'))
+check('[L2] 同一行行內程式碼內之 ](in-code.md) 不報, 其外之 [y](missing2.md) 仍報(只此一條)', l2.r.nErr === 1 && sameSet(l2.gone, ['missing2.md']), l2.r.out)
+let l3 = linkRun('l3-linktext', L('見 [`code`](missing3.md).'))
+check('[L3] 連結文字內含行內程式碼, 其目標 missing3.md 在程式碼之外 → 仍報', l3.r.nErr === 1 && sameSet(l3.gone, ['missing3.md']), l3.r.out)
+let l4 = linkRun('l4-double', L('雙反引號之行內程式碼: ``](dbl.md)``.'))
+check('[L4] 雙反引號之行內程式碼內之 ](dbl.md) 不算連結', l4.r.nErr === 0 && l4.r.nWarn === 0, l4.r.out)
+let l5 = linkRun('l5-control', L('對照: [z](missing5.md) 不在行內程式碼內.'))
+check('[L5] 對照: 同樣之連結語法放在行內程式碼之外 → 報(證明 L1 之不報來自行內程式碼判斷)', l5.r.nErr === 1 && sameSet(l5.gone, ['missing5.md']), l5.r.out)
+
+//====== 檢查五: [節號] 技能內「§N.M」自我引用之存在性 ======
+let sectWarnAt = (r, rp) => {
+    let re = new RegExp(`^WARN  ${escRe(rp)}:(\\d+): 「§([\\d.]+)」在(.+?)內找不到`)
+    return r.warns.map((s) => re.exec(s)).filter(Boolean).map((m) => `${m[1]}:${m[2]}`).sort()
+}
+let plainSect = (name, body, extra = {}) => {
+    let txt = plainMd('role-plain', body)
+    let r = run(mkRepo(name, { 'skills/role-plain/SKILL.md': txt, ...extra }))
+    return { r, txt, got: sectWarnAt(r, 'skills/role-plain/SKILL.md') }
+}
+//[N1] 引用對得到標題(含上層由子標題滿足、`## §N` 與 `## N` 寫法)
+let n1 = plainSect('n1-ok', L('## 1. 甲', '見 §1.1、§2 與 §3(上層由 3.1 滿足)、§4、§5.', '### 1.1 乙', '## 2. 丙', '### 3.1 丁', '## §4 戊', '## 5 己'))
+check('[N1] 引用對得到標題(N.M、N、上層由子標題滿足、`## §4`、`## 5`) → 不報(warnings=0)', n1.got.length === 0 && n1.r.nWarn === 0 && n1.r.nErr === 0, n1.r.out)
+//[N2] 對不到: N.M 與頂層 N
+let n2 = plainSect('n2-missing', L('## 1. 甲', '### 1.1 乙', '見 §1.2 與 §9.', '另見 §1.1.'))
+check('[N2] 引用之 §1.2(無此標題)與 §9(無此節)各報一條, 存在之 §1.1 不報; 訊息含 檔:行、「本技能內找不到」', sameSet(n2.got, [`${lineOf(n2.txt, '§1.2')}:1.2`, `${lineOf(n2.txt, '§1.2')}:9`]) && has(n2.r.warns, `skills/role-plain/SKILL.md:${lineOf(n2.txt, '§1.2')}:`, '「§1.2」在本技能內找不到對應之編號標題'), `${n2.got.join(' ')}\n${n2.r.out}`)
+check('[N2] 提示不計入錯誤(離開碼 0)', n2.r.code === 0 && n2.r.nErr === 0 && n2.r.nWarn === 2, n2.r.first)
+//[N3] 圍欄內之 § 與標題不算
+let n3 = plainSect('n3-fence', L('## 1. 甲', `${F}text`, '見 §9.9(圍欄內)', '## 7. 假標題(圍欄內)', F, '見 §7 與 §8.'))
+check('[N3] 圍欄內之 §9.9 不查; 圍欄內之「## 7.」不算標題(§7 仍報), §8 無標題亦報', sameSet(n3.got, [`${lineOf(n3.txt, '見 §7')}:7`, `${lineOf(n3.txt, '見 §7')}:8`]), `${n3.got.join(' ')}\n${n3.r.out}`)
+//[N4] 跨文件引用不查: 他技能名(skill[名]、裸名)、全域設定、全域、README、CLAUDE.md、該技能、年份(文獻)、清單後項
+let n4 = plainSect('n4-cross', L('## 1. 甲',
+    '見 skill[dispatch-codex] §9.1.',
+    '見 dispatch-codex §9.2.',
+    '見全域設定 §99.1.',
+    '見全域 §98.2.',
+    '見 README §97.3 與 CLAUDE.md §96.4.',
+    '見 skill[role-operator-docx] 之 `references/x.md`（§95.5、§94.6、§93.7）.',
+    '作法見該技能 §92.8.',
+    '依 Liang & Hale 2010，§2.2.',
+    '原全域 §14 與 §12.2.'))
+check('[N4] 前綴為他技能(skill[名]/裸名)、全域設定、全域、README、CLAUDE.md、該技能、文獻年份,及其後之清單項 → 皆不查(warnings=0)', n4.got.length === 0 && n4.r.nWarn === 0, `${n4.got.join(' ')}\n${n4.r.out}`)
+//[N5] 最近之指向為準: 本技能字樣在他技能名之後 → 自我(要查); 全域設定在本技能字樣之後 → 跨文件
+let n5 = plainSect('n5-nearest', L('## 1. 甲', '見 skill[dispatch-codex] 之作法;本技能 §77.1 另述.', '本技能與之不符時以套件為準(全域設定 §13.2).'))
+check('[N5] 最近之指向為準: 「skill[他技能] … 本技能 §77.1」要查(報), 「本技能 … 全域設定 §13.2」不查', sameSet(n5.got, [`${lineOf(n5.txt, '§77.1')}:77.1`]), `${n5.got.join(' ')}\n${n5.r.out}`)
+//[N6] 自己之技能名為自我引用(skill[role-plain]、裸名)
+let n6 = plainSect('n6-ownname', L('## 1. 甲', '見 skill[role-plain] §66.1.', '見 role-plain §66.2.', '見 skill[role-plain] §1.'))
+check('[N6] 前綴為本技能名者仍屬自我引用: 無此標題之 §66.1、§66.2 報, 存在之 §1 不報', sameSet(n6.got, [`${lineOf(n6.txt, '§66.1')}:66.1`, `${lineOf(n6.txt, '§66.2')}:66.2`]), `${n6.got.join(' ')}\n${n6.r.out}`)
+//[N7] 緊鄰 <檔名>.md 者查該檔(而非聯集); 本技能內無此檔名者為他技能之檔, 不查
+let n7 = plainSect('n7-file', L('## 3. 甲(SKILL.md 有 3)', '見 `references/b.md` §3 與 `references/a.md` §3.', '見 `references/other.md` §55.'), {
+    'skills/role-plain/references/a.md': L('# a', '', '## 3. 有第 3 節'),
+    'skills/role-plain/references/b.md': L('# b', '', '## 1. 只有第 1 節'),
+})
+check('[N7] 緊鄰 .md 檔名者查該檔: b.md 無 §3 → 報(即使 SKILL.md 有 §3); a.md 有 §3 → 不報; 本技能內無 other.md → 不查', sameSet(n7.got, [`${lineOf(n7.txt, 'b.md')}:3`]) && n7.r.nWarn === 1 && has(n7.r.warns, '「§3」在b.md內找不到'), `${n7.got.join(' ')}\n${n7.r.out}`)
+//[N8] references 內之 § 以本技能全部 .md 之標題聯集查(SKILL.md 之節亦算)
+let n8 = plainSect('n8-union', L('## 2. 主檔第 2 節'), { 'skills/role-plain/references/r.md': L('# r', '', '見 §2 與 §88.') })
+check('[N8] references/r.md 內之 §2 對得到 SKILL.md 之標題(不報), §88 哪裡都沒有(報)', sameSet(sectWarnAt(n8.r, 'skills/role-plain/references/r.md'), [`3:88`]) && n8.r.nWarn === 1, n8.r.out)
+//[N9] 路徑例外 SECTION_REF_SKIP(role-writer-validate 之產物範本)只放行該檔
+let tmplTxt = L('# 範本', '', '| 範例 | §4.2、§2.1 |')
+let n9 = plainSect('n9-skip', L('## 1. 甲'), {
+    'skills/role-writer-validate/SKILL.md': plainMd('role-writer-validate', L('主檔.')),
+    'skills/role-writer-validate/references/產物範本.md': tmplTxt,
+    'skills/role-plain/references/產物範本.md': tmplTxt,
+})
+check('[N9] 路徑例外: role-writer-validate 之 references/產物範本.md 內之示意章節號不報; 同檔名放在他技能 → 報 2 條', n9.r.nWarn === 2 && sameSet(sectWarnAt(n9.r, 'skills/role-plain/references/產物範本.md'), ['3:2.1', '3:4.2']) && sectWarnAt(n9.r, 'skills/role-writer-validate/references/產物範本.md').length === 0, n9.r.out)
+//[N11] 標題編號須整段相符: §1 不被 10.1 滿足、§1.1 不被 1.10 滿足、「## 3rd 方」之 3 不算編號
+let n11 = plainSect('n11-prefix', L('## 10. 甲', '### 10.1 乙', '## 2. 丙', '### 2.10 丁', '## 3rd 方', '見 §1、§2.1、§3.'))
+check('[N11] 標題編號整段相符: §1(只有 10.1)、§2.1(只有 2.10)、§3(只有「3rd 方」)皆報', sameSet(n11.got, [`${lineOf(n11.txt, '見 §1')}:1`, `${lineOf(n11.txt, '見 §1')}:2.1`, `${lineOf(n11.txt, '見 §1')}:3`]), `${n11.got.join(' ')}\n${n11.r.out}`)
+//[N10] CRLF 檔之行號正確; --quiet 保留計數
+let n10txt = plainMd('role-plain', L('## 1. 甲', '見 §31.2.')).replace(/\n/g, '\r\n')
+r = run(mkRepo('n10-crlf', { 'skills/role-plain/SKILL.md': n10txt }), ['--quiet'])
+check('[N10] CRLF 檔: 行號正確(§31.2 在第 ' + lineOf(n10txt, '§31.2') + ' 行); --quiet 首行仍計 warnings=1 而不印 WARN 行', r.nWarn === 1 && r.warns.length === 0 && /warnings=1 /.test(r.first), r.out)
+r = run(mkRepo('n10-crlf2', { 'skills/role-plain/SKILL.md': n10txt }))
+check('[N10] CRLF 檔: WARN 訊息之行號正確', sameSet(sectWarnAt(r, 'skills/role-plain/SKILL.md'), [`${lineOf(n10txt, '§31.2')}:31.2`]), r.out)
 
 //====== 既有行為回歸 ======
 r = run(mkRepo('reg-link', { 'skills/role-plain/SKILL.md': plainMd('role-plain', L('見 [說明](missing.md).')) }))

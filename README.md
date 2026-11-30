@@ -18,7 +18,7 @@
 | `sync.bat` | 同步腳本 | — |
 | `supd.bat` | 更新本機之 AI CLI:`claude update`、`codex update`、`agy update`、`npm install -g opencode-ai@latest`(各步失敗不中斷,末尾列出失敗者) | — |
 | `script.txt` | 原稿修改後推上 GitHub 之指令 | — |
-| `tools/check-skills.mjs` | 原稿自檢:技能 frontmatter、連結與 `skill[名]` 引用、`sync.bat` 編碼與換行、`settings_global.json`(合法 JSON、不寫死使用者路徑、只用 `{{HOME}}`、引用之 hook 存在)、`skills/.npmrc`(只准 `registry=` 一行)與 `skills/package.json` 之版本寫法、公開庫衛生、同步區塊(三份 officecli 技能之 `<!-- sync-block:名 -->` 共同段落須逐字相同,不一致為錯誤)、技能內指令用到本機沒有之工具(jq、rg;只提示)(`node tools/check-skills.mjs`,有錯誤離開碼 1;自身測試 `node tools/test-check-skills.mjs`) | 不同步 |
+| `tools/check-skills.mjs` | 原稿自檢:技能 frontmatter、連結與 `skill[名]` 引用、`sync.bat` 編碼與換行、`settings_global.json`(合法 JSON、不寫死使用者路徑、只用 `{{HOME}}`、引用之 hook 存在)、`skills/.npmrc`(只准 `registry=` 一行)與 `skills/package.json` 之版本寫法、公開庫衛生、同步區塊(三份 officecli 技能之 `<!-- sync-block:名 -->` 共同段落須逐字相同,不一致為錯誤)、技能內指令用到本機沒有之工具(jq、rg、pwsh、wmic;只提示)、技能內「§N.M」自我引用須對得到本技能之編號標題(只提示;連結檢查不計行內程式碼內之 `](…)`)(`node tools/check-skills.mjs`,有錯誤離開碼 1;自身測試 `node tools/test-check-skills.mjs`) | 不同步 |
 | `.gitattributes` | `.bat` 以 CRLF 原樣入庫(cmd.exe 對 LF 批次檔之 `goto` 標籤不可靠) | — |
 | `skillsOld/`、`skillsTemp/`、`CLAUDE_temp*.md`、`g_*.md` | 舊版、暫存、草稿與筆記 | 不同步 |
 

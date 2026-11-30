@@ -138,7 +138,7 @@
 
 **觸發**:使用者要求 commit 時;設定內網 Gitea 之遠端或推送時.平時一律不要詢問是否 commit;使用者需要時會自行說執行全部或部份 commit.
 
-**推送至內網 Gitea 一律走 SSH 2222 埠**:遠端寫 `ssh://git@100.120.70.67:2222/<擁有者>/<倉庫>.git`;不用網頁位址(HTTP 推送會卡在憑證視窗)、不用 API 回報之 `ssh_url`(隱含 22 埠,那是主機本身之 sshd,回 `Permission denied`).非互動推送寫 `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" git -C <根> push`,推送後以 `git ls-remote` 回驗遠端之提交.
+**推送至內網 Gitea 一律走 SSH 2222 埠**:遠端寫 `ssh://git@100.120.70.67:2222/<擁有者>/<倉庫>.git`(Gitea 網頁與 API 之 `ssh_url` 自 2026-11-30 起即此形式;不帶埠之 `git@100.120.70.67:…` 會連到主機本身之 sshd 而回 `Permission denied`);不用網頁之 HTTP 位址推送(會卡在憑證視窗).非互動推送寫 `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" git -C <根> push`,推送後以 `git ls-remote` 回驗遠端之提交.
 
 **[全部commit]一律單一 commit,不主動依議題拆分**:`git add` 全部後單一 commit,message 用多段 bullet 涵蓋所有議題.例外:使用者明確說[分開/拆/按議題]才分.why:使用者要的是[動詞 commit + 受詞全部],自作主張拆分＝擅自加工指令.
 

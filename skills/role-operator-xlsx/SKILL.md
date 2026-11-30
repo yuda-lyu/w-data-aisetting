@@ -579,7 +579,7 @@ officecli batch "$FILE" --input ./tmp/<案名>/xref.json
 | 猜屬性名 | `officecli help xlsx <element>`——不要即興發揮 |
 | 對儲存格用 `--prop color=...` | 有歧義——用 `font.color`(文字)或 `fill`(背景), batch JSON 內亦然(見〈具名範圍〉末段) |
 | `#FF0000` 十六進位顏色 | 去掉 `#`:`FF0000` |
-| `--index` vs `[N]` | `--index` 0 起算(陣列);`[N]` 路徑 1 起算(XPath);`add --type row`／`col` 之 `--index` 例外(見〈索引基準(xlsx 例外)〉) |
+| `--index` vs `[N]` | `--index` 0 起算(陣列);`[N]` 路徑 1 起算(XPath);`add --type col` 之 `--index` 例外,為 1 起算(見〈索引基準(xlsx 例外)〉);`add --type row` 照一般規則 0 起算 |
 | zsh/bash 未加引號之 `[N]` | 每個路徑都加引號:`"/Sheet1/row[1]"` |
 | 工作表名稱含空白 | 整個路徑加引號:`"/My Sheet/A1"` |
 | 年份顯示為 `2,026` | `--prop type=string` 或 `numFmt="@"` |
@@ -625,9 +625,11 @@ officecli set "$FILE" / --find draft --replace final
 
 ### 索引基準(xlsx 例外)
 
-路徑與 `--index` 之一般規則見 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md) 之〈索引基準〉.xlsx 之 `add --type row` 與 `add --type col` **例外**, 其 `--index N` 為 **1 起算**以對應 OOXML RowIndex / 欄字母索引(`--index 5` 插入於第 5 列 / 第 5 欄).
+路徑與 `--index` 之一般規則見 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md) 之〈索引基準〉.xlsx 只有 `add --type col` **例外**:其 `--index N` 為 **1 起算**(欄序號;`--index 1` 插在 A 欄、`--index 2` 插在 B 欄,原有之欄自該欄起右移;`--index 5` 即第 5 欄).`--index 0` 與負數仍插在 A 欄,但回傳無效路徑 `Added col at /Sheet1/col[]`,不要用.
 
-- **待裁示(2026-11-30 以 1.0.161 夾具實測)**:`add --type col --index 2` 插在 B 欄(原 B 欄起右移)、`--index 1` 插在 A 欄,與上句相符;`--index 0` 回無效路徑 `col[]`.`add --type row` 則實測為 0 起算(`--index 0` 成為第 1 列, `--index 2` 成為第 3 列, 只有 3 列之表上 `--index 5` 成為第 6 列),與上句不符.裁示前,插入列後一律以回傳之 `Added row at /Sheet1/row[M]` 確認落點.
+`add --type row` **照一般規則,為 0 起算**:`--index 0` 成為第 1 列、`--index 2` 成為第 3 列,原有之列自該列起下移;`--index` 大於現有列數時新列落在第 N+1 列(3 列之表上 `--index 5` 成為第 6 列);`--index -1` 回 `Invalid row index 0`.(`officecli add --help` 寫 `--index` 為 0-based,與 row 相符,col 為例外.)
+
+以上已對 1.0.161 以夾具實測(2026-11-30;row 與 col 各測 `--index` 0、1、2、3、4、5、99、-1,以格內值判斷被擠到哪一格).插入後以回傳之 `Added row at /Sheet1/row[M]`／`Added col at /Sheet1/col[X]` 確認落點.
 
 ### 更專門之技能
 

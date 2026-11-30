@@ -13,8 +13,11 @@
 //  [公開] 本 repo 為 GitHub 公開庫: 追蹤檔(含未忽略之新檔)不得含金鑰樣式; 內網 IPv4(127.0.0.1、0.0.0.0 除外)只可出現於 CLAUDE_global.md 與 skills/.npmrc 之 registry 一行
 //  [同步區塊] 同名 <!-- sync-block:名 --> 區塊在各成員技能之 SKILL.md 須逐字相同(內容去行尾空白與首尾空行後比 sha256; 成員與區塊名設於 SYNC_BLOCKS;
 //         成員資料夾不存在、缺區塊、同名多組、標記不成對、內容不一致、非成員或未列於設定之區塊名,皆為錯誤)
-//  [工具] 技能內指令(圍欄程式碼區塊或行內程式碼之指令位置)用到本機沒有之工具(MISSING_TOOLS: jq、rg)則提示; 同段已寫「若有／本機未必有」、
-//         同行寫「改用／替代」、或路徑列於 MISSING_TOOL_ALLOW(如 dispatch-codex 之 rg)者不報
+//  [工具] 技能內指令(圍欄程式碼區塊或行內程式碼之指令位置)用到本機沒有之工具(MISSING_TOOLS: jq、rg、pwsh、wmic)則提示; 同段已寫「若有／本機未必有／
+//         已移除／須另裝／未內建」、同行寫「改用／替代」、或路徑列於 MISSING_TOOL_ALLOW(如 dispatch-codex 之 rg)者不報
+//  [節號] 技能內「§N.M」自我引用須對得到本技能內某份 .md 之編號標題(找不到即提示); 前綴指向他技能(skill[名]、技能名)、全域設定、他份文件
+//         (含 .md 檔名者改查該檔)或文獻引用(年份)者為跨文件引用,不在此限; 範例表之示意章節號列於 SECTION_REF_SKIP
+//  [連結] 另: 行內程式碼內之 ](…) 字樣不算連結(說明文件常以行內程式碼寫出正規式或範例)
 //結果: 第一行為 CHECK-SKILLS errors=<n> warnings=<m>; 有錯誤離開碼 1, 只有提示離開碼 0
 import fs from 'fs'
 import path from 'path'
@@ -33,10 +36,17 @@ const SYNC_BLOCKS = {
 const MISSING_TOOLS = [
     { name: 'jq', alt: '以 node 解析 JSON' },
     { name: 'rg', alt: 'Grep 工具或 git grep' },
+    { name: 'pwsh', alt: 'Windows 內建為 powershell.exe(5.1),PowerShell 7 須另裝' },
+    { name: 'wmic', alt: 'Windows 11 已移除;取 PID 用 tasklist,查程序狀態用 w-process-status' },
 ]
 //例外: 指令在他處環境執行者(依路徑)
 const MISSING_TOOL_ALLOW = [
     { tool: 'rg', re: /^skills\/dispatch-codex\//, why: 'Codex 沙箱自帶 rg,指令在 Codex 內執行' },
+]
+
+//[節號]例外: 整份檔之「§N.M」不是自我引用(依路徑)
+const SECTION_REF_SKIP = [
+    { re: /^skills\/role-writer-validate\/references\/產物範本\.md$/, why: '範本之範例列以示意章節號演示欄位(假想文件之章節),非本技能之引用' },
 ]
 
 let quiet = process.argv.includes('--quiet')
@@ -121,6 +131,11 @@ let markFences = (lines) => {
     }
     return ids
 }
+
+//reInline, 行內程式碼(單或雙反引號; 不跨行); 供[連結]略過行內程式碼與[工具]取指令位置共用
+let reInline = /(?<!`)(`{1,2})(?!`)([^`\n]+?)\1(?!`)/g
+//escRe, 字串轉正規式字面
+let escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 //parseSyncBlocks, 解析一份 SKILL.md 之同步區塊標記(獨立成行者; 圍欄程式碼區塊內者略過)
 //  回傳 { first: Map(名→首見行), blocks: Map(名→[{ begin, end, lines }]), problems: [{ name, line, msg }] }; begin/end 為標記行號(1 起算), lines 為兩標記之間之行
@@ -316,9 +331,10 @@ for (let fp of [...mdFiles, fpGlobal]) {
     let txt = fs.readFileSync(fp, 'utf8')
     //去掉圍欄程式碼區塊, 避免把範例當成連結或引用
     let body = txt.replace(/^```[\s\S]*?^```/gm, '')
-    //markdown 相對連結
+    //markdown 相對連結(行內程式碼內之 ](…) 不算: 說明文件常以行內程式碼寫出正規式或連結語法範例)
     if (fp !== fpGlobal) {
-        for (let m of body.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+        let bodyLink = body.replace(reInline, '')
+        for (let m of bodyLink.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
             let target = m[1]
             if (/^(https?:|mailto:|#)/i.test(target) || /^<.*>$/.test(target)) {
                 continue
@@ -345,22 +361,97 @@ for (let fp of [...mdFiles, fpGlobal]) {
     }
 }
 
+//[節號] 技能內「§N.M」自我引用之存在性(提示)
+//  存在集合: 各技能資料夾內每份 .md 之數字編號標題(圍欄程式碼區塊外; `## 6.2 …`、`## 6. …`、`## §3 …`);
+//    §N.M 等於某標題編號、或為某標題編號之上層(標題 6.2.1 使 §6.2 與 §6 皆算存在)即存在
+//  歸屬: 自該 § 往前 120 字內(同一行)取最近之指向——技能名(skill[名] 或裸名)非本技能、全域設定、README、CLAUDE.md、年份(文獻引用)
+//    者為跨文件引用,不查; 本技能名或「本技能」者為自我引用; 緊鄰 `<檔名>.md` 者改查本技能內同名之檔(本技能內無此檔名者為他技能之檔,不查);
+//    無指向者視為自我引用(以本技能內全部 .md 之標題聯集查,寬鬆於逐檔,只抓「到處都沒有」之懸空引用)
+let reSectionHead = /^#{1,6}\s+(?:§\s*)?(\d+(?:\.\d+)*)(?=[.、:\s)）]|$)/
+let sectionSetOf = (lines) => {
+    let ids = markFences(lines)
+    let set = new Set()
+    lines.forEach((ln, i) => {
+        let m = ids[i] === 0 ? reSectionHead.exec(ln) : null
+        if (m) {
+            set.add(m[1])
+        }
+    })
+    return set
+}
+let hasSection = (set, sec) => set.has(sec) || [...set].some((k) => k.startsWith(`${sec}.`))
+let reSkillName = new RegExp(`(?<![\\w-])(${[...skillNames].sort((a, b) => b.length - a.length).map(escRe).join('|')})(?![\\w-])`, 'g')
+let reDocMention = /(全域設定|全域規範|全域(?=\s*§)|該技能|CLAUDE(?:_global)?\.md|README(?:\.md)?|專案設定|(本技能|本檔|本篇))/g
+let reFileTail = /([\w㐀-鿿.-]+\.md)[`'"」』）)]*\s*(?:之|的|中|內)?[（(]?\s*$/
+let reCiteTail = /(?:19|20)\d{2}[^\n\d]{0,6}$/
+let skillMd = new Map()
+for (let fp of mdFiles) {
+    let sk = path.relative(fdSkills, fp).split(path.sep)[0]
+    if (!skillMd.has(sk)) {
+        skillMd.set(sk, [])
+    }
+    let lines = fs.readFileSync(fp, 'utf8').split(/\r?\n/)
+    skillMd.get(sk).push({ fp, relp: rel(fp), lines, set: sectionSetOf(lines) })
+}
+for (let [sk, files] of skillMd) {
+    let union = new Set(files.flatMap((f) => [...f.set]))
+    for (let f of files) {
+        if (SECTION_REF_SKIP.some((a) => a.re.test(f.relp))) {
+            continue
+        }
+        let ids = markFences(f.lines)
+        f.lines.forEach((ln, i) => {
+            if (ids[i] > 0) {
+                return
+            }
+            for (let m of ln.matchAll(/§\s*(\d+(?:\.\d+)*)/g)) {
+                let before = ln.slice(Math.max(0, m.index - 120), m.index)
+                let sec = m[1]
+                let target = null //null＝跨文件不查; { set, label }＝查此集合
+                let mf = reFileTail.exec(before)
+                if (mf) {
+                    let base = mf[1].split('/').pop()
+                    let hit = files.filter((x) => path.basename(x.fp) === base)
+                    target = hit.length > 0 ? { set: new Set(hit.flatMap((x) => [...x.set])), label: base } : null
+                }
+                else if (!reCiteTail.test(before)) {
+                    //最近之指向: 技能名／全域或他份文件／本技能字樣(後者連同 § 本身比對,使「全域 §14 與 §12.2」之清單後項亦歸全域)
+                    let last = null
+                    for (let a of before.matchAll(reSkillName)) {
+                        last = { end: a.index + a[0].length, self: a[1] === sk }
+                    }
+                    for (let a of (before + '§').matchAll(reDocMention)) {
+                        let end = a.index + a[0].length
+                        if (!last || end > last.end) {
+                            last = { end, self: a[2] !== undefined }
+                        }
+                    }
+                    target = !last || last.self ? { set: union, label: '本技能' } : null
+                }
+                if (target && !hasSection(target.set, sec)) {
+                    warn(`${f.relp}:${i + 1}`, `「§${sec}」在${target.label}內找不到對應之編號標題(引用本技能之節請與標題編號一致;引用他技能、全域設定或他份文件者於 § 前寫明其名稱)`)
+                }
+            }
+        })
+    }
+}
+
 //用到本機沒有之工具(MISSING_TOOLS): 圍欄程式碼區塊內之行, 或行內程式碼(單反引號)之內容, 工具名位於指令位置者
 //  不報: (a) 同一行或同一段落(連續非空行; 圍欄區塊則含其前一個非空段落)寫明本機無或條件式(「若有／未必有／本機無／沒有 <名>」「<名> 不存在／未安裝／若有」);
 //        (b) 同一行含「改用」或「替代」; (c) 路徑符合 MISSING_TOOL_ALLOW
-let escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 let toolRules = MISSING_TOOLS.map((t) => {
     let n = escRe(t.name)
     return {
         ...t,
         reCmd: new RegExp(`(?:^\\s*|[|;&(]\\s*|\\$\\(\\s*|^\\s*\\$\\s+)${n}(?=\\s|$)`),
         reCond: [
-            new RegExp(`(?:若有|未必有|本機無|本機沒有|預設無|沒有|缺|無)\\s*\`?${n}\\b`),
+            new RegExp(`(?:若有|未必有|本機無|本機沒有|預設無|沒有|缺|無|未內建|已移除|須另裝)\\s*\`?${n}\\b`),
             new RegExp(`\`?${n}\`?\\s*(?:不存在|未安裝|若有)`),
+            //敘述該工具已移除、未內建或須另裝(名稱之後 24 字內): 如「`wmic`(Windows 11 已移除)」「`pwsh`〕須另裝」
+            new RegExp(`(?<![\\w./-])\`?${n}(?![\\w-])\`?[^\\n]{0,24}?(?:已移除|已被移除|已棄用|已淘汰|須另裝|未內建)`),
         ],
     }
 })
-let reInline = /(?<!`)(`{1,2})(?!`)([^`\n]+?)\1(?!`)/g
 for (let fp of [...mdFiles, fpGlobal]) {
     let relp = rel(fp)
     let lines = fs.readFileSync(fp, 'utf8').split(/\r?\n/)
