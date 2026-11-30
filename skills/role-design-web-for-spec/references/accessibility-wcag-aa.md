@@ -106,7 +106,7 @@ button:focus-visible {
 
 ### 6. 觸控目標
 
-互動元件 **≥ 44×44 CSS px**（iOS HIG 與 WCAG 2.5.5 AA 建議）。
+互動元件 **≥ 44×44 CSS px**（本技能內規，亦合 iOS HIG；WCAG 2.2 之 SC 2.5.5 Target Size〔Enhanced〕44×44 屬 **AAA**，AA 為 SC 2.5.8 Target Size〔Minimum〕24×24——本規則高於 AA）。
 
 - 視覺上可以小，但可點擊區域要達到 44×44
 - 用 `padding` 擴大熱區，或 `::before` 絕對定位補足

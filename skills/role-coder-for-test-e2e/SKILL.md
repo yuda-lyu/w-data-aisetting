@@ -1,8 +1,8 @@
 ---
 name: role-coder-for-test-e2e
 description: |
-  E2E 測試建構與審查規範。主要適用 Playwright 驅動真瀏覽器 + mocha runner + pixel baseline 之專案（Vue / React 皆可）；其他 runner（Cypress、Playwright Test）只採通用原則（§2 case 推導、§4 act、§5 assert、§6 隔離）。內容：專案勘查與契約選型；作業模式（單人 vs 主代理派工：探測先行、計畫檔、實例內單鏈與旗標閘門、逐張審圖）；從 spec 推導 case（完整度 rubric 含變體覆蓋、獨立情境 vs 承接式 journey、6 步真實 user path、按鈕與鍵盤 affordance 全清單比對）；落地契約分「核心必備」與「條件式 adapter」（launch wrapper、server lifecycle、captureStable、紅框後合成、遮罩、baseline 比對、真人輸入、偵測等待、regen 入口）；act 走 L1–L3 與 Pattern A–D；assert 走使用者觀察；每 case fresh browser + DB 重置；標準圖同時是操作手冊用圖（每步兩張、一圖一框、框反應內容本身、已知缺陷不凍結、產完逐張目視並以審圖報告交審才跑 mocha 比對（全量執行改事後檢視）、下游手冊同輪更新）；全量執行（單趟收集→審差異→採用）與臨時實例多開；截圖穩定性（settle 訊號、mouse park、假時鐘與寫讀時鐘一致、確定性渲染旗標、非決定性畫布之「標準圖覆蓋＋DOM 貼回」、不可固定之值（產製時間、耗時）之比對端覆蓋——標準圖只因有效內容改變而重產、全頁 vs 視窗截圖）；lifecycle 對稱性與逐檔隔離；場景手冊（地圖／三維畫布、全畫面圖片瀏覽器、編輯器鍵盤觸發之提示區、彈窗多分頁、信件往返與模板改版）；mocha 執行慣例；探測腳本紀律與 w-screenctl 探索；完成前勾選。深入內容在 references/：baseline-as-manual（紅框決定表、量測 helper 設計、已知缺陷協定、假時鐘樣板、產製與目視紀律）、e2e-setup-contract（參考實作 + 最小可執行骨架 + audit）、full-run-and-instances（全量執行流程、審差異分類、穩定度量測、臨時實例建立與移除）、pixel-mismatch-diagnosis（超容差七步、守門、認證）、research-review-discipline（調研紀律、外部複審、業主裁示、反模式）、project-mapping-template（專案規則帳本之 e2e 映射表範本）、dispatch-and-review-workflow（多系統批量產製：主代理探測、計畫檔、實例內單鏈與旗標閘門、逐張審圖與退件、審圖報告）、mail-roundtrip-verification（寄信點盤點、收件匣、Date 標頭、逐行斷言、模板與檢視器頁、改版三處同步）、unfixable-values-masking（不可固定之值之分類、盤點、比對端覆蓋、差異分流與重產門檻）。
-  觸發條件：凡接觸 e2e 測試檔（檔名含 `e2e-`）的任務——寫/改/審/拆/移除/重構/完整度盤查/flake 排查/標準圖產製或重產/全量執行——必先調用本技能，整篇入 context 逐項比對；看到 e2e 工件即觸發。分工：spec 之撰寫與複審走 role-coder-for-spec，本技能只把現成 spec 轉成 case 與標準圖；各層共通之測試規則走 role-coder-for-test。
+  E2E 測試建構與審查規範，主要適用 Playwright 真瀏覽器＋mocha＋pixel baseline 之專案（其他 runner 只採 case 推導、act、assert、隔離之通用原則）。內容：專案勘查與落地契約（核心必備與條件式 adapter）；單人與主代理派工（探測先行、計畫檔、實例內單鏈、逐張審圖）；從 spec 推導 case（完整度、變體、6 步 user path、affordance 全清單）；act 與 assert 依使用者觀察；每 case 全新瀏覽器與資料庫；標準圖即手冊用圖（每步兩張、一圖一框、已知缺陷不凍結、交審後才比對）；全量執行與臨時實例多開；截圖穩定性（settle、mouse park、假時鐘、確定性渲染旗標、畫布覆蓋＋DOM 貼回、不可固定之值於比對端覆蓋）；lifecycle 對稱與逐檔隔離；場景手冊（地圖、圖片瀏覽器、信件往返等）；探測與 w-screenctl；完成前勾選。細節在 references/。
+  觸發條件：凡接觸 e2e 測試檔（檔名含 `e2e-`）——寫、改、審、拆、移除、重構、完整度盤查、flake 排查、標準圖產製或重產、全量執行——必先調用本技能，整篇入 context 逐項比對；看到 e2e 工件即觸發。分工：spec 之撰寫與複審走 role-coder-for-spec；各層共通之測試規則走 role-coder-for-test。
 ---
 
 # E2E 測試建構規範
@@ -49,7 +49,7 @@ description: |
 
 派工模式三條不可省：①**探測先於計畫**——計畫檔裡每個事實（版次、筆數、分頁清單、可點層、平移後主體位置）來自實機探測，不來自 spec 或讀碼；②**實例內單鏈排程**——同一實例之第二條鏈以主代理建立的旗標檔為閘門，不以 log 出現 EXIT 為閘門；跨實例可並行（見下）；③**主代理逐張看圖並對物核實子代理的主張**——掃描只回答有沒有框，子代理說「既有圖也如此」「此為元件既有行為」要自己開圖或探測後才採信。
 
-**同一實例內單鏈；跨實例可並行**（單人與派工皆適用）。**實例**＝一組專屬之服務程序（前端、後端）、埠、資料庫目錄、可寫之實體檔夾、`test/_tmp/` 與 `./testPending/`；正式專案本身是一個實例（正式實例），以埠整體位移複製出者是臨時實例。同一實例內，重產、mocha、探測共用後端與資料庫，同一時間只能一條鏈（§7.6 第 2 步）；兩個實例除以目錄連結共用之標準圖夾（流程互斥分配，故不寫同一檔）外不共用任何可寫狀態，即可各跑一條鏈。**不得多開之情形**：①畫面或期望值含主機與埠之流程（分享連結、網址控制、API 網址、轉址欄、瀏覽網址等）只能在正式實例跑——在臨時實例跑會寫出帶錯誤埠之標準圖；②同一趟內同一流程只分配給一個實例（標準圖夾以目錄連結共用）；③臨時實例未通過首次等價驗證前不得寫正式標準圖；④共用外部資源（同一真實收件匣、外部額度）而不能確認互不干擾者排在同一實例。建法（來源樹複製之排除清單、只有 `node_modules` 與標準圖夾以目錄連結指回、埠整體位移只改白名單路徑、dev server 不指定 `localhost`、資料庫自基礎快照建立）、流程分配、結果分檔，以及**實例內尚有連結時絕不可遞迴刪除**（robocopy 鏡像空目錄與 `dir /AL /S` 皆會穿過 junction 到正式專案；以不跟進連結之方式列出並逐一拆除、回驗正式專案完好後才刪）見 [references/full-run-and-instances.md](references/full-run-and-instances.md) §5。
+**同一實例內單鏈；跨實例可並行**（單人與派工皆適用）。**實例**＝一組專屬之服務程序（前端、後端）、埠、資料庫目錄、可寫之實體檔夾、`test/_tmp/` 與 `./testPending/`；正式專案本身是一個實例（正式實例），以埠整體位移複製出者是臨時實例。同一實例內，重產、mocha、探測共用後端與資料庫，同一時間只能一條鏈（§7.6 第 2 步）；兩個實例除以目錄連結共用之標準圖夾（流程互斥分配，故不寫同一檔）外不共用任何可寫狀態，即可各跑一條鏈。**不得多開之情形**：①畫面或期望值含主機與埠之流程（分享連結、網址控制、API 網址、轉址欄、瀏覽網址等）只能在正式實例跑——在臨時實例跑會寫出帶錯誤埠之標準圖；②同一趟內同一流程只分配給一個實例（標準圖夾以目錄連結共用）；③臨時實例未通過首次等價驗證前不得寫正式標準圖；④共用外部資源（同一真實收件匣、外部額度）而不能確認互不干擾者排在同一實例。建法（來源樹複製之排除清單、只有 `node_modules` 與標準圖夾以目錄連結指回、埠整體位移只改白名單路徑、dev server 不指定 `localhost`、資料庫自基礎快照建立）、流程分配、結果分檔，以及**實例內尚有連結時絕不可遞迴刪除**（robocopy 鏡像空目錄與 `dir /AL /S` 皆會穿過 junction 到正式專案；以不跟進連結之方式列出並逐一拆除、回驗正式專案完好後才刪；套件 `w-package-tools-e2e` 之 `listDirLinks`（不跟進連結列出）與 `removeE2eInstance`（搬回證據、拆連結、回驗目標完好後才刪）即此作法，多開分組跑全套另有其 `tools/shardE2e.mjs`，不手動逐項處理）見 [references/full-run-and-instances.md](references/full-run-and-instances.md) §5。
 
 ## 2. 從 spec 到 case
 
@@ -293,7 +293,7 @@ regen 與 mocha 的 browser 取得、per-case fresh、DB 重置、假時鐘、`s
 3. **審差異**（首選路徑先以 `node node_modules/w-package-tools-e2e/tools/reviewPending.mjs --since <T> --crops ./tmp/<本輪>/crops` 分類：工具類別 SAME／NOISE／CHANGED／SIZE／MISSING 另列所屬案例，`failed` 者不可採用；工具之 MISSING＝缺標準圖、等同下列 NEW，SIZE 併入 CHANGED；收集趟不寫標準圖，未採用者無須還原）：逐張分類 SAME／DRIFT（計數 0 而 RGBA 不同，§7.9 漂移點）／NOISE（≤ 比對容差，且以差異圖證明不落在內容變化上 → 自副本還原；逾容差一半者依 §7.7 查餘裕；不能證明者不歸此類）／CHANGED（並排目視：有效內容改變 → 採用；只在不可固定之值 → 還原並補遮蔽，§7.9；壞畫面 → 還原並依 §7.5 判成因）／NEW（§7.6 第 3～4 步）／MISSING（自副本還原），孤兒另欄（案例已廢止才刪）；分類表不留空格；審差異完成即進下一步，採用與刪除清單逐張列入回報（CHANGED 附改前改後並排圖）供使用者事後檢視，否決者自本輪副本還原並重跑該流程之比對。上列類別是「新圖對標準圖」之一次比較，分辨不出「標準圖過時（每次都一樣地不同）」與「每次都不一樣」：**差異多而成因未明、同一批圖第 2 次被還原、或剛換版**時，先做〈穩定度量測〉（連跑兩輪，full-run-and-instances §3 第 3 步之附），回報依成因列表，不以「雜訊」「超容差」之像素數量級下結論。
 4A. **採用（首選）**：`reviewPending.mjs --since <T> --accept <標籤,...>` 先加 `--dry-run` 驗證（failed 案例、清單衝突、證據過期、多標籤同一目的地、無案例清單之證據皆拒收，任一標籤不合格即全部不採用）；採用清單逐張列入回報（含標籤，CHANGED 附並排圖）供使用者事後檢視，否決者自本輪副本還原。只重跑「另因錯誤失敗」之案例；純像素不符而採用者，其通過由採用本身決定，不必整趟重跑，回報要列其通過時以 `runIsolatedE2e` 之 `targets` 只對採用之案例跑一次比對（不設 `E2E_COLLECT`）。**報告之數字只來自比對模式之執行**（收集趟與重跑；收集趟之彙整錯誤案例另列「標準圖不符：採用 n／不採用 m」，不與通過合併）；對帳：彙整錯誤之不符張數合計＝`reviewPending.mjs` 列出之標籤數（同一標籤重跑者取最新一組），採用、不採用分項記，數字對不起來即有圖未審或 `--since` 取錯。
 4B. **比對趟（次選）**：逐檔隔離 runner 跑全部流程，結果以專案、流程、趟次、執行序號命名各寫一檔；**報告之數字只來自比對趟**；對帳：重產趟寫出數＝NOISE＋CHANGED＋NEW（設 `KEEP_MAXDIFF=0` 者另加 DRIFT；隔離輸出另加 SAME 與 DRIFT），採用、還原、刪除分項記。
-5. **收尾**（順序不可調）：先停止本輪自己啟動之服務並以 PID／埠回驗；再自備份還原開發資料庫與實體檔、重啟開發服務（以新監聽 PID 驗證，不以健康檢查回 200 判定）；實體檔清單再核對；`test/pics` 以逐檔雜湊對副本核對，不同者恰為採用、新增與刪除清單（`git status` 只作輔助）；移除臨時實例（§1.5，收集證據先採用或搬回正式專案；先以不跟進連結之方式拆連結）；本輪副本保留至使用者完成事後檢視（否決之還原要用它）。
+5. **收尾**（順序不可調）：先停止本輪自己啟動之服務並以 PID／埠回驗；再自備份還原開發資料庫與實體檔、重啟開發服務（以新監聽 PID 驗證，不以健康檢查回 200 判定）；實體檔清單再核對；`test/pics` 以逐檔雜湊對副本核對，不同者恰為採用、新增與刪除清單（`git status` 只作輔助）；移除臨時實例（§1.5，收集證據先採用或搬回正式專案；以套件 `removeE2eInstance` 為之：先搬回證據、以不跟進連結之方式拆連結、回驗目標完好後才刪）；本輪副本保留至使用者完成事後檢視（否決之還原要用它）。
 
 多開時同一實例內仍單鏈、跨實例並行，畫面含主機與埠之流程留在正式實例（§1.5）。**實例放在 `./tmp/` 下時，結案清理 `./tmp/` 前必須先拆除其中之連結並回驗**，否則依全域之清理作法（如 robocopy 鏡像空目錄）會穿過連結刪到原專案（full-run-and-instances §5.5）。
 
@@ -334,7 +334,7 @@ regen 與 mocha 的 browser 取得、per-case fresh、DB 重置、假時鐘、`s
 
 遮罩函數須做遮擋判定（`elementFromPoint`，視窗外元素維持遮罩），否則黑塊會畫到上層彈窗之上。
 
-手冊用圖再加一條：**該讓讀者看到的畫面不填黑**——填黑會把手冊最需要的地圖／場景整塊抹掉，走「標準圖覆蓋＋DOM 貼回」（產製端與比對端只在最後一步分岔，寫進映射表〈偏離與依據〉）。覆蓋與貼回的三條硬規則：
+手冊用圖再加一條：**該讓讀者看到的畫面不填黑**——填黑會把手冊最需要的地圖／場景整塊抹掉，走「標準圖覆蓋＋DOM 貼回」（產製端與比對端只在最後一步分岔，寫進映射表〈偏離與依據〉）。覆蓋與貼回的四條硬規則：
 
 1. **每個覆蓋／貼回目標都要有命中數自測**：選擇器或正規式寫錯（位數算錯、class 猜錯）會讓該分支永不命中、功能形同未實作而測試照樣綠。上線前用兩張真圖跑一次覆蓋函式，斷言各目標命中 ≥ 1，並取樣驗證來源（畫布內取標準圖、DOM 層與畫布外取當次）。
 2. **半透明層的殘餘風險寫明**：貼回的圓鈕、面板、圖片瀏覽器背景若半透明，其下畫布像素會透出；先接受並列為觀察項，出現 flake 時把該層改為隨畫布一併覆蓋，不放寬容差。
@@ -347,7 +347,7 @@ regen 與 mocha 的 browser 取得、per-case fresh、DB 重置、假時鐘、`s
 
 ### 8.4 確定性渲染：旗標組由單一 wrapper 供給
 
-headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶發散落差異，CJK 較穩故常只 eng 中招）。建議組：`--disable-gpu` `--force-color-profile=srgb` `--disable-lcd-text` `--disable-font-subpixel-positioning` `--disable-skia-runtime-opts` `--disable-partial-raster`。各專案採用組在映射表寫依據；`--font-render-hinting=none` ≠ `--disable-font-subpixel-positioning`；不假設旗標有效，用 CDP `SystemInfo.getInfo` 印 `featureStatus`。與 per-case fresh browser 綁定使用。
+headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶發散落差異，CJK 較穩故常只 eng 中招）。旗標組由共用套件 `w-package-tools-e2e` 之 `chromiumLaunchArgs` 供給，不各自手寫：共 8 項——光柵化 6 項 `--disable-gpu` `--force-color-profile=srgb` `--disable-lcd-text` `--disable-font-subpixel-positioning` `--disable-skia-runtime-opts` `--disable-partial-raster`，加語系 `--lang=zh-TW`（Chromium 159 起不再繼承主機語系，generic 字族隨之改變）與 `--disable-smooth-scrolling`（捲動即時到位，免動畫相位造成時序競賽）（已對 1.0.67 核對，2026-11-30；增減以套件為準）。須另加旗標者經 `launchBrowser` 之 `opt.args` 附加；各專案之偏離在映射表寫依據；`--font-render-hinting=none` ≠ `--disable-font-subpixel-positioning`；不假設旗標有效，用 CDP `SystemInfo.getInfo` 印 `featureStatus`。與 per-case fresh browser 綁定使用。
 
 ### 8.5 全頁截圖 vs 視窗截圖
 
@@ -386,7 +386,7 @@ headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶
 | 模擬不同 client IP | `ctx.route('**/*')` 僅本機 URL 加 `X-Forwarded-For`（`newContext({extraHTTPHeaders})` 會套到 CDN → icon 缺圖）；絕不封 127.0.0.1；後端不信任 XFF 的專案改 fixture log |
 | in-memory 計數清除 | 僅本機 + token 放行的清除 API，`beforeEach` 打；fail-closed 情境下沉 unit |
 | 瀏覽器 console 之斷言（純語意 e2e：只收 console、無標準圖） | `page.on('console')` 收集；判定以 `msg.args()[i].jsonValue()` 之結構化內容為準——`msg.text()` 對物件引數之表示隨 Playwright 版本而異（提案端：舊版為 `JSHandle@object`，較新版為預覽字串如 `{errType: string}`），只認其一之斷言換版即紅；字串引數已在 `msg.text()` 內，把 `text` 與各引數之 `jsonValue()` 串成一段時同一文字出現兩次，斷言之正規式須容許；等待以輪詢「某則 console 出現」為條件（§4.4），不用固定秒數。**「console 不含某資料」之否定斷言須另有正向證據**：被測路徑之那則 console（如 catch 內之摘要）確實出現，否則路徑沒執行時照綠。要走失敗路徑時**只讓目標請求失敗**：`page.route` 依請求本體判別目標函數（如 `postDataBuffer()` 含函數名）才 `abort`；全部中止共用之 API 端點會使連線閘後之同步不完成，目標函數根本不被呼叫（提案端：用戶端只印重試訊息） |
-| 以後端 serve 之建置產物（`dist/`）開頁之案例 | 被測物是已建置之 `dist/`，不是 `src/`：改 `src/` 後不重建即驗不到（提案端：只改 `src/` 之變異存活；全套因當時 `dist/` 為舊建置而綠，重建後才紅）。改前端後先重建；不動正式 `dist/` 者建至暫存夾、暫時覆蓋後跑並還原——覆蓋前備份逐檔 sha256 清單，還原後逐檔回驗**且無多餘檔**（後端啟動時可能改寫被 gitignore 之入口檔），專案特有之建置後處理（入口檔之路徑轉換等）照做。變異驗證亦同：變異改 `src/` 後須重建才進到被測物。各專案重複之覆蓋／還原工具宜由共用之 e2e 工具套件提供，不各自複製 |
+| 以後端 serve 之建置產物（`dist/`）開頁之案例 | 被測物是已建置之 `dist/`，不是 `src/`：改 `src/` 後不重建即驗不到（提案端：只改 `src/` 之變異存活；全套因當時 `dist/` 為舊建置而綠，重建後才紅）。改前端後先重建；不動正式 `dist/` 者建至暫存夾、暫時覆蓋後跑並還原——覆蓋前備份逐檔 sha256 清單，還原後逐檔回驗**且無多餘檔**（後端啟動時可能改寫被 gitignore 之入口檔），專案特有之建置後處理（入口檔之路徑轉換等）照做。變異驗證亦同：變異改 `src/` 後須重建才進到被測物。覆蓋／還原用共用套件 `w-package-tools-e2e` 之 `createDistGuard`（備份、`useBuild`、還原與逐檔回驗、崩潰後自癒），起後端前以其 `warnDistStale` 告警 `dist/` 舊於 `src/`，不各自手寫（已對 1.0.67 核對，2026-11-30） |
 | server 注入語系之初始畫面 | 打後端 serve 的 build 非 dev server；保留不可變模板或冪等還原佔位符；URL 不帶 `?lang=`；**最低覆蓋**：連線中畫面（`page.route` 攔截不回應使懸置；abort 會變斷線畫面）＋ 登入 / 主畫面；其他連線狀態以前端狀態 API 強制切換（setup 例外） |
 | email round-trip（重設密碼、變更通知、註冊驗證信） | 先三步探測（建收件匣→產品寄信→API 讀全文）再擴案例；一收信者一個 API 可讀之收件匣，收件匣不足時多帳號＋「收件匣→金鑰」對應；涉信案例才用真實 SMTP，其餘指向拒絕埠；假時鐘會讓 Date 標頭落在過去而送不到，後端殼補 `date: Date.now()`；輪詢取信（案例起始減 1 分鐘、同主旨多封以識別碼排除）；憑證缺 fail-fast 不 skip；信件標準圖用固定版式檢視器頁（無時間、密碼／識別碼黑條），不截儀表板；先盤點產品全部寄信點（grep 寄信呼叫與設定之信件鍵），每個寄信點至少一個收信案例，不只做最先想到的那種信；斷言以逐行純文字對 spec〈信件對照〉；模板或文案改版（版式、點名所屬系統、結果頁文案）時模板檔、spec〈信件對照〉、測試之期望文字三處同步並 grep 舊主旨，只重產含信件與結果頁之圖；只能由套件改的文案先寫建議檔、升版後再改三處。全文：[references/mail-roundtrip-verification.md](references/mail-roundtrip-verification.md) |
 | 統計 / 依時間漂移 | 後端確定性優先：假時鐘（§8.2）、mock 資料集（settings 開關）、fixture log（非 ISO 檔名繞過輪替清理）、合成 log 目錄 + `restartBackend`；仍漂移先查為何漂移（§8.2〈盤點寫入時鐘與讀取時鐘〉），查明不可固定才貼圖覆蓋 |

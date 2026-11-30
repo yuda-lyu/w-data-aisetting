@@ -11,7 +11,7 @@ description: |
 
 **名詞**:「功能區」指畫面上要指引之一塊(按鈕列、清單、圖組等);「框」為圈選功能區之紅框;「引線」為自框緣出發之灰色斜線;「水平線」為引線所接、其上寫功能文字之灰色橫線;「層」為截圖上方或下方放水平線之一排(每側至多 4 層);「起點」為引線自框緣出發之點;「接點」為引線與水平線相接之端;「文字區」為水平線全長(文字寬＋2×`layout.pad`〔8〕,下方層另含規則 9 之避讓).
 
-**本技能依 w-guidechart 1.0.1 撰寫(§7 第 1、2 步之安裝與瀏覽器啟動依 1.0.27 之 README)**:鍵名、預設值與介面以套件為準;套件升版後以其 README 與 `WGuidechart.defaultStyle`、`WGuidechart.defaultLayout` 核對,本技能與之不符時以套件為準並通報修正(全域設定 §13).
+**本技能依 w-guidechart 1.0.1 撰寫(§7 第 1、2 步之安裝與瀏覽器啟動依 1.0.27 之 README;§8 之鍵、§9 之碼已對 1.0.32 之 README 核對,2026-11-30,清單改指向 README)**:鍵名、預設值與介面以套件為準;套件升版後以其 README 與 `WGuidechart.defaultStyle`、`WGuidechart.defaultLayout` 核對,本技能與之不符時以套件為準並通報修正(全域設定 §13).
 
 **與其他技能之分工**:
 
@@ -154,11 +154,7 @@ description: |
 
 優先序:功能區 ＞ 各圖 ＞ 設定檔全域 ＞ 套件預設.**選填鍵給了而無效者不 reject,視為未給、改用預設**(用 `opt.debug` 看警告);必給鍵(`dirWork`、`env.launchBrowser`、`name`、`open`、`regions`、`label`、`find`)無效則 reject `E_ARG`.
 
-| 層 | 鍵 |
-|---|---|
-| 全域、各圖之 `style` | `frame`、`frameW`、`lead`、`leadW`、`font`、`fs`、`textColor`、`shadow`(`null` 為不加;物件逐鍵與繼承者合併) |
-| 全域、各圖之 `layout` | `spread`、`edge`、`minGap`、`ext`、`join`、`gapTop`、`gapBot`、`tierGap`、`maxSlope`、`rayM`、`crossPen`、`penRight`、`penLeft`、`nearM`、`nearPen`、`movePen`、`orderPen`、`framePen`、`sideEdges`、`sideGap`、`lineGap`、`pad`、`base`、`margin`、`canvasW` |
-| 功能區 | `side`(強制側別:`top`、`bottom`、`left`、`right`)、`ax`(同一框緣上起點位置之偏好,0～1)、`anchor: { edge, at }`(強制起點,`at` 0～1)、`tier`(強制層,0～3)、`x`(強制水平線左端)、`dx`(自動位置再位移)、`join`(接點之端:`l`、`r`、`auto`) |
+各層可覆寫之鍵(全域與各圖之 `style`、`layout`;功能區之覆寫)之完整清單與預設值,以套件 README〈設定檔格式〉與 `WGuidechart.defaultStyle`、`WGuidechart.defaultLayout` 為準,本技能不重抄;`layout` 各排版鍵之意義見 §5 括號內.功能區覆寫之意義:`side` 強制側別、`ax` 同一框緣上起點位置之偏好(0～1)、`anchor: { edge, at }` 強制起點(`at` 0～1)、`tier` 強制層(0～3)、`x` 強制水平線左端、`dx` 自動位置再位移、`join` 接點之端.
 
 - `style` 之顏色只收 `#rgb`、`#rrggbb` 與英文色名(不收 `rgb()` 等寫法);字型名稱不得含引號與 `<>&;\`.
 - `layout` 之 `pad`(文字與水平線端點之距,預設 8)與 `find.pad`(框之外擴像素)同名不同義;`margin`(畫布留白)預設 16;`canvasW` 預設 0 為自動,指定時較窄者左右補白,超過者列問題 `CANVAS_TOO_WIDE`.其餘各鍵之意與預設見 §5 及 `WGuidechart.defaultLayout`.
@@ -166,39 +162,11 @@ description: |
 
 ## 9. 結果碼
 
-**`issues`(問題)**:
+碼之完整清單以套件 README〈輸出〉(`issues`、`notes`)與〈失敗通道〉(reject 之 `code`)為準,本技能不重抄.判讀與處置:
 
-| 碼 | 意義 |
-|---|---|
-| `BOX_TOO_CLOSE` | 框太近或相疊 |
-| `LABEL_OVERLAP` | 標籤相疊 |
-| `LEAD_THROUGH_LABEL` | 引線穿過他標籤 |
-| `LEAD_CROSS` | 引線相交 |
-| `LEAD_COVERS_TEXT` | 引線遮住其功能文字 |
-| `LINE_OUT_OF_BAND` | 水平線超出層之範圍 |
-| `NO_PATH` | 引線無可用之路徑(過於平躺或須穿入自身之框),以 `anchor`、`x`、`dx`、`side` 調整 |
-| `TIER_OVERFLOW` | 某側 4 層仍排不下 |
-| `CANVAS_TOO_WIDE` | 畫布寬超過層總寬(報告內之字級將小於他圖)或超過指定之 `canvasW` |
-
-**`notes`(注意)**:`LEAD_THROUGH_BOX`(無法自動排入而穿框)、`TIER_NEAR`(該側改為靠近引線落點)、`FONT_FALLBACK`(設定之字型不在,字寬與繪製皆用替代字型;於有該字型之環境開啟 svg,字寬可能不同).
-
-**reject 之錯誤碼**(`Error` 帶 `code`):
-
-| 碼 | 意義 |
-|---|---|
-| `E_ARG` | 輸入無效(訊息只帶路徑索引,不回顯值) |
-| `E_VIEW_NOT_FOUND` | `opt.names` 有不存在之圖名 |
-| `E_BROWSER` | `launchBrowser` 失敗或回傳物件不合,或瀏覽器操作失敗 |
-| `E_OPEN` | `open`、`openPage`、`afterCapture` 失敗,或視窗不固定,或截圖與視窗尺寸不同(`deviceScaleFactor` 須為 1) |
-| `E_SETTLE` | 於 `capture.settleMs` 內畫面未穩定 |
-| `E_BOX_NOT_FOUND` | 量不到框(含 `find.fn` 失敗、`union` 任一成員量不到) |
-| `E_NOT_CAPTURED` | 該圖尚未取景,須加 `opt.capture` |
-| `E_STALE` | 取景後 `find` 已變更,須重新取景 |
-| `E_DATA` | 資料檔或截圖不合(截圖須可完整解碼且尺寸相符) |
-| `E_CROP` | `crop` 超出截圖,或功能區落在裁切外 |
-| `E_FS` | 建立資料夾或讀寫檔案失敗 |
-
-已啟動之瀏覽器於成功與失敗時皆恰關閉一次.
+- **`issues`(問題)須為 0**:圖照常輸出,但不得交付.`NO_PATH`(引線無可用之路徑:過於平躺或須穿入自身之框)以 `anchor`、`x`、`dx`、`side` 調整;`TIER_OVERFLOW`(某側 4 層仍排不下)先減少功能區(建議 ≤10)或依 §4 合框;`CANVAS_TOO_WIDE` 表示報告內之字級將小於他圖或超過指定之 `canvasW`,以 `ext`、`canvasW` 使各圖一致(§2);其餘(框太近或相疊、標籤相疊、引線穿過他標籤、引線相交、引線遮住其文字、水平線超出層之範圍)依 §4、§5 之規則以覆寫處理(§8).
+- **`notes`(注意)逐條判讀**:`LEAD_THROUGH_BOX` 確認穿框無法避免(§5 第 7 條);`TIER_NEAR` 確認靠近落點之排法可讀(§5 第 10 條);`FONT_FALLBACK` 見陷阱表.
+- **reject**(`Error` 帶 `code`):`E_ARG` 為必給鍵無效(訊息只帶路徑索引,不回顯值);`E_NOT_CAPTURED`、`E_STALE` 須加 `opt.capture` 重新取景(§7 第 4 步);`E_SETTLE` 先查動畫與載入,不先加大上限(§3);`E_OPEN` 含視窗不固定、`deviceScaleFactor` 非 1;`E_BOX_NOT_FOUND` 見 §4 之 `mode` 與 `union`;`E_CROP` 見 §3;`E_BROWSER` 之原因在 `cause.code`(如未安裝瀏覽器之 `E_BROWSER_MISSING`,§7 第 1 步).已啟動之瀏覽器於成功與失敗時皆恰關閉一次.
 
 ## 10. 交付前勾選
 

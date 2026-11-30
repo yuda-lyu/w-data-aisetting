@@ -101,7 +101,7 @@ await wda.dispatchCodex(prompt, {
 
 **更正舊記載與非沙箱重現之陷阱**（原文移至 [references/codex-win-nonascii-log.md](references/codex-win-nonascii-log.md)）：原載「`Get-Content -Encoding utf8` 與 `ReadAllText` 兩種寫法皆通過（2026-09-08 於 0.153.4）」於 2026-09-27、0.156.1 之沙箱不成立——前者輸出端仍被編成 950 而失真，後者被受限語言模式拒絕；原載「LanguageMode 為 FullLanguage」亦不成立（沙箱內為 ConstrainedLanguage）。**非沙箱重現時**：FullLanguage 下 `[Console]::OutputEncoding=UTF8` 改的是**整個主控台**之輸出代碼頁，會污染其後啟動之行程；重現實驗每種讀法都要在乾淨主控台或以輸出位元組比對，不要讓前一個命令污染後一個。
 
-**寫入方向同樣有坑**（未於 2026-09-27 重驗）：PS 5.1 的 `Out-File` 預設 UTF-16LE，`Set-Content` 與 `>` 走 ANSI。要 Codex 以 shell 寫出含中文的檔案時一律明寫 `-Encoding utf8`，收回後驗檔案內容；能不經 shell 寫檔（`apply_patch` 或 `--output-last-message`）就不經 shell。
+**寫入方向同樣有坑**（未於 2026-09-27 重驗）：PS 5.1 的 `Out-File` 與 `>`（即 `Out-File`）預設 UTF-16LE（帶 BOM），`Set-Content`／`Add-Content` 走系統 ANSI 碼頁（中文 Windows 為 Big5）——與 skill[role-command-windows] §1 之雷區⑤同一事實，以該處為準。要 Codex 以 shell 寫出含中文的檔案時一律明寫 `-Encoding utf8`，收回後驗檔案內容；能不經 shell 寫檔（`apply_patch` 或 `--output-last-message`）就不經 shell。
 
 **不要拿這些當解**：
 
@@ -124,9 +124,9 @@ await wda.dispatchCodex(prompt, {
 
 **它不是型錄的 priority 1**：2026-10-27 之型錄中 `gpt-6.1-terra` 排 priority 3、描述僅 `GPT-6.1 Terra Codex model.`，脈絡 500K（與 `gpt-6.1-sol` 同）；priority 1 仍為 `gpt-6.1-sol`、2 為 `gpt-6-astra`。選 terra 是使用者之成本取捨：同日報導（kocpc）引 OpenAI 定價 Terra 輸入／輸出每百萬 token US$1／US$5，為 Sol 之半；Artificial Analysis 綜合指數 Terra（Max）與 Sol（Medium）同為 48；最複雜之程式任務該報導仍建議 Sol 或 Astra。任務明顯超出 terra 能力時可改派 `gpt-6.1-sol`（或 `gpt-6-astra`），但須在回報說明換了模型。
 
-**條目表的強度是 `high`，不是本節的 `max`**：`providers.mjs` 自 1.0.59 起有 `codex:gpt-6.1-terra`、自 1.0.127 起有 `codex:gpt-6.2-sol`，codex 條目依序為 `codex:gpt-5.6-luna` → `codex:gpt-6.2-sol` → `codex:gpt-6.1-terra` → `codex:gpt-6.1-sol`（1.0.55～1.0.58 無 terra；6.2-sol 為新首選，排 luna 之後、terra 之前），四條皆自帶 `['--config','model_reasoning_effort="high"']`（套件 2026-09-30 起把各家條目的思考強度統一設為 `high`）。沿用 terra 條目時要自己把強度覆寫為 `max`（例：`resolveProviders` 之 `pick: ['codex:gpt-6.1-terra']` 配 `patch` 覆寫 `extraArgs`）；codex 條目之唯讀鎖在獨立的 `sandbox` 欄位，覆寫 `extraArgs` 不影響它，但**覆寫時仍須把該條目 `extraArgs` 原本的其他參數一併帶回**。全取遞補時 luna 仍排第一，外審要用 terra 或 6.2-sol 就明確 `pick`，不要依賴全取順序。
+**條目表的強度是 `high`，不是本節的 `max`**：`providers.mjs` 自 1.0.59 起有 `codex:gpt-6.1-terra`、自 1.0.127 起有 `codex:gpt-6.2-sol`，codex 條目依序為 `codex:gpt-5.6-luna` → `codex:gpt-6.2-sol` → `codex:gpt-6.1-terra` → `codex:gpt-6.1-sol`（1.0.55～1.0.58 無 terra；6.2-sol 為新首選，排 luna 之後、terra 之前），四條皆自帶 `['--config','model_reasoning_effort="high"']`（套件 2026-09-30 起把各家條目的思考強度統一設為 `high`）。沿用 terra 條目時要自己把強度覆寫為 `max`（例：`resolveProviders` 之 `pick: ['codex:gpt-6.1-terra']` 配 `patch` 覆寫 `extraArgs`）；codex 條目之唯讀鎖在獨立的 `sandbox` 欄位，覆寫 `extraArgs` 不影響它，但**覆寫時仍須把該條目 `extraArgs` 原本的其他參數一併帶回**。全取遞補時 luna 仍排第一，要用 terra 或 6.2-sol 就明確 `pick`，不要依賴全取順序。
 
-**外審改用 `gpt-6.2-sol`（本技能之通用預設仍為 `gpt-6.1-terra`，不改）**：主控之外審遞補鏈自 2026-11-30 起，codex 位首選為 `gpt-6.2-sol`、強度 `max`，其後依序為 agy `gemini-4-neon-high` → agy `claude-opus-5-5-high` → agy `gemini-4-hydrogen-high`（agy 段見 skill[dispatch-antigravity]）。這是外審之取捨，**未指定走外審遞補鏈之派工，仍照本節預設 `gpt-6.1-terra`＋`max`**。外審取 `codex:gpt-6.2-sol` 條目並覆寫強度：
+**以 `pick`＋`patch` 指定特定條目（本技能之通用預設仍為 `gpt-6.1-terra`，不改）**：呼叫端之派工規範（如某專案之外審規範）指定其他 codex 模型或跨家之遞補順序時，以 `resolveProviders` 之 `pick` 依序列出條目 id（陣列順序即遞補序，可與他家條目混排，他家之覆寫見各家技能，如 agy 見 skill[dispatch-antigravity]），以 `patch` 逐 id 覆寫強度；遞補順序本身屬呼叫端，本技能不訂。例：取 `codex:gpt-6.2-sol` 條目並覆寫強度為 `max`：
 
 ```javascript
 resolveProviders(providers, {
@@ -136,7 +136,7 @@ resolveProviders(providers, {
 });
 ```
 
-唯讀鎖在 `sandbox` 欄位，上列覆寫不影響它；外審要把報告落檔者，同一個 `patch` 另覆寫 `sandbox: 'workspace-write'`（見〈沙箱與網路〉）。`gpt-6.2-sol` 之型錄預設強度為 **`low`**（`codex debug models`，codex-cli 0.171.0），不傳強度就跑最淺，所以條目帶 `high`、外審須覆寫為 `max`。套件於 codex-cli 0.171.0 之實跑（2026-11-30，經 `resolveProviders({ pick })`＋`dispatchAiFallback`，唯讀沙箱）：條目原樣（`high`）簡答 4.9 秒回 `OK`，標頭 `model: gpt-6.2-sol`、`sandbox: read-only`、`reasoning effort: high`；`patch` 覆寫為 `max` 後簡答 6.3 秒回 `OK`，標頭 `reasoning effort: max`；條目強度加 `--json` 並要求執行唯讀指令 `echo`，9.5 秒成交，`commands[0]` 之 `exitCode`、`status`、`output` 皆正確，三次皆未新增 `refs/codex/*`。唯讀沙箱之寫檔金絲雀未對本條重測，沿用 sol 條目之實測（本技能亦未重驗）。
+唯讀鎖在 `sandbox` 欄位，上列覆寫不影響它；要把報告落檔者，同一個 `patch` 另覆寫 `sandbox: 'workspace-write'`（見〈沙箱與網路〉）。`gpt-6.2-sol` 之型錄預設強度為 **`low`**（`codex debug models`，codex-cli 0.171.0），不傳強度就跑最淺，所以條目帶 `high`、要最深一檔須覆寫為 `max`。套件於 codex-cli 0.171.0 之實跑（2026-11-30，經 `resolveProviders({ pick })`＋`dispatchAiFallback`，唯讀沙箱）：條目原樣（`high`）簡答 4.9 秒回 `OK`，標頭 `model: gpt-6.2-sol`、`sandbox: read-only`、`reasoning effort: high`；`patch` 覆寫為 `max` 後簡答 6.3 秒回 `OK`，標頭 `reasoning effort: max`；條目強度加 `--json` 並要求執行唯讀指令 `echo`，9.5 秒成交，`commands[0]` 之 `exitCode`、`status`、`output` 皆正確，三次皆未新增 `refs/codex/*`。唯讀沙箱之寫檔金絲雀未對本條重測，沿用 sol 條目之實測（本技能亦未重驗）。
 
 ```javascript
 import wda from 'w-dispatch-ai';
@@ -173,7 +173,7 @@ console.log(result.stdout);
 - **審計必須自己讀檔**。把檔案內容貼進提示詞不算獨立審計：被派對象只看得到你挑給它的片段，找不出你漏掉的地方，而那正是複審的唯一價值。
 - **驗證猜想必須能寫檔並執行**。不能寫測試就只剩推論；「我認為可能是 X」沒有可重現的執行結果，不是結論。
 - **不想放權時，換的是任務或環境，不是砍權限**。把目標複製或 `git worktree` 出一份到獨立目錄，以 `-C` 指向該處並用 `workspace-write`，讓被派對象在裡面有完整讀寫執行，事後自己審 diff。給半套權限硬派，是拿「看起來安全」換掉任務本身。
-- **沿用 `w-dispatch-ai/src/providers.mjs` 的條目要先看鎖**：表內四條 codex 條目（`codex:gpt-5.6-luna`、`codex:gpt-6.2-sol`〔1.0.127 起〕、`codex:gpt-6.1-terra`〔1.0.59 起〕、`codex:gpt-6.1-sol`）都帶 `sandbox: 'read-only'`，那是給純文字生成與遞補用的唯讀檔位；照抄去派審計落檔或寫測試必然做不成，要改成 `workspace-write`（強度另見〈必要預設值〉）。外審取 `codex:gpt-6.2-sol` 而要把報告落檔者，`patch` 同時覆寫 `extraArgs`（強度 `max`）與 `sandbox: 'workspace-write'`。
+- **沿用 `w-dispatch-ai/src/providers.mjs` 的條目要先看鎖**：表內四條 codex 條目（`codex:gpt-5.6-luna`、`codex:gpt-6.2-sol`〔1.0.127 起〕、`codex:gpt-6.1-terra`〔1.0.59 起〕、`codex:gpt-6.1-sol`）都帶 `sandbox: 'read-only'`，那是給純文字生成與遞補用的唯讀檔位；照抄去派審計落檔或寫測試必然做不成，要改成 `workspace-write`（強度另見〈必要預設值〉）。以 `pick` 取 `codex:gpt-6.2-sol` 等條目而要把報告落檔者，`patch` 同時覆寫 `extraArgs`（強度 `max`）與 `sandbox: 'workspace-write'`。
 
 只有在使用者任務確實需要，而且執行環境已妥善隔離時，才可使用 `danger-full-access`。
 
@@ -482,12 +482,13 @@ codex login status
 ## 安裝檢查
 
 ```bash
-npm install w-dispatch-ai@latest
 npm install -g @openai/codex@latest
 codex --version
 codex exec --help
 ls ~/.codex/.sandbox/setup_marker.json   # Windows：存在才代表 elevated 沙箱設定已完成
 ```
+
+`w-dispatch-ai` 裝在技能根、由使用者統籌更新（見「套件裝在哪」），**不要在專案裡 `npm install w-dispatch-ai`**。
 
 2026-11-30 對照（1.0.127）：以 `w-dispatch-ai` 套件 README 行為變更紀錄第 101～108 條、套件 `src/providers.mjs` 實計與 2026-11-30 之四家 CLI 更新調研結論核對（套件側以 codex-cli **0.171.0** 經其派工函數最小實跑；**本技能本輪未自行呼叫 Codex**）。`dispatchCodex()` 之固定參數與自用鍵無改變，**呼叫方式不變**：
 

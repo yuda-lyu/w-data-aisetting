@@ -66,7 +66,7 @@ submitXxx: function(opt = {}) {                                   //opt.pm: 按�
 
 特例:登入重導(成功後跳轉)——成功路徑不關 loading(否則跳轉前閃滅):轉址前把 `shown` 設為 false(遮罩移交給頁面離開,`finally` 不關),其餘路徑(可預期錯誤之短路、非預期例外)照範本由 `catch`/`finally` 關;`runSubmit` 帶 `hold: (r) => r === 'redir'` 保持占位與按鈕鎖至頁面離開.不可只把關閉移到 `catch`:可預期錯誤之短路不經 `catch`,遮罩會一直留著.套用前先 grep 專案既有 canonical 範例沿用,不要每檔自創;看到不符寫法應提報並經同意後改齊.
 
-檢查:`rg -n "updateLoading\((true|false)\)" src` 列全集,逐一確認每條路徑成對——開 loading 前之早退不關、訊息框前已關者 `finally` 不再關;兩者數量相等不代表成對(早退路徑之多關與他處之少關會互相抵銷).
+檢查:以 Grep 工具於 `src` 搜 `updateLoading\((true|false)\)`(顯示行號;本機未必有 `rg`,無 Grep 工具時用 `git grep -nE`)列全集,逐一確認每條路徑成對——開 loading 前之早退不關、訊息框前已關者 `finally` 不再關;兩者數量相等不代表成對(早退路徑之多關與他處之少關會互相抵銷).
 
 ## 2. Vue 2 template 內 `@event` handler 一律用 method 名,禁用 `async` 開頭 inline arrow
 
@@ -96,6 +96,6 @@ Vue 2 compiler 對 `@event="async (args)=>{...}"` 會靜默編錯(fnExpRE 不匹
 4. **後端(API 直打繞過前端)**:以「操作:操作者 id」原子占位(wsemi `cacheSt().setWithFree`,各專案 `server/lockSave.mjs`),同一操作者之同一操作處理中再送出即 **reject 錯誤 key,不排隊**(排隊之第 2 次會重寫一次:新增列被當修改覆寫或多插一列);不同操作者仍由既有 mutex 序列化.前端自產新列 id 者,新列帶 transient `_isNew` 送後端,id 已存在即拒(擋依序重送);若表之 id 可由使用者改寫,新列重用本次刪除之 id 時送出前先正規化為「修改該列」,否則被誤判為重送.
 5. **驗證方法**:以真瀏覽器對「焦點在按鈕 / 輸入框連按 Enter」量測,間隔要短(5ms;80ms 時第 1 次常已完成、按鈕已隱藏,「沒重現」不等於有擋);請求數以**後端日誌**計數,不以前端解請求本體.`submitGuard` / `lockSave` 以受控 deferred 單元測試,真後端以只斷言時序無關不變式之 api 測試(至少 1 成功、被拒者只能是占位 key、資料終態).
 6. **元件已知缺陷(w-component-vue ≤ 2.5.23;2.5.24 已修正,2026-09-29 發布)**:WButtonCircle 以 `v-if` 換掉游標下之圖示(promiseUnlock 或 `loading` 之載入圖示、停用遮罩)後,若同一輪出現全頁遮罩或游標隨即移開,未採「命中節點被移除後以最近祖先為目標」之瀏覽器(Chrome 144 以前;Playwright ≤1.62 之預設停用此功能)不派發 mouseleave → tooltip 與 hover 狀態殘留;真 Chrome 144+ 不會,只出遮罩而未移除節點亦不會.修正為圖示容器與停用遮罩 `pointer-events:none`(點擊前之命中節點由圖示 `path` 變為按鈕層 `div`),以已安裝之 `WButtonCircle.vue` 圖示容器是否帶 `pointer-events:none` 判斷是否已含修正;專案依賴一律 `^2.5.24` 以上.未升版前,e2e 於截圖前(游標已移開)偵測殘留即依已知缺陷協定標 pending;升版後偵測保留為回歸守門、改為直接判失敗.**不得把含殘留提示框之畫面當標準圖、也不得寫成「可接受狀態」之註解**;判別與處置詳 skill[role-coder-for-test-e2e] §10〈提示框／hover 殘留〉.
-7. **自訂底色之按鈕一併給焦點色**:WButtonCircle / WButtonChip 點擊後取得焦點,焦點外觀用 `backgroundColorFocus` / `iconColorFocus`(未給時為元件預設淡灰底 `rgb(230,230,230)`、深灰圖示).只給一般與 hover 色之強色按鈕(如紅底儲存鈕)點擊後即變灰、圖示對比不足,看似停用——結果訊息框期間與標準圖都看得到.強色按鈕之焦點色取 hover 色、圖示取 hover 圖示色;白底 / 淡底按鈕落回預設灰底即比 hover 深一階,合乎元件「一般 → hover → 焦點」逐級加深之慣例,不必另給.檢查:`rg -n -A12 "<WButtonCircle" src/components` 中帶 `:backgroundColor` 為強色者,須同時帶 `:backgroundColorFocus` 與 `:iconColorFocus`.
+7. **自訂底色之按鈕一併給焦點色**:WButtonCircle 點擊後取得焦點,焦點外觀用 `backgroundColorFocus` / `iconColorFocus`(未給時為元件預設淡灰底 `rgb(230,230,230)`、深灰圖示);WButtonChip 無焦點外觀與這兩個屬性,不適用本條(已對 w-component-vue 2.5.81 核對,2026-11-30).只給一般與 hover 色之強色按鈕(如紅底儲存鈕)點擊後即變灰、圖示對比不足,看似停用——結果訊息框期間與標準圖都看得到.強色按鈕之焦點色取 hover 色、圖示取 hover 圖示色;白底 / 淡底按鈕落回預設灰底即比 hover 深一階,合乎元件「一般 → hover → 焦點」逐級加深之慣例,不必另給.檢查:以 Grep 工具於 `src/components` 搜 `<WButtonCircle`(顯示其後 12 行)中帶 `:backgroundColor` 為強色者,須同時帶 `:backgroundColorFocus` 與 `:iconColorFocus`.
 
-檢查:`rg -n "promiseUnlock" src/components` 之每顆有副作用按鈕,其 handler 不得有可執行之 `msg.pm.resolve()`、送出函式須經 `runSubmit`;`rg -n "runSubmit\('" src` 列 key 全集;`rg -n -B6 "vo\.pm = genPm\(\)" src/components` 每處之前須有了結段.
+檢查(以 Grep 工具搜,顯示行號;本機未必有 `rg`):`src/components` 內 `promiseUnlock` 之每顆有副作用按鈕,其 handler 不得有可執行之 `msg.pm.resolve()`、送出函式須經 `runSubmit`;`src` 內 `runSubmit\('` 列 key 全集;`src/components` 內 `vo\.pm = genPm\(\)`(顯示其前 6 行)每處之前須有了結段.

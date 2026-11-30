@@ -64,8 +64,17 @@ help 反映已安裝之 CLI 版本.**技能與 help 衝突時, 以 help 為準**
 **Shell 引號(zsh / bash).** 元素路徑一律加引號(`"/slide[1]/..."`)——zsh 會把未加引號之 `[1]` glob 成 `no matches found`.跳脫分三層發生, 須分清楚(第二層 CLI 會幫你處理):
 
 1. **Shell 層.** 值內之 `$` 仍屬 shell 管轄——整個值用單引號:`--prop text='$15M'`.雙引號之 `"$15M"` 會被展開成 `M`.CLI **不會**幫你還原 `\$`.
-2. **CLI 層(`text=`).** 兩字元跳脫 `\n` 與 `\t` **會**被解讀, pptx / docx / xlsx 行為一致——`\n` 是換行 / 段落分隔, `\t` 是定位.要產生字面的反斜線 n 須寫兩次(`\\n`);這極少是你要的.
-3. **JSON 層(batch heredoc).** 下方食譜以 `cat <<EOF | officecli batch` **未加引號**方式輸入, 使 `$SLIDE` / `$FILE` 可於內文展開.但同一個未加引號之 heredoc 也會展開值內之字面 `$`:`"$1.42"` 會無聲變成 `.42`, `"$2.4B"` 變成 `.4B`(`$1` / `$2` 是空的 shell 參數).**貨幣符號須跳脫為 `\$`**——`"text":"\$1.42"`——這樣 `$SLIDE` 仍可展開.JSON 內之 `\n` / `\t` 兩種寫法皆可.完全加引號之 `<<'EOF'` 會保護每個 `$`, 但 `$SLIDE` 就不會展開, 故僅在內文無 shell 變數時使用.寫入金額後, 以 `view text` 確認 `$` 有存活.
+2. **CLI 層(單一指令之 `--prop` 值).** 兩字元跳脫 `\n`, `\v`, `\t` **會**被 CLI 解讀:`\t` 為定位;`\n` 與 `\v` 之落點依格式與寫入處而異(已對 1.0.161 實測, 2026-11-30;三份 officecli 技能同表):
+
+   | 寫入處 | `\n` | `\v` |
+   |---|---|---|
+   | docx `add --type paragraph` 之 `text=` | 開新段落 | 段內換行 `<w:br/>` |
+   | docx `set` 既有段落 / `add --type run` 之 `text=`;表格列層級 `c1…cN` | 段內換行 `<w:br/>`(不開新段落) | 段內換行 `<w:br/>` |
+   | pptx 圖形之 `text=`;表格列層級 `c1…cN` | 開新段落 `<a:p>` | 段內換行 `<a:br/>` |
+   | xlsx 儲存格之 `value=` | 儲存格內真正換行(配 `wrapText=true` 才顯示) | 報錯退出(XML 不允許之控制字元) |
+
+   要產生字面的反斜線 n 須寫兩次(`\\n`);這極少是你要的.
+3. **JSON 層(batch heredoc).** 下方食譜以 `cat <<EOF | officecli batch` **未加引號**方式輸入, 使 `$SLIDE` / `$FILE` 可於內文展開.但同一個未加引號之 heredoc 也會展開值內之字面 `$`:`"$1.42"` 會無聲變成 `.42`, `"$2.4B"` 變成 `.4B`(`$1` / `$2` 是空的 shell 參數).**貨幣符號須跳脫為 `\$`**——`"text":"\$1.42"`——這樣 `$SLIDE` 仍可展開.batch **不**解讀兩字元跳脫:JSON 解碼後是真正換行(JSON 寫 `"\n"`)或 U+000B 者, 依上表 `\n` / `\v` 之欄生效;解碼後仍是反斜線加 n 者原樣寫入成字面 `\n`(未加引號之 heredoc 另會先吃掉一層反斜線, 寫入後以 `view text` 核對).完全加引號之 `<<'EOF'` 會保護每個 `$`, 但 `$SLIDE` 就不會展開, 故僅在內文無 shell 變數時使用.寫入金額後, 以 `view text` 確認 `$` 有存活.
 
 有疑慮時, 寫入後以 `view text` 逐字元比對.
 
@@ -348,7 +357,7 @@ help 反映已安裝之 CLI 版本.**技能與 help 衝突時, 以 help 為準**
 | 同一物件或場景在兩頁間改變位置, 大小或狀態 | `morph` |
 | 章節開場或關鍵揭露 | `split`, `reveal` 一類, 節制使用 |
 
-**Morph** 是[兩頁的靜態差異即動畫]:複製前一頁(`add / --from "/slide[N]"`), 只改要變化的屬性, 再於後一頁設 `transition=morph`;兩頁都必須是完整可讀的靜態畫面.要做電影感 Morph 簡報, 改載 `morph-ppt` 技能(見文末〈更專門之技能〉).
+**Morph** 是[兩頁的靜態差異即動畫]:複製前一頁(`add / --from "/slide[N]"`), 只改要變化的屬性, 再於後一頁設 `transition=morph`;兩頁都必須是完整可讀的靜態畫面.要做電影感 Morph 簡報, 另載 `morph-ppt` 場景技能疊在本技能之上(見文末〈更專門之技能〉).
 
 ### 版面模式與資料呈現
 
@@ -451,7 +460,7 @@ officecli query "$FILE" 'shape[fill=1E2761]'             # 顏色比對
 officecli query "$FILE" 'shape[width>=10cm]'             # 數值
 ```
 
-**`query --json` 輸出綱要.** 結果包在 `.data.results[]`——用 `jq -r '.data.results[0].format.id'`, **不是** `.[0].id`.圖形名稱是 `.name`;填色是 `.format.fill`;文字顏色是 `.format.textColor`.
+**`query --json` 輸出綱要.** 結果包在 `.data.results[]`——以 node 解析(本機未必有 `jq`):`node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).data.results[0].format.id"`, **不是** `.[0].id`.圖形名稱是 `.format.name`;填色是 `.format.fill`;文字顏色是 `.format.color`(已對 1.0.161 核對, 2026-11-30).
 
 **視覺預覽(重點).**
 
@@ -491,7 +500,7 @@ officecli add "$FILE" /slide[2] --type shape --prop name=Title --prop text="Key 
 
 ### 圖形內文字(段落, run, 樣式)
 
-一個圖形有段落(`paragraph[K]`)與 run(`run[K]`).單行文字用圖形上的 `--prop text=` 即可;文字內之 `\n` 產生段落分隔, `\t` 產生定位(見 Shell 與執行紀律;字面反斜線 n 用 `\\n`).`add --type paragraph` 接受與圖形相同的樣式屬性(text, align, bold, italic, size, color, font).若要在*同一行內*混合樣式, 追加帶樣式的 run:
+一個圖形有段落(`paragraph[K]`)與 run(`run[K]`).單行文字用圖形上的 `--prop text=` 即可;文字內之 `\n` 產生段落分隔, `\v` 產生段內換行(`<a:br/>`), `\t` 產生定位(見 Shell 與執行紀律;字面反斜線 n 用 `\\n`).`add --type paragraph` 接受與圖形相同的樣式屬性(text, align, bold, italic, size, color, font).若要在*同一行內*混合樣式, 追加帶樣式的 run:
 
 ```bash
 officecli add "$FILE" "/slide[2]/shape[@name=Card1]/paragraph[1]" --type run \
@@ -558,7 +567,7 @@ officecli set "$FILE" "/slide[3]" --prop transition=none                        
 - **投影片註解**——審閱者註記錨定於 `/slide[N]/comment[M]`.完整生命週期(`add / set / get / query / remove`).屬性:`text`, `author`, `initials`(自動推導), `date`(ISO 8601, 預設 UtcNow), `x` / `y`(長度錨點).
   ```bash
   officecli add "$FILE" "/slide[2]" --type comment --prop author="Alice" --prop text="Tighten this bullet" --prop x=20cm --prop y=3cm
-  officecli query "$FILE" 'comment' --json | jq '.data.results | length'   # 計算所有審閱註解
+  officecli query "$FILE" 'comment' --json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).data.results.length"   # 計算所有審閱註解
   officecli remove "$FILE" "/slide[2]/comment[1]"                           # 處理完後解決掉
   ```
 
@@ -768,7 +777,7 @@ node -e "const L=h=>{const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map
 | `/shape[myname]`(括號內裸名稱) | 用 `@name=` 選擇器:`/shape[@name=myname]` 或 `/shape[@id=10007]` |
 | 路徑 1 起算 vs `--index` 0 起算 | `/slide[1]` = 第一頁;`--index 0` = 第一個位置 |
 | `--prop text=` 內之 `$` | 用單引號:`--prop text='$15M'`.雙引號之 `"$15M"` 會被 shell 展開成 `M` |
-| `--prop text=` 內之 `\n` / `\t` | 由 CLI 解讀:`\n` = 段落分隔, `\t` = 定位.字面值請寫兩次 `\\n` |
+| `--prop text=` 內之 `\n` / `\v` / `\t` | 由 CLI 解讀:`\n` = 段落分隔, `\v` = 段內換行, `\t` = 定位;batch 之 JSON 不解讀兩字元跳脫(見 Shell 與執行紀律).字面值請寫兩次 `\\n` |
 | 中文文字只寫 `--prop font=Georgia` | 東亞槽也被設成 Georgia(沒有中文字形);另設 `--prop font.ea="Microsoft JhengHei" --prop lang=zh-TW` |
 | `create` 未帶 `--locale` | 佈景主題之東亞字型隨當機作業系統而異;中文簡報一律 `--locale zh-TW`, 再設 `headingFont.ea` / `bodyFont.ea` |
 | `layout="Title and Content"` 以為佔位符已在 | `layout` 只是中繼資料;以 `--prop title=` / `--prop text=` 產生佔位符, 或逐一 `--type placeholder` |
@@ -844,7 +853,7 @@ officecli get "$FILE" selected [--json]   # 讀取使用者點選了什麼
 
 ```bash
 # 使用者於瀏覽器點選圖形後說[把這些變紅色]
-PATHS=$(officecli get "$FILE" selected --json | jq -r '.data.Results[].path')
+PATHS=$(officecli get "$FILE" selected --json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).data.results.map(r => r.path).join('\n')")
 for p in $PATHS; do officecli set "$FILE" "$p" --prop fill=FF0000; done
 ```
 
@@ -906,13 +915,12 @@ slide(含隱藏頁), shape(font.latin/ea/cs, direction=rtl, underline.color, hig
 
 ### 更專門之技能
 
-`officecli load_skill <name>` 會印出一份 SKILL.md——依其規則執行.挑最貼近者;每個產出物**只載入一個**技能, 絕不疊加;已載入之規則跨回合持續有效.
+`officecli load_skill <名稱>` 印出官方之一份 SKILL.md;可用名稱以 `officecli skills list` 查(名稱不在清單內時印 `Unknown skill: … Available: …`, 本技能名 `role-operator-pptx` 即不在其內).已對 1.0.161 核對(2026-11-30).**本技能即官方 pptx 基礎技能(名稱 `pptx`, 文內自稱 `officecli-pptx`)之在地版, 不要再載入 `pptx`.**官方之專門技能皆為**場景層**(首段自述為 scene layer on top of `officecli-pptx`):沿用基礎技能之全部規則, 只補該場景所需.**疊在本技能之上**——先依本技能, 再載入場景技能;其文中指向 `officecli-pptx` 或「pptx v2 §X」者, 以本技能對應章節為準.董事會檢討, 業務簡報, 全員大會, 產品發表等只依本技能.
 
-| 名稱 | 使用時機 |
-|------|-------------|
-| `role-operator-pptx`(別名 `pptx`) | 本技能——董事會檢討, 業務簡報, 全員大會, 產品發表 |
-| `pitch-deck` | **僅限募資**——種子 / A-C 輪 / SAFE / 可轉債 / 策略性募資.業務 / 產品 / 董事會簡報不適用 |
-| `morph-ppt` | 電影感 Morph 動畫簡報.靜態簡報不適用 |
-| `morph-ppt-3d` | 3D Morph:GLB 模型, 鏡頭運動, 景深.純 2D Morph 不適用 |
+| 名稱 | 疊在 | 使用時機 |
+|------|------|-------------|
+| `pitch-deck` | 本技能 | **僅限募資**——種子 / A-C 輪 / SAFE / 可轉債 / 策略性募資.業務 / 產品 / 董事會簡報不適用 |
+| `morph-ppt` | 本技能 | 電影感 Morph 動畫簡報.靜態簡報不適用 |
+| `morph-ppt-3d` | `morph-ppt`(先載 `morph-ppt` 再載本項) | 3D Morph:GLB 模型, 鏡頭運動, 景深.純 2D Morph 不適用 |
 
-`.docx` 或 `.xlsx` 產出物請改載入 `role-operator-docx` / `role-operator-xlsx`——各自皆為自足.
+已載入之規則跨回合持續有效.`.docx` 或 `.xlsx` 產出物改依 skill[role-operator-docx] / skill[role-operator-xlsx].

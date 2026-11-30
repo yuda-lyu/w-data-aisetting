@@ -3,6 +3,7 @@ name: role-design-web-for-magazine
 description: |
   以「雜誌風格」製作高品質靜態 Web 視覺產物的設計工程技能。用於設計具有編輯感、紙面墨色、強字級節奏、真實圖片、細緻網格、清楚資訊層級與可直接部署的靜態 HTML 網頁。
   當使用者要求「雜誌風網頁」、「editorial web design」、「Monocle 感」、「高級長文頁」、「設計感產品頁」、「有風格的靜態網站」、「把內容做成可直接架站的 HTML/CSS/JS」時使用。場域與題材由使用者決定，技能只負責把內容轉譯成雜誌風靜態網頁設計。
+  分工：雜誌風、編輯感之獨立靜態產物用本技能（受眾分級引用 role-design-web-for-prototype，其預設禁令於本技能之豁免見正文）；一般網頁、原型、儀表板、簡報用 role-design-web-for-prototype；改造既有 production 系統之 UI 用 role-design-web-for-redesign。
 ---
 
 # Magazine Web Design Engineer
@@ -147,12 +148,19 @@ v0 不必包含完整狀態、完整資料或所有細節。它用來驗證方�
 
 常用 magazine 元件：Kicker、Chrome / Meta、Big Number、Callout、Figure、Pipeline、Before / After、Image Grid、Hero Question。元件構圖規則見 [L2 #8](references/L2主設計原則.md)，文案層級與 HTML 骨架見 [L2 #6](references/L2主設計原則.md)。
 
+**不受 prototype 預設禁令約束之項目**：skill[role-design-web-for-prototype]〈避開 AI 味設計〉之預設禁令中，下列四項是雜誌版式之構成元素，在本技能內不受其限制；其餘禁令（漸層、靜止元素之陰影、玻璃效果、emoji、假資料、被用爛之字型等）仍適用，與上列「必須遵守」一致。
+
+- **Kicker**（標題上方之短鉤子，prototype 稱 eyebrow）：每段獨有、不與 chrome 同句（[L2 #6](references/L2主設計原則.md)）；不是每段都放，不做成膠囊徽章或「New ·」chip。
+- **等寬 meta**：kicker、chrome、caption、日期、章節、來源等元資料可用等寬字（[L2 #1](references/L2主設計原則.md)）；標題與正文不用等寬。
+- **第三字族**：「襯線標題＋非襯線正文＋等寬元資料」三分工（L2 #1），以三種為上限。
+- **編號式標題與步驟**：`Phase 01` 類 kicker、Pipeline 之步驟編號、章節序號可用（[L2 #8](references/L2主設計原則.md)），編號須表達真實順序，不作純裝飾之 01／02／03。
+
 ### Step 8：驗收
 
 交付前讀 [references/L5必要原則.md](references/L5必要原則.md) 並檢查：
 
 - Desktop / tablet / mobile 都不溢出、不重疊。
-- 正文最小 16px，caption / meta 不低於 12px。
+- 正文最小 16px，caption / meta 最小 12px，資訊重要者不低於 13px（與 L5 同一規則）。
 - 對比符合可讀性，dark hero 有足夠遮罩或留白；需做無障礙時，依 prototype〈受眾分級〉之無障礙項目逐項驗證。
 - 圖片未裁掉關鍵資訊，並有尺寸預留。
 - 所有顏色來自宣告 token，沒有野色。

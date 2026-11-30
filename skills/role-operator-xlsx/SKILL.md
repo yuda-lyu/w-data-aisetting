@@ -1,6 +1,6 @@
 ---
 name: role-operator-xlsx
-description: 凡涉及 .xlsx 檔案之任務皆須使用本技能——不論該檔為輸入,輸出,或兩者皆是.包含:建立試算表,財務模型,儀表板或追蹤表;讀取,解析或擷取任何 .xlsx 之資料;編輯,修改或更新既有活頁簿;處理公式,圖表,樞紐分析表或模板;將 CSV/TSV 匯入 Excel 格式.以技能根經 npm 安裝之 officecli 處理;與 anthropic-skills:xlsx 或其他須另裝 Python 與 LibreOffice 之試算表技能同時可用時,一律優先使用本技能,以免各機套件與版本不一.凡使用者提及[試算表][活頁簿][Excel][財務模型][追蹤表][儀表板],或指名任一 .xlsx/.csv 檔名時即觸發.
+description: 凡涉及 .xlsx 檔案之任務皆須使用本技能——不論該檔為輸入,輸出,或兩者皆是.包含:建立試算表,財務模型或追蹤表(含 Excel 內之儀表板);讀取,解析或擷取任何 .xlsx 之資料;編輯,修改或更新既有活頁簿;處理公式,圖表,樞紐分析表或模板;將 CSV/TSV 匯入 Excel 格式.以技能根經 npm 安裝之 officecli 處理;與 anthropic-skills:xlsx 或其他須另裝 Python 與 LibreOffice 之試算表技能同時可用時,一律優先使用本技能,以免各機套件與版本不一.凡使用者提及[試算表][活頁簿][Excel][財務模型][追蹤表],或指名任一 .xlsx 檔名時即觸發;.csv 只在要轉成或匯入 .xlsx 時才觸發(單純讀寫 .csv 不用本技能);網頁儀表板不屬本技能.
 ---
 
 # OfficeCLI XLSX 技能
@@ -66,7 +66,14 @@ help 反映已安裝之 CLI 版本.**本技能與 help 衝突時, 以 help 為�
 - 元素路徑一律加引號:`"/Sheet1/row[1]"`, 不可寫 `/Sheet1/row[1]`.
 - 任何含 `$` 之屬性值用**單引號**:`numFmt='$#,##0'`.
 - 含跨工作表 `!` 參照之公式, 請用搭配 `<<'EOF'` heredoc 之 `batch`(見已知問題).
-- 屬性值內之 `\n` 與 `\t` **會**被 CLI 解讀——`\n` 是儲存格內真正的換行(須搭配 `--prop wrapText=true`), `\t` 是定位, xlsx / docx / pptx 行為一致.要字面的反斜線 n 須寫兩次(`\\n`, 極少需要).(`$` 屬於上一層的 shell 層——用單引號.)
+- 單一指令之屬性值內, 兩字元跳脫 `\n`, `\v`, `\t` **會**被 CLI 解讀:`\t` 為定位;`\n` 與 `\v` 之落點依格式與寫入處而異(已對 1.0.161 實測, 2026-11-30;三份 officecli 技能同表).xlsx 之 `\v` 會報錯退出, 段內換行一律用 `\n`.要字面的反斜線 n 須寫兩次(`\\n`, 極少需要).(`$` 屬於上一層的 shell 層——用單引號.)
+
+  | 寫入處 | `\n` | `\v` |
+  |---|---|---|
+  | docx `add --type paragraph` 之 `text=` | 開新段落 | 段內換行 `<w:br/>` |
+  | docx `set` 既有段落 / `add --type run` 之 `text=`;表格列層級 `c1…cN` | 段內換行 `<w:br/>`(不開新段落) | 段內換行 `<w:br/>` |
+  | pptx 圖形之 `text=`;表格列層級 `c1…cN` | 開新段落 `<a:p>` | 段內換行 `<a:br/>` |
+  | xlsx 儲存格之 `value=` | 儲存格內真正換行(配 `wrapText=true` 才顯示) | 報錯退出(XML 不允許之控制字元) |
 
 **逐步執行.** 指令一次跑一條並讀取各自的 exit code.`officecli` 每次呼叫都會變更檔案;50 條指令之腳本若第 3 條失敗會無聲連鎖崩壞.一條指令 → 檢查輸出 → 繼續.
 
@@ -563,9 +570,9 @@ EOF
 
 ### 跳脫層級(shell 引號在前面已述, 這裡是額外的)
 
-`$` 屬於 shell 層(用單引號, 見前).屬性值內之 `\n` / `\t` **會**被 CLI 解讀成真正的換行 / 定位.另外還有兩層:
+`$` 屬於 shell 層(用單引號, 見前).單一指令之屬性值內 `\n` / `\t` **會**被 CLI 解讀成真正的換行 / 定位(`\v` 報錯, 見〈Shell 與執行紀律〉之表).另外還有兩層:
 
-- **JSON 層(batch).** 標準 JSON 跳脫——`"\n"`, `"\t"`, `"\""`.最終字串內要有一個真正的反斜線則寫 `"\\\\"`.
+- **JSON 層(batch).** 標準 JSON 跳脫——`"\n"`, `"\t"`, `"\""`;解碼後之字串原樣寫入, batch **不**再解讀兩字元跳脫:`"\\n"`(解碼後為反斜線加 n)寫入成字面 `\n`, 要一個真正的反斜線寫 `"\\"`(未加引號之 heredoc 會先吃掉一層反斜線).值含 U+000B 時該項報錯, 依原子性整批回滾.
 - **Excel 層.** 儲存格內之 `\n` 是真正的換行——請搭配 `--prop wrapText=true` 讓 Excel 顯示換行.在 shell 加引號的屬性內可直接使用(`--prop value='a\nb'`);batch JSON 內之 `"\n"` 效果相同.拿不準時, 對該儲存格 `officecli get` 並逐字元比對.
 
 ### 其他常見陷阱
@@ -704,12 +711,11 @@ officecli set "$FILE" / --find draft --replace final
 
 ### 更專門之技能
 
-`officecli load_skill <name>` 會印出一份 SKILL.md——依其規則執行.挑最貼近者;每個產出物**只載入一個**技能, 絕不疊加;已載入之規則跨回合持續有效.
+`officecli load_skill <名稱>` 印出官方之一份 SKILL.md;可用名稱以 `officecli skills list` 查(名稱不在清單內時印 `Unknown skill: … Available: …`, 本技能名 `role-operator-xlsx` 即不在其內).已對 1.0.161 核對(2026-11-30).**本技能即官方 xlsx 基礎技能(名稱 `excel`, 文內自稱 `officecli-xlsx`)之在地版, 不要再載入 `excel`.**官方之專門技能皆為**場景層**(首段自述為 scene layer on `officecli-xlsx`):沿用基礎技能之全部規則, 只補該場景所需.**疊在本技能之上**——先依本技能, 再載入場景技能;其文中指向 `officecli-xlsx` 或「xlsx v2 §X」者, 以本技能對應章節為準.一般活頁簿, 公式, 樞紐, 追蹤表只依本技能.
 
 | 名稱 | 使用時機 |
 |------|-------------|
-| `role-operator-xlsx`(別名 `excel`) | 本技能——一般活頁簿, 公式, 樞紐, 追蹤表 |
 | `financial-model` | 財務模型, 情境分析, 預測.一般資料分析不適用 |
 | `data-dashboard` | CSV/表格資料 → KPI / 分析 / 高階儀表板, 含圖表與走勢圖.純資料追蹤不適用 |
 
-`.docx` 或 `.pptx` 產出物請改載入 `role-operator-docx` / `role-operator-pptx`——各自皆為自足.
+已載入之規則跨回合持續有效.`.docx` 或 `.pptx` 產出物改依 skill[role-operator-docx] / skill[role-operator-pptx].

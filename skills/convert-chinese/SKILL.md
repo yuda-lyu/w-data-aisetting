@@ -1,6 +1,6 @@
 ---
 name: convert-chinese
-description: 繁體中文與簡體中文互轉技能，基於 opencc-js。支援大陸簡體（cn）↔ 台灣繁體（tw 字級／twp 詞級）↔ 香港繁體（hk）↔ 日本新字體（jp）↔ 通用繁體（t）任意方向轉換。預設 cn→twp（簡轉繁台灣詞級，例：网络→網路、视频→影片）。可接受字串、檔案或 stdin 輸入；輸出純文字或 JSON 結構。
+description: 繁體中文與簡體中文互轉技能，基於 opencc-js。支援大陸簡體（cn）↔ 台灣繁體（tw 字級／twp 詞級）↔ 香港繁體（hk）↔ 日本新字體（jp）↔ 通用繁體（t）任意方向轉換。預設 cn→twp（簡轉繁台灣詞級，例：网络→網路、视频→影片）。可接受字串、檔案或 stdin 輸入；輸出純文字或 JSON 結構。觸發條件：要把文字、檔案或抓取之網頁內容在簡體與繁體（台灣、香港）或日本新字體之間轉換，或要以簡體查詢只收簡體之站點時——先調用本技能，不自行逐字替換或憑記憶改寫。
 ---
 
 # convert-chinese — 繁簡中文互轉
@@ -31,19 +31,14 @@ opencc-js 原生支援：
 
 ## 安裝指引
 
-> **[執行AI須先依照技能內說明安裝指定依賴之套件]**
+所需 npm 套件 `opencc-js`、`wsemi`、`lodash-es`（後者隨 `wsemi` 帶入）由**技能根**（本技能目錄之上一層）之 `package.json` 管理，使用者在技能根執行 `npm i` 即完成安裝；腳本自技能根之 `node_modules` 解析，**不要在專案內安裝**。
 
-所需 npm 套件：`opencc-js`、`wsemi`、`lodash-es`
-
-執行前驗證（`lodash-es` 為 ESM-only，須用動態 `import()` 檢測，不可 `require`）：
+執行前驗證（以技能根之實裝為準；不要在專案目錄下 `node -e "require('opencc-js')"`——它自專案解析，會誤判未裝）：
 ```bash
-node -e "require('opencc-js'); require('wsemi'); import('lodash-es').then(() => console.log('deps OK'))"
+node -p "['opencc-js','wsemi','lodash-es'].map(p => p + ' ' + require('<技能根>/node_modules/' + p + '/package.json').version).join('\n')"
 ```
 
-若顯示錯誤則安裝（安裝位置由執行環境決定，需確保腳本的模組解析路徑可達）：
-```bash
-npm install opencc-js wsemi lodash-es
-```
+任一報 `Cannot find module` 即回報使用者到技能根執行 `npm i`，不要自行另找地方安裝。
 
 ## 執行方式
 
@@ -153,7 +148,7 @@ opencc-js 是純本地字典查表，不涉及網路 I/O，**不需要重試或�
 
 ## tw 與 twp 的差異（重要）
 
-兩者都是「繁體中文（台灣）」，差別在（以下實證 opencc-js v1.3 的對照）：
+兩者都是「繁體中文（台灣）」，差別在（以下對照已對 opencc-js 1.4.2 核對，2026-11-30）：
 
 | 原 | `tw`（字級） | `twp`（詞級） |
 |---|------|-------|

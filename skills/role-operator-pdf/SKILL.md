@@ -443,7 +443,8 @@ async function verify(outFile, { pageCount, mustHave = [], mustNotHave = [], ren
         leaked: mustNotHave.filter((s) => flat.includes(s.replace(/\s/g, ''))),
         images: [],
     }
-    const dir = path.dirname(outFile), base = path.basename(outFile, '.pdf')
+    const dir = path.resolve('./tmp/<案名>'), base = path.basename(outFile, '.pdf') // 驗收圖落工作目錄之暫存夾, 不落交付夾
+    fs.mkdirSync(dir, { recursive: true })
     const plain = password ? await (await PDFDocument.load(bytes, { password })).save() : bytes
     const { renderPageAsImage } = req('unpdf')
     for (const i of renderPages) {

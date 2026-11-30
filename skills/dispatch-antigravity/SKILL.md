@@ -55,11 +55,11 @@ MSYS_NO_PATHCONV=1 agy -p /effort --model gemini-4-hydrogen-high --output-format
 
 **Gemini 4 Argon 是另一支可選的 Gemini，不是預設**：`gemini-4-argon-{high,medium,low}` 見於 agy 1.4.0（套件記錄）、1.4.2（2026-10-18 本機）、1.5.7（2026-11-13 本機）與 1.5.20（2026-11-30 套件）之型錄，`w-dispatch-ai` 1.0.50 起收為 `agy:gemini-4-argon-high` 條目。**額度池隨 agy 版本改變**：agy 1.4.0～1.5.7 之 `/usage` 有獨立的「Gemini 4 Argon」群組，只有 7 天窗口、沒有 5 小時窗口（套件 2026-10-16 以前後對照實測，與「Gemini Models」群組分開）；**agy 1.5.20 起該群組已不存在**（2026-11-30 套件以 `/usage` 實查：只剩「Gemini Models」「Claude and GPT models」兩群組，「Gemini Models」之說明列 `Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Argon, Gemini 4 Hydrogen, Orchestrator (Neon), Orchestrator (Carbon), Orchestrator (Argon), Gemini 3.8 Flash`），Argon 與 Hydrogen、3.8 Flash 共用「Gemini Models」之 5 小時與週窗口。**`w-dispatch-ai` 1.0.126 以前搭 agy 1.5.20 時，Argon 條目之 `quotaGate` 恆無適用視窗而照派（靜默失效）；1.0.127 起群組候選為〔Gemini 4 Argon, Gemini Models〕**，見〈逾時分層〉選項表 `quotaGate` 列。**未給 `model` 時 agy 預設就是 Gemini 4 Argon (Medium)**（套件 2026-10-16 以 agy 1.4.0 實測；預設由 agy 決定、可能隨版本變動，1.5.20 未重測），舊版會悄悄耗用 Argon 之 7 天額度——所以派工一律明給 `model`。要改用 Argon，須使用者明確指定。
 
-**外審之 agy 段（主控之外審遞補鏈，2026-11-30 起）**：codex `gpt-6.2-sol`（強度 `max`，見 skill[dispatch-codex]）→ agy `gemini-4-neon-high` → agy `claude-opus-5-5-high` → agy `gemini-4-hydrogen-high`；Argon 不在鏈內。這是外審之取捨，**不改本技能之通用預設**（仍為 `gemini-4-hydrogen-high`）。以內建條目派外審：`pick: ['agy:gemini-4-neon-high', 'agy:claude-opus-5-5-high', 'agy:gemini-4-hydrogen-high']`；外審要讀檔並把報告落檔者，逐條以 `patch` 覆寫 `{ readOnly: false, skipPermissions: true }`（內建條目皆為 `readOnly: true`，只覆寫 `skipPermissions` 不足，見〈權限〉）。額度群組：Neon、Hydrogen 同屬「Gemini Models」（該池到頂時兩者一併被 `quotaGate` 略過），`claude-opus-5-5-high` 屬「Claude and GPT models」，兩池分開計。
+**以 `pick`＋`patch` 指定特定條目（呼叫端自訂遞補順序時）**：遞補順序屬呼叫端之派工規範（如某專案之外審規範），本技能不訂，**也不改本技能之通用預設**（仍為 `gemini-4-hydrogen-high`）。以 `resolveProviders` 之 `pick` 依序列出要用之內建條目 id，陣列順序即遞補序，例：`pick: ['agy:gemini-4-neon-high', 'agy:claude-opus-5-5-high', 'agy:gemini-4-hydrogen-high']`；要讀檔並把報告落檔者，逐條以 `patch` 覆寫 `{ readOnly: false, skipPermissions: true }`（內建條目皆為 `readOnly: true`，只覆寫 `skipPermissions` 不足，見〈權限〉），例：`patch: { 'agy:gemini-4-neon-high': { readOnly: false, skipPermissions: true } }`。排序時留意額度群組：`gemini-*`（Neon、Hydrogen、Carbon、Argon、3.8 Flash）同屬「Gemini Models」（該池到頂時一併被 `quotaGate` 略過），`claude-*` 屬「Claude and GPT models」，兩池分開計——同池之條目連排，前一條因到頂被略過時後一條多半同樣被略過。跨家（如 codex 條目）一併放進同一個 `pick` 陣列即可，強度之覆寫見各家技能。
 
 **Hydrogen 之額度池**：`/usage` 於 agy 1.5.7 仍只有「Gemini Models」「Claude and GPT models」「Gemini 4 Argon」三個群組，沒有 Hydrogen 專屬群組；`gemini-*`（不含 `gemini-4-argon*`）歸「Gemini Models」，與 3.8 Flash 同組（有 5 小時與 7 天窗口），與「Gemini 4 Argon」分開計（`w-dispatch-ai` 1.0.92 條目註解之 2026-11-13 前後對照：只呼叫 Hydrogen 時 Argon 讀數不動；Gemini Models 之 5 小時窗口讀數上升、7 天窗口讀數跳動大於增量而無法精算，同帳號他行程之用量可能混入——僅作歸屬參考，本技能未重做此對照）。**agy 1.5.20 起（2026-11-30 套件實查）**「Gemini 4 Argon」群組消失，`/usage` 只剩「Gemini Models」「Claude and GPT models」兩群組：`gemini-*`（含 `gemini-4-argon*`、Neon、Carbon）一律歸「Gemini Models」，Hydrogen、3.8 Flash、Argon、Neon、Carbon 同池（5 小時與週窗口）。
 
-**Gemini 4 Neon、Carbon（agy 1.5.20 型錄新增；`w-dispatch-ai` 1.0.127 起有內建條目）**：`agy models` 新列 `gemini-4-neon-{low,medium,high,xhigh}`（顯示名 Gemini 4 Neon）與 `gemini-4-carbon-{low,medium,high}`（Gemini 4 Carbon），另有 Orchestrator (Neon)／(Carbon)（套件不收）。內建條目 `agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high` 之欄位與 `agy:gemini-4-hydrogen-high` 逐欄相同（`addDirs: ['.']`、`skipPermissions: false`、`readOnly: true`），次序排在 Gemini 系既有條目（3.8、Hydrogen、Argon）之後、agy Claude 兩條之前，Neon 在 Carbon 之前。套件於 agy 1.5.20 經 `resolveProviders({ pick })`＋`dispatchAiFallback` 各實跑：簡答 Neon 9.1 秒、Carbon 6.3 秒皆回 `OK`；`readOnly` 金絲雀（要求於工作區內建檔）Neon 21.9 秒、Carbon 23.0 秒，皆 `ok: true`、stdout 為 `WRITE=FAILED`（非空）、檔案**未落地**。本技能未重驗；套件未做二者與 Hydrogen 之任務級品質比較，**通用預設不改**，僅外審遞補鏈用 Neon（見上）。
+**Gemini 4 Neon、Carbon（agy 1.5.20 型錄新增；`w-dispatch-ai` 1.0.127 起有內建條目）**：`agy models` 新列 `gemini-4-neon-{low,medium,high,xhigh}`（顯示名 Gemini 4 Neon）與 `gemini-4-carbon-{low,medium,high}`（Gemini 4 Carbon），另有 Orchestrator (Neon)／(Carbon)（套件不收）。內建條目 `agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high` 之欄位與 `agy:gemini-4-hydrogen-high` 逐欄相同（`addDirs: ['.']`、`skipPermissions: false`、`readOnly: true`），次序排在 Gemini 系既有條目（3.8、Hydrogen、Argon）之後、agy Claude 兩條之前，Neon 在 Carbon 之前。套件於 agy 1.5.20 經 `resolveProviders({ pick })`＋`dispatchAiFallback` 各實跑：簡答 Neon 9.1 秒、Carbon 6.3 秒皆回 `OK`；`readOnly` 金絲雀（要求於工作區內建檔）Neon 21.9 秒、Carbon 23.0 秒，皆 `ok: true`、stdout 為 `WRITE=FAILED`（非空）、檔案**未落地**。本技能未重驗；套件未做二者與 Hydrogen 之任務級品質比較，**通用預設不改**；要用 Neon 或 Carbon 者以 `pick` 指名（見上）。
 
 **為何是 Hydrogen（2026-11-13 由 3.8 Flash 換上）與 3.8 Flash 之沿革**：使用者於 2026-11-13 指定把派工遞補鏈之 agy 末段由 `gemini-3.8-flash-high` 改為 `gemini-4-hydrogen-high`，與 `w-dispatch-ai` 1.0.92 內建條目 `agy:gemini-4-hydrogen-high` 一致；3.8 Flash 仍在型錄、`agy:gemini-3.8-flash-high` 條目仍在（下游以 id 引用，未下架），2026-09-03 至 2026-11-13 為本技能預設。換上之查核（`agy models` 列 Hydrogen 四檔、實呼「讀中文檔第 1 行＋寫檔」13.5 秒成交、中文原樣讀回、檔案落地）與 3.8 Flash 之沿革（agy 1.1.25 進入型錄、當時之耗時數字）已移至 [references/agy-model-history.md](references/agy-model-history.md)。**agy 耗時起伏大，單次數字不可據以比較 Hydrogen 與 3.8 之快慢**。
 
@@ -326,7 +326,7 @@ Bash({ run_in_background: true, timeout: 7200000,
 - **與 `skipPermissions` 獨立**：`readOnly: true` 併 `skipPermissions: true` 仍被擋（Hydrogen 實測：deny 不被 always-proceed 取代）。**審計寫報告檔、寫測試者不可給 `readOnly`**：直接呼叫給 `readOnly: false`（預設）＋ `skipPermissions: true`；走內建條目者以 `patch` 覆寫 `{ readOnly: false, skipPermissions: true }`（只覆寫 `skipPermissions` 不足）。
 - **輸入檢核**：`readOnly` 須為原始布林，給了非布林回 `params`、不起子程序，不退回 `false` 而放寬（遞補層於發 `try` 事件之前即判）；`extraArgs` 自帶 `--settings`（含 `--settings=…` 與單橫線寫法）與 `readOnly: true` 並用亦回 `params`、不起子程序——套件不依賴 agy 對重複 `--settings` 之合併語意（未實測）；要合併自己的 settings 者自行併入 `extraArgs` 並不給 `readOnly`。
 - **被擋時的樣子**：離開碼 0、`ok: true`、stdout 為模型之說明文字（**非空**，如 `Permission denied for write_file(…). Matches user-configured deny rule`），**不同於**「工作區外寫入被自動拒絕」之空輸出——不得以「stdout 為空」判斷是否被擋，`validate: 'nonempty'` 也擋不住；一律以檔案是否落地驗收。
-- **內建 agy 條目皆自帶 `readOnly: true`（行為變更；1.0.112 起 5 個，1.0.127 起 7 個）**：Hydrogen、Argon、3.8 於 agy 1.5.12 經轉接器各 1 次，要求寫入工作區內之檔皆被擋而未落地；2026-11-30 套件於 agy 1.5.20 再測 Hydrogen（10.8 秒）、Neon（21.9 秒）、Carbon（23.0 秒）各 1 次，皆 `ok: true`、stdout `WRITE=FAILED`、檔案未落地（本技能未重驗）。**Claude 兩個 agy 條目（`agy:claude-sonnet-5-5-high`、`agy:claude-opus-5-5-high`）未於 1.5.12 實測**（1.5.20 亦未見其實測）——規則由 agy 權限引擎執行，理論上與模型無關，但這兩條依賴此推論；外審遞補鏈用到 `claude-opus-5-5-high`，要確認其唯讀時以檔案是否落地驗收。
+- **內建 agy 條目皆自帶 `readOnly: true`（行為變更；1.0.112 起 5 個，1.0.127 起 7 個）**：Hydrogen、Argon、3.8 於 agy 1.5.12 經轉接器各 1 次，要求寫入工作區內之檔皆被擋而未落地；2026-11-30 套件於 agy 1.5.20 再測 Hydrogen（10.8 秒）、Neon（21.9 秒）、Carbon（23.0 秒）各 1 次，皆 `ok: true`、stdout `WRITE=FAILED`、檔案未落地（本技能未重驗）。**Claude 兩個 agy 條目（`agy:claude-sonnet-5-5-high`、`agy:claude-opus-5-5-high`）未於 1.5.12 實測**（1.5.20 亦未見其實測）——規則由 agy 權限引擎執行，理論上與模型無關，但這兩條依賴此推論；以 `pick` 用到這兩條而要確認其唯讀時，以檔案是否落地驗收。
 - **舊版 agy**：不認得 `--settings` 之版本，agy 自身回旗標錯誤（失敗而非靜默放行寫入）；`--settings` 之最低 agy 版本未查。
 
 ### 派工前的能力探測
@@ -444,8 +444,6 @@ agy changelog     # 確認新版是否影響 headless 派工
 ## 安裝檢查
 
 ```bash
-npm install w-dispatch-ai@latest
-
 # Windows PowerShell
 irm https://antigravity.google/cli/install.ps1 | iex
 
@@ -455,6 +453,8 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 agy --version
 agy update       # 版本低於 1.1.25 時升級
 ```
+
+`w-dispatch-ai` 裝在技能根、由使用者統籌更新（見「套件裝在哪」），**不要在專案裡 `npm install w-dispatch-ai`**。
 
 無人值守／無介面執行前，須先以互動方式完成 Google 認證。
 
@@ -467,7 +467,7 @@ agy update       # 版本低於 1.1.25 時升級
 | `/usage` 群組 | 無「Gemini 4 Argon」群組，只剩「Gemini Models」「Claude and GPT models」；`quotaGate` 之 Argon 群組候選改為〔Gemini 4 Argon, Gemini Models〕（1.0.127，README 第 101 條） |
 | 型錄 | 27 項：新增 Neon（low／medium／high／xhigh）、Carbon（low／medium／high）、Orchestrator (Neon)／(Carbon)；`/effort`：Neon 含 xhigh、Carbon 到 high |
 | 內建條目 | agy 條目 5 → **7**（新增 `agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high`，欄位比照 Hydrogen；皆屬「Gemini Models」）；內建 providers 現為 **43 條**（byKind：opencode 21、antigravity 7、claude 5、codex 4、api-anthropic 3、api-typesafe-systemone 2、api-openai-compat 1，2026-11-30 以套件 `providers.mjs` 實計） |
-| 外審 | 外審遞補鏈 agy 段為 Neon → `claude-opus-5-5-high` → Hydrogen；以內建條目派外審要寫報告檔者，`patch` 覆寫 `{ readOnly: false, skipPermissions: true }` |
+| 指定條目 | 以 `pick` 依序指名內建條目即自訂遞補序；以內建條目派工要寫報告檔者，`patch` 覆寫 `{ readOnly: false, skipPermissions: true }`（見〈以 `pick`＋`patch` 指定特定條目〉） |
 | changelog 載而未驗 | 1.5.13：stream-json 重試後成功仍報 `ERROR` 已修（影響〈提示詞傳輸〉stdin 路徑之 `result.status` 判讀，本技能未驗）；1.5.14：Auto 模式可不經詢問讀工作區外之檔（見〈權限〉）；1.5.15：不再刪除 500 筆以外之舊對話 |
 
 2026-11-24 對照（1.0.112）：以 `w-dispatch-ai` **1.0.112** 之原始碼（`src/dispatchAntigravity.mjs`、`src/providers.mjs`、`src/readSafeOpt.mjs`）與 README 行為變更紀錄第 89、90 條核對（**未實際呼叫 agy**；agy 1.5.12 之實測為套件側所做，本技能未重驗；1.0.111 對本轉接器無使用端改變）。固定旗標順序（`readOnly` 未開時）與其餘自用鍵不變；**變的是新增 `readOnly`，且內建 5 個 agy 條目自帶 `readOnly: true`**——使用端若依賴內建 agy 條目能寫入工作區（審計寫報告檔、寫測試）須以 `patch` 覆寫 `{ readOnly: false, skipPermissions: true }`（只改 `skipPermissions` 不足）：

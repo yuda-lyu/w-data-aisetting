@@ -12,6 +12,7 @@ description: |
   - 設計系統／UI Kit 探索
   即使使用者沒有明講「HTML」或「網頁」，只要意圖是產出視覺化、互動性或展示性的成品，就適用此技能。內含受眾分級（無障礙只在政府機關對民眾公開網站、或其他對外網站經要求時才做）、避開模板感與 AI 味的預設禁令、從主題長出概念的流程，以及交付前看截圖評審的步驟。
   不適用：純後端邏輯、CLI 工具、資料處理腳本、無視覺需求的程式任務、命令列除錯。
+  分工：本技能是從零產出獨立 Web 產物之基底；使用者要求無障礙合規檢查、Persona／研究前置或量化驗收指標時另加 role-design-web-for-spec；要雜誌風、編輯感之頁面改用 role-design-web-for-magazine；改造既有 production 系統之 UI 用 role-design-web-for-redesign；報告用亮點展示圖、功能指引圖分別用 role-design-web-for-showcase、role-design-web-for-guide。
 ---
 
 # Web Design Engineer
@@ -62,7 +63,7 @@ description: |
 - **螢幕報讀語意**：landmark 與語意元素（`header`／`nav`／`main`／`footer`）；`aria-*`（只有 icon 的按鈕補 `aria-label`、展開收合補 `aria-expanded`、動態更新補 `aria-live`）；替代文字（有意義的圖用 `alt` 描述內容、裝飾圖 `alt=""`）；skip link；`<html lang>`。
 - **鍵盤與焦點**：所有互動元件 Tab 可達、Enter／Space 觸發、Esc 關閉；Tab 順序符合視覺順序（不用 `tabindex > 0`）；可見的 `:focus-visible`；對話框的焦點留在框內、關閉後回到觸發處；被藏起的內容以 `inert`、`hidden` 或 `display:none` 移出 Tab 順序（只加 `aria-hidden="true"` 不會）。
 - **減少動態**：`prefers-reduced-motion: reduce` 下拿掉位移、縮放、視差與自動播放，保留顏色與透明度變化。
-- **合規門檻**：WCAG 對比（內文 4.5:1、大字 3:1、icon 與焦點框等非文字元素 3:1）與觸控目標（44×44 CSS px）以數值逐項驗證；不只靠顏色傳達資訊（圖表同時用形狀、標籤或圖樣區分）。
+- **合規門檻**：WCAG 對比（內文 4.5:1、大字 3:1、icon 與焦點框等非文字元素 3:1）與觸控目標（本技能內規 44×44 CSS px；WCAG 2.2 之 AA〔SC 2.5.8〕只要求 24×24，44×44 屬 AAA〔SC 2.5.5〕）以數值逐項驗證；不只靠顏色傳達資訊（圖表同時用形狀、標籤或圖樣區分）。
 - **檢測**：axe-core、Lighthouse Accessibility，以及該案指定的檢測工具或標章等級。
 
 **可讀性基本功**——所有分級都做，但不當合規硬門檻：文字夠大（〈尺度恰當〉）；次要文字、色域上的字、照片上的字在截圖上讀得清（4.5:1 可作參考值，讀不清就加深）；手機上按得到（約 44px 為參考）；互動有回饋（hover、按下、選中、loading、empty、error）；按鈕用 `<button>`、連結用 `<a>`；`<html lang>` 依內容語系（瀏覽器靠它選對中文字形）。
@@ -407,7 +408,7 @@ CSS、HTML、JS、SVG 的能力遠超過多數人想像 —— **用它們讓使
 | 情境 | 最小尺寸 |
 |---|---|
 | 1920×1080 簡報 | 文字 ≥ 24px（理想上更大） |
-| Mobile mockup | 觸控目標約 44px（需做無障礙時 44×44 為合規門檻） |
+| Mobile mockup | 觸控目標約 44px（需做無障礙時 44×44 為內規門檻，高於 WCAG AA 之 24×24） |
 | 列印文件 | ≥ 12pt |
 | 網頁內文 | 從 16–18px 起跳；任何文字不小於 13px（工作畫面標籤不小於 11px） |
 

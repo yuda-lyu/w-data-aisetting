@@ -42,7 +42,7 @@ description: |
 | Claude Code | `~/.claude/projects/<專案>/<session>.jsonl`＋同名目錄（`subagents/`、`tool-results/`） | **有**：`cleanupPeriodDays`（預設 30、最小 1，`0` 會驗證失敗；`-p --bare` 不掃） | `claude purge <路徑> --dry-run`（連 auto memory 一起刪） | `-p --no-session-persistence`（僅 `-p` 有效）；`CLAUDE_CODE_SKIP_PROMPT_HISTORY=1` |
 | Codex | `~/.codex/sessions/<年>/<月>/<日>/rollout-*.jsonl` | **未查到**（官方參考頁只有手動 archive／delete） | `codex delete <id或名稱>`；`codex archive` 只隱藏，不釋放空間 | `codex exec --ephemeral` |
 | OpenCode | sqlite，路徑以 `opencode db path` 為準（執行中另有 `-wal`、`-shm`） | 官方設定頁未載；本機日誌有 `cleanup prune=7.days` 行，**作用未查證** | `opencode session delete <id>`；刪列不縮檔，需另行 VACUUM | **無**（`opencode run --help` 無此類旗標） |
-| Antigravity（agy） | `~/.gemini/antigravity-cli/conversations/`、`brain/` | 官方未載 | `/resume` 選單內刪除（官方頁載為 F4＋確認） | **無**（`agy --help` 只有 `--continue`、`--conversation`） |
+| Antigravity（agy） | `~/.gemini/antigravity-cli/conversations/`、`brain/` | 官方頁未載；**1.5.15 起不再刪除 500 筆以外之舊對話**（changelog 轉載、未自行驗證），`conversations/` 持續增長須自行清理，見 reference | `/resume` 選單內刪除（官方頁載為 F4＋確認） | **無**（`agy --help` 只有 `--continue`、`--conversation`） |
 
 另有各家的其他大檔（Claude 的 `file-history/`；Codex 的 `*.sqlite`；OpenCode 的 `log/`、`snapshot/`；agy 的 `log/`），見 reference。
 

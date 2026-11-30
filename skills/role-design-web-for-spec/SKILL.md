@@ -1,15 +1,9 @@
 ---
 name: role-design-web-for-spec
 description: |
-  role-design-web-for-prototype 的升級版 —— 設計工程師定位與所有設計美學原則完整保留，在四個方向上加法擴充：
-  (1) 研究前置：輕量 Persona / Journey / 任務假設，讓設計不是憑空生出；
-  (2) 無障礙合規（依受眾分級）：政府機關對民眾公開網站必做、其他對外網站經要求才做時，WCAG AA 對比、鍵盤導航、ARIA、焦點管理列入交付檢查的硬性項；科研數據呈現與單位內部系統不做；
-  (3) 量化驗收：事前宣告觀察指標（完成率、錯誤率、效能；需做無障礙時加對比值、Lighthouse A11y 分數），事後自評；
-  (4) 主題系統標配：亮 / 暗 / 跟隨系統三段式預設內建。
-  適用情境同 role-design-web-for-prototype：製作網頁、登陸頁、儀表板、行銷頁；建立互動原型或 UI mockup（含裝置外框）；建立 HTML 簡報／投影片；製作 CSS/JS 動畫或時間軸驅動的動態示範；將設計稿、截圖或 PRD 轉換為可互動的實作；資料視覺化（ECharts / Chart.js / D3 等）；設計系統／UI Kit 探索。
-  特別適合：面向真實用戶的產品原型、需要合規的企業應用、需要可量測改善的 Landing Page / Dashboard、或希望設計決策有研究支撐的場景。
-  即使使用者沒有明講「HTML」或「網頁」，只要意圖是產出視覺化、互動性或展示性的成品，就適用此技能。
-  不適用：純後端邏輯、CLI 工具、資料處理腳本、無視覺需求的程式任務、命令列除錯。
+  role-design-web-for-prototype 之疊層（先依 prototype，本技能只加法擴充與覆寫）：(1) 研究前置：輕量 Persona / Journey / 任務假設；(2) 無障礙合規（依受眾分級：政府機關對民眾公開網站必做、其他對外網站經要求才做）：WCAG AA 對比、鍵盤導航、ARIA、焦點管理列入硬性檢查；(3) 量化驗收：事前宣告指標（效能、console、響應式；需做無障礙時加對比值與 Lighthouse A11y），事後自評；(4) 亮 / 暗 / 跟隨系統三段式主題。
+  觸發條件：只在使用者或客戶明確要求下列任一項時才另加本技能——無障礙合規（WCAG、對比、鍵盤可達、無障礙檢測或標章）、Persona／使用者研究支撐之設計決策、量化驗收指標（Lighthouse 分數、完成率等）。一般網頁、原型、儀表板、簡報只用 role-design-web-for-prototype；雜誌風用 role-design-web-for-magazine；既有系統重做用 role-design-web-for-redesign。
+  不適用：純後端邏輯、CLI 工具、資料處理腳本、無視覺需求的程式任務。
 ---
 
 # Web Design Engineer（spec 疊層）
@@ -35,7 +29,7 @@ description: |
 |---|---|---|
 | 設計工程師定位／反 AI 味／Placeholder 哲學／變體探索／Tweaks／跨框架硬規則／檔案管理 | ✅ | 完整繼承 |
 | **Step 0 研究前置（Persona / Journey 輕量版）** | — | **新增** |
-| **WCAG AA 合規（對比、鍵盤、焦點、ARIA、觸控 44）** | 受眾分級與無障礙項目清單 | **需做無障礙時列入硬性檢查** |
+| **WCAG AA 合規（對比、鍵盤、焦點、ARIA）＋觸控 44（本技能內規，屬 AAA）** | 受眾分級與無障礙項目清單 | **需做無障礙時列入硬性檢查** |
 | **`lang`、具體 `<title>`** | `lang` 依內容語系 | **新增，所有分級硬性** |
 | **量化驗收指標（console、響應式、效能；需做無障礙時加 Lighthouse A11y、對比值、鍵盤全路徑）** | — | **新增** |
 | **主題系統（light / dark / system）標配** | 參考檔提及兩段式 | **覆寫為三段式硬規則** |
@@ -83,7 +77,7 @@ description: |
 
 ```markdown
 - 主題系統：light / dark / system 三段式（CSS custom properties 驅動，Tweaks 提供切換，localStorage 記憶）
-- 無障礙目標：受眾分級為甲（或乙經要求）時 WCAG AA（對比 4.5:1 / 大文字 3:1 / 觸控 ≥ 44px / 鍵盤可達 / 焦點可見 / prefers-reduced-motion 降級）；丙、丁寫「不做（分級：丙／丁）」
+- 無障礙目標：受眾分級為甲（或乙經要求）時 WCAG AA（對比 4.5:1 / 大文字 3:1 / 鍵盤可達 / 焦點可見 / prefers-reduced-motion 降級）＋觸控 ≥ 44px（本技能內規，高於 AA 之 24px）；丙、丁寫「不做（分級：丙／丁）」
 - 量化驗收：
   - Lighthouse Performance ≥ 85
   - 瀏覽器 console 主要路徑零錯誤
@@ -135,7 +129,7 @@ CSS tokens 結構與三框架實作樣板（React `useTheme` hook / Vue 3 compos
 - **鍵盤可達**：所有互動元件 Tab 可達、Enter/Space 可觸發、Esc 可退出模態；Tab 順序符合視覺順序，不要用 `tabindex > 0`
 - **焦點指示**：可見的 `:focus-visible` 樣式，**不可 `outline: none` 不補替代**
 - **語意 HTML**：`<button>` 不是 `<div onClick>`、正確的 `alt`、`aria-label` 補 icon-only 按鈕、合理的 `<h1>~<h6>` 層級
-- **觸控目標**：≥ 44×44 CSS px（iOS HIG 標準）；視覺可小但熱區要夠
+- **觸控目標**：≥ 44×44 CSS px（本技能內規；WCAG 2.2 之 AA〔SC 2.5.8〕為 24×24，44×44 屬 AAA〔SC 2.5.5〕，亦合 iOS HIG）；視覺可小但熱區要夠
 - **prefers-reduced-motion**：所有非必要動畫要降級或停用，但保留狀態變化以維持回饋
 
 ### CSS 最佳實踐強調
@@ -236,7 +230,7 @@ L1 設計準則全數適用，另強制包含：
 - [ ] **對比度**：所有文字組合 ≥ 4.5:1（大文字 ≥ 3:1），非文字元素（icon、焦點環、分隔線）≥ 3:1
 - [ ] **鍵盤可達**：主要互動路徑全程 Tab 可達，`:focus-visible` 可見；無 `outline: none` 未補替代；無 `tabindex > 0`
 - [ ] **語意 HTML**：`alt`／`aria-label` 補齊、`<h1>~<h6>` 層級合理、landmark 齊全
-- [ ] **觸控目標**：互動元件 ≥ 44×44 CSS px
+- [ ] **觸控目標**：互動元件 ≥ 44×44 CSS px（內規，高於 WCAG AA 之 24×24）
 - [ ] **prefers-reduced-motion**：非必要動畫在此媒體查詢下有降級（保留狀態變化）
 - [ ] **Lighthouse A11y**：分數 ≥ 95
 

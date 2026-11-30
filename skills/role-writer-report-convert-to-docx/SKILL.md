@@ -10,7 +10,7 @@ description: |
 
 **定位**：報告之 md 由各報告類技能之產線產出，本技能只管「md → docx」這一段：md 端為轉檔所寫之語法、轉檔呼叫、範本、執行紀律、驗證與產物管理。專案已有轉檔模組與範本者沿用，不自造；專案未安裝轉檔套件、無範本，或既無 Word 也無可連線之轉檔服務者，不自行加裝，先問裁定者，或改依 skill[role-operator-docx] 另建 docx。
 
-**版本前提**：本技能所述選項、預設值與檔案位置依 w-md2docx 1.0.29；專案安裝版本以 `node_modules/w-md2docx/package.json` 為準，版本不同時以該版套件說明（README、`docs`）為準，並把差異記入專案要點。
+**版本前提**：本技能所述選項、預設值與檔案位置依 w-md2docx 1.0.29（第 5 節改指向之 README 各節已對 1.0.71 核對，2026-11-30）；專案安裝版本以 `node_modules/w-md2docx/package.json` 為準，版本不同時以該版套件說明（README、`docs`）為準，並把差異記入專案要點。
 
 **名詞**：「轉檔套件」指 w-md2docx（其 md→html 階段為 w-md2html，docx 寫出階段為 w-html2docx，各依套件說明）；「轉檔服務」指轉檔套件之 `rmApiServer`，其用戶端為 `rmApiClient`；「範本」指轉檔時 `fpInTemp` 所指之 docx；「產線樣式」指轉檔時寫進產出 docx 之自訂樣式（目錄標題、章節標題等）；「專案前綴」指專案為自家樣式訂定之樣式名稱或 styleId 前綴（本技能以 `<前綴>` 表示），讓人一眼認出是產線所用；「裁定者」指向 agent 下指示、審稿與裁定之人；「業主字樣」指他案委託單位之名稱、簡稱與其樣式前綴（本案委託單位之名稱只應出現在正文與封面，不應出現在範本、樣式名稱與文件屬性）。
 
@@ -82,12 +82,12 @@ let r = await WMd2docx.cvMdToDocx('./report/報告.md', './report/報告.docx', 
 ```
 
 - **共用一個轉檔模組**：專案內各報告之轉檔程式都經同一個模組呼叫，範本路徑與 `toc` 之樣式名稱只寫在該模組；各報告傳 `toc: true` 時由模組補上專案之樣式名稱，傳物件時與其合併。
-- **`toc` 之樣式名稱與預設**：`titleStyle` 預設為「報告目錄標題」（目錄、圖目錄、表目錄之三個標題用），`headStyles` 預設為 `['章標題','節標題','小節標題']`，皆為中性名稱，但仍依第 4 節第 3 點明確指定。範本沒有該名稱之樣式時，套件另建（`titleStyle` 為置中粗體，`headStyles` 為粗體）；`headStyles` 所指之既有樣式若自身未設粗體（只看該樣式自身，不含 `basedOn` 之繼承）則拋錯。舊版之預設為舊內附範本之目錄標題樣式，名稱帶他案業主前綴；自舊內附範本衍生之專案範本若未指定 `titleStyle`，升到 1.0.29 後目錄標題會改用新建之「報告目錄標題」（置中粗體 16pt），不再沿用舊樣式，無舊名相容。
-- **內附範本**：`src/templates/temp.docx`（A4、行格線、樣式名稱中性、報告用樣式之 styleId 前綴為 `Rpt`、文件屬性與附加範本連結皆空、已含 `doNotAutoCompressPictures`），為套件說明之範例所用，也是轉檔服務之預設範本；舊版內附之範本含他案業主前綴之樣式，已移除。直接用 `temp.docx` 作專案範本可以（不帶業主資訊）：其另有 Word 生成之中性自訂樣式（如「表格格線1」「無清單1」，styleId 不帶 `Rpt`），依第 4 節判準一逐個判讀並登記即可；要改為專案前綴者，自其衍生（保留排版，樣式改專案前綴）。
+- **`toc` 之樣式名稱與預設**：`titleStyle`、`headStyles` 之預設名稱與「範本沒有該名稱之樣式時套件另建」之行為見套件 README〈Tables of contents〉；預設雖為中性名稱，仍依第 4 節第 3 點明確指定。陷阱：`headStyles` 所指之既有樣式若自身未設粗體（只看該樣式自身，不含 `basedOn` 之繼承）則拋錯；自舊內附範本（樣式名稱帶他案業主前綴）衍生之專案範本若未指定 `titleStyle`，升版後目錄標題改用套件新建之預設樣式，不再沿用舊樣式，無舊名相容。
+- **內附範本**：`src/templates/temp.docx` 之版面與樣式清單見套件 README〈Templates〉（樣式名稱中性、文件屬性與附加範本連結皆空、已含 `doNotAutoCompressPictures`，也是轉檔服務之預設範本）。直接用它作專案範本可以（不帶業主資訊）：其另有 Word 生成之中性自訂樣式（如「表格格線1」「無清單1」，styleId 不帶 `Rpt`），依第 4 節判準一逐個判讀並登記即可；要改為專案前綴者，自其衍生（保留排版，樣式改專案前綴）。
 - **開 `toc` 須用自備範本**：未給 `fpInTemp`（用 w-html2docx 內建範本）時，`toc: true` 於真 Word 被拒（`TOC check failed (1): the cover section should have no footer`；內建範本含頁首頁尾，上游已知限制、尚未修）。真 Word 下開目錄的範本用 `temp.docx` 或其衍生。
 - **`toc` 之其他選項**（`labels`、`titles`、`replaceTocStyles` 等）與其預設值依已安裝版本之套件說明，不憑記憶。
 - **工作目錄與範本**：相對路徑與預設範本皆依工作目錄解析；未給 `fpInTemp` 時於工作目錄之 `./src/tmp.docx` 或 `./node_modules/w-html2docx/src/tmp.docx` 找內建範本，找不到即失敗。以專案根為工作目錄或給絕對路徑。
-- **圖片**：不存在即 reject（一次列出全部缺圖之絕對路徑）；路徑以 md 所在資料夾解析；Word 解析不到之圖（如網址取不到）於後段 reject。
+- **圖片**：路徑以 md 所在資料夾解析；缺圖與 Word 解析不到之圖皆 reject、不寫出 docx，細節與大小上限見套件 README〈Pictures and size limits〉。
 - **失敗時不留檔**：`toc` 或 `keepCaption` 失敗時轉檔會刪除剛產出之 docx 再 reject；不以「檔案存在」判斷成敗。
 
 ### 遠端轉檔服務（無 Word 之機器）
@@ -112,7 +112,7 @@ let r = await WMd2docx.rmApiClient.cvMdTo({
 - **權杖**：服務端 `token` 非空時，`/api/*` 皆須帶 `x-api-token`；用戶端之 `host`、`port`、`token` 未給時取環境變數 `WMD2DOCX_HOST`、`WMD2DOCX_PORT`、`WMD2DOCX_TOKEN`。權杖不寫進專案檔與 md。
 - **檢查服務**：`GET /api/health` 的 `docxReady` 只表示作業系統條件（診斷用）；要確認 Word 真的可用，用 `GET /api/selftest`（實跑一次最小轉檔）。用戶端 `health()` 在權杖錯誤等情形仍回傳服務端之狀態物件（含 `success: false`），以 `success` 判斷，不以是否 resolve 判斷。
 - **`keepCaption`、`toc` 由服務端執行**；`toc.timeoutMs` 服務端不採用。用戶端遇服務端（舊版）未回報這兩項之結果時 reject 且不寫檔。
-- **上限**：回傳之 docx 與 html 以 base64 置於同一 JSON，合計約 401,866,734 位元組，超過回 500；更大者改用本機 `cvMdToDocx`。夾帶之圖與範本受服務端 `maxMb`（預設 256）限制。缺圖在送出前即 reject。
+- **上限**：回傳之 docx 與 html 以 base64 置於同一 JSON，合計之上限與夾帶之圖與範本之 `maxMb` 限制見套件 README〈Pictures and size limits〉；超過者改用本機 `cvMdToDocx`。缺圖在送出前即 reject。
 - **成敗以本機實體檔判定**，不憑回傳值：檔案存在、修改時間晚於本次 md、大小合理，再依第 7 節核對 document.xml。`r.docx.size` 是用戶端對自己寫出的檔取得之大小，恆與本機檔相符，不能佐證服務端成功。連線中斷或回應異常時同樣只認實體檔，必要時先查 `GET /api/selftest` 再重試或改本機轉檔。交叉引用警告（`reference(s) match no figure/table name`）印在服務端，用戶端看不到，以 docx 內 `{…}` 殘留檢查補強（第 7 節第 3 點）。
 
 ## 6. 執行紀律

@@ -1,7 +1,7 @@
 ---
 name: role-command-windows
 description: |
-  Windows 上執行指令、組路徑、管理程序與大量檔案之規範:PowerShell 5.1 之已知雷區、.bat 含中文一律 Big5;路徑與檔案 I/O(兩種出檔場景、禁用 URL.pathname、git-bash 之 /c/ 路徑不可交給原生程式或 node、tar 不吃磁碟機代號、寫入前驗收);Git Bash 下 taskkill 寫法、取 PID(wmic 已移除)與命令列、父行程;刪除／殺程序／重啟後必回驗(只殺到在監聽者、memory-mapped 舊映射、健康檢查分不出新舊實例;鎖檔遇刪除中之 EPERM／EBUSY 比照 EEXIST 重試);起 Chromium 經 w-playwright、Chrome 孤兒程序三層回收;大量檔案以 robocopy 鏡像空目錄刪除、目錄連結先拆再刪(robocopy 會穿過 junction)、robocopy 與 Remove-Item 分兩道指令、/E 與 /MIR 之分、離開碼判讀表;以 node 起子行程(背景行程再起之子行程一律 windowsHide、spawn UNKNOWN 等啟動失敗之判讀、session 啟動後才設之環境變數不繼承、背景計算變慢之判讀);量目錄大小用 robocopy /L 不用 du.
+  Windows 上執行指令、組路徑、管理程序與大量檔案之規範:PowerShell 5.1 雷區與 .bat 之 Big5;路徑與檔案 I/O;取 PID、殺程序與事後回驗;起 Chromium 與 Chrome 孤兒回收;robocopy 刪除與部署、目錄連結先拆再刪、離開碼判讀;以 node 起子行程(windowsHide、啟動失敗、環境變數不繼承);鎖檔之 EPERM／EBUSY;量目錄大小.
   觸發條件:Windows 上殺程序、取 PID 或查行程之命令列與父行程;量目錄之總大小或檔案數(數萬檔以上,或 du 逾時);刪除或複製數萬以上檔案、刪除可能含目錄連結之目錄(含清 ./tmp)、以 robocopy 部署或覆蓋目錄、判讀離開碼;以 node 起 Chromium(含一次性之截圖、繪圖、自檢)或清 chrome 殘留;撰寫或修改會以背景方式(detached、nohup、排程、常駐服務)執行且會再起子行程之腳本;node 之 spawn/exec 起外部程式失敗(spawn UNKNOWN、errno -4094);使用者說剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 EPERM／EBUSY;Git Bash 之 tar 報 Cannot connect to C:;寫 .bat;須用 PowerShell(Windows 內建為 5.1);組裝路徑而工作目錄含空格、中文或須在 git-bash 與原生程式之間傳遞——必先調用本技能,整篇入 context 逐項比對後才動工.
 ---
 

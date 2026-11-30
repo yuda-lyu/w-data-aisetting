@@ -70,8 +70,17 @@ help 內容與已安裝之 CLI 版本綁定.**本技能與 help 衝突時, 以 h
 docx 路徑含 `[]`, 部分屬性值含 `$`, 兩者皆為 shell 元字元.跳脫分三層發生, 須分清楚:
 
 1. **Shell 層.** 元素路徑一律加引號:`"/body/p[1]"`, 不可寫 `/body/p[1]`(zsh/bash 會 glob `[N]`).任何含 `$` 之值用單引號:`--prop text='$50M'`——不論多長, 整個值包在同一對單引號內.未加引號之 `$50M` 會被吃成 `M`;在同一長字串內混用 `'…$var…'` 與 `"…$50…"` 正是 `$50` 無聲消失之處.
-2. **CLI 層(`text=`).** 兩字元跳脫 `\n` 與 `\t` **會**於 `--prop text=` 內被解讀——`\n` 成為 `<w:br/>` 軟換行, `\t` 成為 `<w:tab/>`, docx / pptx / xlsx 行為一致.要字面的反斜線 n 須寫兩次(`\\n`, 極少需要).此規則同樣適用於列層級表格之 `c1…cN` 捷徑(`\n` → 儲存格內之 `<w:br/>`).
-3. **JSON 層(batch).** 於 `batch` heredoc 之 JSON 字串內亦可直接傳真正換行 `"\n"`, 結果相同.
+2. **CLI 層(單一指令之 `--prop` 值).** 兩字元跳脫 `\n`, `\v`, `\t` **會**被 CLI 解讀:`\t` 為定位(docx 為 `<w:tab/>`);`\n` 與 `\v` 之落點依格式與寫入處而異(已對 1.0.161 實測, 2026-11-30;三份 officecli 技能同表):
+
+   | 寫入處 | `\n` | `\v` |
+   |---|---|---|
+   | docx `add --type paragraph` 之 `text=` | 開新段落 | 段內換行 `<w:br/>` |
+   | docx `set` 既有段落 / `add --type run` 之 `text=`;表格列層級 `c1…cN` | 段內換行 `<w:br/>`(不開新段落) | 段內換行 `<w:br/>` |
+   | pptx 圖形之 `text=`;表格列層級 `c1…cN` | 開新段落 `<a:p>` | 段內換行 `<a:br/>` |
+   | xlsx 儲存格之 `value=` | 儲存格內真正換行(配 `wrapText=true` 才顯示) | 報錯退出(XML 不允許之控制字元) |
+
+   要字面的反斜線 n 須寫兩次(`\\n`, 極少需要).
+3. **JSON 層(batch).** batch **不**解讀兩字元跳脫:JSON 解碼後是真正換行(JSON 寫 `"\n"`)或 U+000B 者, 依上表 `\n` / `\v` 之欄生效;解碼後仍是反斜線加 n(JSON 寫 `"\\n"`)者原樣寫入成字面 `\n`.
 
 有疑慮時, 寫入後以 `view text` 逐字元比對.
 
@@ -180,7 +189,7 @@ officecli query "$FILE" 'paragraph[size>=24pt]'           # 數值比較
 officecli query "$FILE" 'field[fieldType!=page]'          # PAGE 以外之欄位
 ```
 
-`query --json` 將結果包在 `.data.results[]`——計數用 `jq '.data.results | length'`.
+`query --json` 將結果包在 `.data.results[]`——以 node 解析(本機未必有 `jq`), 計數用 `officecli query "$FILE" '<選擇器>' --json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).data.results.length"`.
 
 **大型文件.** 以 `view outline` 依標題導覽並用 `query` 跳點;不要把整個 body 倒進 context.
 
@@ -514,7 +523,7 @@ officecli add "$FILE" "/body/p[3]" --type footnote --prop text="See Appendix A f
 
 `view screenshot` 之原生輸出固定 794 × 1123(`--screenshot-width/-height` 只作用於 `--render html`, 預設 1600 × 1200);`--range <元素路徑>` 走 HTML 渲染, 本機無無頭瀏覽器時回 `No headless browser available … clip_target_not_found`;`view pdf` 在未裝匯出外掛時回 `No exporter plugin found for .docx → .pdf`(後兩者視本機而定).要看清裁切, 固定列高, 細線或小字時, 改由 Word 另存 PDF, 再依 skill[role-operator-pdf] §4.9 以 mupdf 轉圖(scale 1.3～2), 以 `file` 確認是 PNG 後才讀取.
 
-驅動 Word 依 skill[role-coder-for-office-com]:新起實例, 唯讀開啟, 隱藏, `DisplayAlerts = 0`, 只關自己之文件, 實例內有他人之文件或無法判定時不 `Quit`(下列範本已照此寫), 不結束任何非本組新起之 Word 行程;多個 agent 同機時, Word 為全機單一資源, 依該技能 §7 經 Office 測試閘.步驟:
+驅動 Word 依 skill[role-coder-for-office-com]:新起實例, 唯讀開啟, 隱藏, `DisplayAlerts = 0`, 只關自己之文件, 實例內有他人之文件或無法判定時不 `Quit`(下列範本已照此寫), 不結束任何非本組新起之 Word 行程;多個 agent 同機時, Word 為全機單一資源, 同機一次只讓一組驅動 Office(以互斥鎖實作;無此設施時先確認無他人之自動化實例在跑, 作法見該技能 §7).步驟:
 
 1. 先 `officecli close "$FILE"`(Word 讀檔前須 flush 並釋放常駐).
 2. 以 Windows 內建之 `cscript` 執行下列 JScript(不需 PowerShell 與 pywin32;`new ActiveXObject('Word.Application')` 實測每次另起新實例, 他人實例及其未存文件不受影響;檔名 ASCII):
@@ -566,8 +575,8 @@ LEAK=$(officecli view "$FILE" text | grep -cE '(\$[A-Za-z_]+\$|\{\{[^}]+\}\}|<TO
 [ "$LEAK" -eq 0 ] && echo "Gate 2 OK" || { echo "REJECT Gate 2: $LEAK leak line(s)"; officecli view "$FILE" text | grep -nE '(\$[A-Za-z_]+\$|\{\{[^}]+\}\}|<TODO>|xxxx|lorem|\\[\$tn])'; exit 1; }
 # 目錄佔位在 Word 相容欄位引擎更新前是正常的; 請改以結構確認目錄欄位與 updateFields 設定.
 
-# 關卡 3 — 應有頁尾時, 實際 PAGE 欄位須存在.
-FLD=$(officecli query "$FILE" 'field[fieldType=page]' --json | jq '.data.results | length')
+# 關卡 3 — 應有頁尾時, 實際 PAGE 欄位須存在(以 node 解析 JSON;本機未必有 jq, 缺 jq 時本關必然誤判 REJECT).
+FLD=$(officecli query "$FILE" 'field[fieldType=page]' --json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).data.results.length")
 [ "$FLD" -ge 1 ] && echo "Gate 3 OK" || { echo "REJECT Gate 3: no live PAGE field"; exit 1; }
 echo "Delivery Gate PASS"
 ```
@@ -743,7 +752,7 @@ officecli get "$FILE" selected [--json]   # 讀取使用者點選了什麼
 點擊選取, shift/cmd/ctrl+click 多選, 自空白處拖曳框選.`get selected` 回傳目前瀏覽器選取之 DocumentNodes(未選取則為空;無 watch 執行中則 exit != 0)——適合[把這些變粗體]這類請求:
 
 ```bash
-PATHS=$(officecli get "$FILE" selected --json | jq -r '.data.Results[].path')
+PATHS=$(officecli get "$FILE" selected --json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).data.results.map(r => r.path).join('\n')")
 for p in $PATHS; do officecli set "$FILE" "$p" --prop bold=true; done
 ```
 
@@ -807,12 +816,14 @@ paragraph(direction/font.latin/ea/cs, bold.cs/italic.cs/size.cs, lang.latin/ea/c
 
 ### 更專門之技能
 
-`officecli load_skill <name>` 會印出一份 SKILL.md——依其規則執行.挑最貼近者;每個產出物**只載入一個**技能, 絕不疊加;已載入之規則跨回合持續有效.
+`officecli load_skill <名稱>` 印出官方之一份 SKILL.md;可用名稱以 `officecli skills list` 查(名稱不在清單內時印 `Unknown skill: … Available: …`, 本技能名 `role-operator-docx` 即不在其內).已對 1.0.161 核對(2026-11-30).**本技能即官方 docx 基礎技能(名稱 `word`, 文內自稱 `officecli-docx`)之在地版, 不要再載入 `word`.**官方之專門技能分兩種:
 
-| 名稱 | 使用時機 |
-|------|-------------|
-| `role-operator-docx`(別名 `word`) | 本技能——報告, 信函, 備忘錄, 提案, 一般文件 |
-| `academic-paper` | 期刊 / 研討會 / 學位論文:APA / Chicago / IEEE / MLA 引用, 方程式, SEQ + PAGEREF 交叉參照, 多欄期刊版面, 參考書目 |
-| `officecli-word-form` | 資料蒐集型文件:可填寫表單, 含使用者填寫欄位之合約, 問卷, 郵件合併模板 |
+- **場景層**(首段自述為 scene layer on top of `officecli-docx`):沿用基礎技能之全部規則, 只補該場景所需.**疊在本技能之上**——先依本技能, 再載入場景技能;其文中指向 `officecli-docx` 或「docx v2 §X」者, 以本技能對應章節為準.
+- **獨立技能**(首段自述為 INDEPENDENT):與基礎技能分開, 只依該技能.
 
-`.pptx` 或 `.xlsx` 產出物請改載入 `role-operator-pptx` / `role-operator-xlsx`——各自皆為自足.
+| 名稱 | 種類 | 使用時機 |
+|------|------|-------------|
+| `academic-paper` | 場景層 | 期刊 / 研討會 / 學位論文:APA / Chicago / IEEE / MLA 引用, 方程式, SEQ + PAGEREF 交叉參照, 多欄期刊版面, 參考書目 |
+| `word-form` | 獨立 | 資料蒐集型文件:可填寫表單, 含使用者填寫欄位之合約, 問卷, 郵件合併模板;無可填欄位之一般文件不適用 |
+
+已載入之規則跨回合持續有效.`.pptx` 或 `.xlsx` 產出物改依 skill[role-operator-pptx] / skill[role-operator-xlsx].

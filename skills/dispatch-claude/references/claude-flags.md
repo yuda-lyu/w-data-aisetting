@@ -25,7 +25,7 @@ claude -p [options]
 --model claude-fable-5-1 --effort max
 ```
 
-`--model` 接受別名或完整名稱。派工一律用完整名稱 `claude-fable-5-1`，不用別名——別名會隨版本滾動，會讓同一段派工程式在不同時間跑到不同模型。
+`--model` 接受別名或完整名稱。派工一律用完整名稱（如 `claude-fable-5-1`、`claude-opus-5-5`；選哪個模型依 SKILL.md〈必要預設值〉），不用別名——別名會隨版本滾動，會讓同一段派工程式在不同時間跑到不同模型。
 
 | 別名 | 目前解析對象 |
 |---|---|
@@ -46,7 +46,7 @@ claude -p [options]
 | `xhigh` | 延伸推理 |
 | `max` | 最大推理深度；僅作用於目前工作階段 |
 
-本技能的必要預設值是 `max`。Fable 5.1、Fable 5、Opus 5、Sonnet 5 皆支援到 `max`。持久化的 `effortLevel` 設定**不接受** `max`（只到 `xhigh`）；要用 `max` 只能靠 `--effort` 旗標、`/effort` 命令或 `CLAUDE_CODE_EFFORT_LEVEL=max` 環境變數。派工時逐次明確傳入旗標最容易稽核。
+本技能於無派工規範時之預設是 `max`（有規範時依規範，見 SKILL.md〈必要預設值〉）。Fable 5.1、Fable 5、Opus 5、Sonnet 5 皆支援到 `max`。持久化的 `effortLevel` 設定**不接受** `max`（只到 `xhigh`）；要用 `max` 只能靠 `--effort` 旗標、`/effort` 命令或 `CLAUDE_CODE_EFFORT_LEVEL=max` 環境變數。派工時逐次明確傳入旗標最容易稽核。
 
 ## 派工相關旗標
 
