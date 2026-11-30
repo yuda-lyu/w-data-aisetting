@@ -69,16 +69,14 @@ description: |
 
 > **先分清兩件事**：`ExecutionTimeLimit` 是排程器在外面的硬上限，撞到即強制終止、連失敗通知都發不出；「不撞上限」要由**程式自己**規劃每輪時間來保證。每小時一輪的工作出現撞限風險時，**不要去調高 `ExecutionTimeLimit`，也不要把各步預算壓到總和小於上限**——前者只是把問題往後推、還要使用者輸入密碼改排程，後者犧牲成功率。
 >
-> **正解**（比照使用端 2026-09-12 複審 S2「時間預算單一擁有者」，已收斂為 w-knowledge-extract `src/core/budget.mjs` 之 `budgetOf`）：
-> 1. 截止＝排程上限 − 安全邊際 6 分（下限 10 分；`w-knowledge-extract/src/core/createKnowledgeExtract.mjs` 第 407–416 行）。排程上限在設定檔登錄一份，作為截止的單一來源。
+> **正解**（「時間預算單一擁有者」；自有套件 w-data-pipeline 之 `budgetOf` 即此作法）：
+> 1. 截止＝排程上限 − 安全邊際(如 6 分;設下限,如 10 分)。排程上限在設定檔登錄一份,作為截止的單一來源。
 > 2. 由單一擁有者（`budgetOf(ctx)`）守門：每段開工前、逐項取件前看剩餘時間，不足就不開工——已完成的照送，未做的降級或留待下輪；每次外呼（AI、子行程、HTTP）以剩餘時間封頂。
 > 3. 截止之後仍在跑的，只剩「已開始且已封頂」的那一次外呼與最後的通知，整輪必然落在排程上限內。
 >
-> **判準用程式碼上限，不用觀測值**：觀測到的最大值不是上限。例：使用端各步實測最壞值同輪相加 142＋552＋2×420＝1534 秒；依程式碼逐步追到的上限更高——抓文每篇 3 次嘗試×（90＋3）秒＋重試間隔 5、10 秒＝294 秒、5 篇 1470 秒（`wsemi/src/execCli.mjs` 第 186–214、494–500 行）；Telegram 通知器未給逾時則每次嘗試只受 Node 內建 fetch（undici）預設 `headersTimeout` 300 秒、`connectTimeout` 10 秒所限，失敗立即重試共 4 次。兩者都遠超 1200 秒。
+> **判準用程式碼上限，不用觀測值**：觀測到的最大值不是上限。依程式碼逐步追上限:每次外呼之嘗試次數×(逾時＋重試間隔)×每輪件數;未給逾時之 HTTP 用戶端只受 Node 內建 fetch(undici)預設 `headersTimeout` 300 秒、`connectTimeout` 10 秒所限——各步之程式上限相加常遠超各步實測最壞值之和.
 >
-> **實例（使用端）**：AI 遞補預算 `rotationBudgetMs` 原設 780000，當時以「低於 1200 秒」認定安全——錯在拿**每次呼叫**的預算與**整輪**上限比（每輪呼叫 AI 兩次，最壞 1560 秒）；2026-08-14 下修為 420000 仍不保證（見上）。以 1008 輪日誌重放「截止 840 秒＋逐篇與每次外呼封頂」之守門，歷史上實質受影響 0 輪（2026-09-24 模擬，尚未實作）。
-> 撞破上限的後果：**行程被強制終止時，連失敗通知都發不出去**，變成靜默失敗。該專案下修前整輪曾達 1191.2 秒（2026-06-17，上限之 99%），另有三輪日誌停在中途、沒有結束紀錄，推測即遭逾時中止。
-> **數字一律由日誌重算**：該專案註解原載之各步耗時（45 秒、300 秒）與「歷史最高 809.5 秒」皆已過時或不實，重算後才發現上述缺口。
+> **典型錯誤形狀**:拿**每次呼叫**之預算與**整輪**上限比(每輪呼叫兩次即翻倍),認定「低於上限」而安全.撞破上限之後果:**行程被強制終止,連失敗通知都發不出**,變成靜默失敗;日誌停在中途、沒有結束紀錄即此徵兆.各步耗時一律由日誌重算,不採註解中之舊數字.
 
 ---
 
@@ -116,7 +114,7 @@ description: |
 `Password` 本來就必須輸入密碼，**無法純腳本化免互動註冊**——既然一定要人在場，有兩條路：
 
 - **GUI**：「工作排程器」若需要權限，**作業系統會自行彈出 UAC 提示**，使用者按下去即可，不必事先知道要不要提權；也不需要先開「以系統管理員身分執行」的終端機。
-- **`schtasks /create /xml <檔> /ru <電腦名>\<帳號> /rp *`**：由 schtasks 自己詢問密碼（輸入不回顯），密碼不進命令列與歷史檔，XML 內其餘設定一次到位（§5 配方 A）。除了人輸入一次密碼，其餘都可腳本化（使用端 `src/tools/install-schedule.mjs` 即此法）。
+- **`schtasks /create /xml <檔> /ru <電腦名>\<帳號> /rp *`**：由 schtasks 自己詢問密碼（輸入不回顯），密碼不進命令列與歷史檔，XML 內其餘設定一次到位（§5 配方 A）。除了人輸入一次密碼，其餘都可腳本化。
 
 **實測（2026-09-24）**：以上述 schtasks 指令**覆寫既有** Password 型任務，在標題無「系統管理員」字樣之一般 PowerShell 視窗執行成功。新建任務是否亦免提權：未實測。
 
@@ -130,9 +128,9 @@ description: |
 
 | 項目 | 互動環境 | **S4U（session 0）** |
 |---|---|---|
-| `USERNAME` | semi | semi ✅ |
-| `USERPROFILE` | `C:\Users\semi` | 同左 ✅ |
-| `APPDATA` | `C:\Users\semi\AppData\Roaming` | 同左 ✅ |
+| `USERNAME` | `<使用者>` | 同左 ✅ |
+| `USERPROFILE` | `%USERPROFILE%` | 同左 ✅ |
+| `APPDATA` | `%USERPROFILE%\AppData\Roaming` | 同左 ✅ |
 | `PATH` 含 npm 全域 | true | true ✅ |
 | 可讀 `auth.json`（AI 金鑰） | true | true ✅ |
 | 可讀 provider 定義 | true | true ✅ |
@@ -227,11 +225,11 @@ S4U 權杖**不具網路認證憑據**（官方明載 no access to network or en
 註冊（兩種擇一；**首選 schtasks**——密碼由系統詢問、不留在命令列）：
 
 ```bat
-schtasks /create /tn trigger-news-ai /xml C:\path\task.xml /ru <電腦名>\<帳號> /rp * /f
+schtasks /create /tn <任務名> /xml C:\path\task.xml /ru <電腦名>\<帳號> /rp * /f
 ```
 
 ```powershell
-Register-ScheduledTask -TaskName 'trigger-news-ai' -Xml (Get-Content 'task.xml' -Raw) -User 'DOMAIN\user' -Password '…'
+Register-ScheduledTask -TaskName '<任務名>' -Xml (Get-Content 'task.xml' -Raw) -User 'DOMAIN\user' -Password '…'
 ```
 
 > ⚠ `-Password '…'` 會把密碼**明文**留在命令列與 PowerShell 歷史檔（`%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt`，本機實存）。能用上面的 schtasks `/rp *` 就不要用這條。
@@ -363,10 +361,10 @@ New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType X  # 故意給錯值
 
 ```powershell
 # 完整設定
-Export-ScheduledTask -TaskName 'trigger-news-ai'
+Export-ScheduledTask -TaskName '<任務名>'
 
 # 執行狀態
-Get-ScheduledTask -TaskName 'trigger-news-ai' | Get-ScheduledTaskInfo |
+Get-ScheduledTask -TaskName '<任務名>' | Get-ScheduledTaskInfo |
     Select-Object LastRunTime, LastTaskResult, NextRunTime
 ```
 
@@ -375,8 +373,8 @@ Get-ScheduledTask -TaskName 'trigger-news-ai' | Get-ScheduledTaskInfo |
 不用 PowerShell 時：
 
 ```bat
-schtasks /query /tn trigger-news-ai /xml
-schtasks /query /tn trigger-news-ai /v /fo list
+schtasks /query /tn <任務名> /xml
+schtasks /query /tn <任務名> /v /fo list
 ```
 
 > 經管線讀取時注意：兩者輸出皆為系統 codepage（繁中 Windows 為 cp950）的單位元組——`/xml` 的檔頭卻宣告 `UTF-16`，程式解析時要以 codepage 解碼；`/v` 之「上次結果」以**有號十進位**顯示（`-2147024894`＝`0x80070002`）。（2026-09-24 實測）
@@ -402,9 +400,9 @@ schtasks /query /tn trigger-news-ai /v /fo list
 ## 8. 日常管理（免提權）
 
 ```powershell
-Start-ScheduledTask   -TaskName 'trigger-news-ai'   # 立即執行一次（⚠ 不受 ExecutionTimeLimit 約束，見下）
-Disable-ScheduledTask -TaskName 'trigger-news-ai'   # 暫停
-Enable-ScheduledTask  -TaskName 'trigger-news-ai'   # 恢復
+Start-ScheduledTask   -TaskName '<任務名>'   # 立即執行一次（⚠ 不受 ExecutionTimeLimit 約束，見下）
+Disable-ScheduledTask -TaskName '<任務名>'   # 暫停
+Enable-ScheduledTask  -TaskName '<任務名>'   # 恢復
 ```
 
 （2026-09-24 以自建之 InteractiveToken 暫時任務於未提權 PowerShell 5.1 實測：`Start` 可觸發（`<Command>` 不存在時上次結果＝`0x80070002`）、`Disable` 後狀態 Disabled、`Enable` 後 Ready；Password 型任務未測，不拿正式任務試。）

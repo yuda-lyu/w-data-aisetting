@@ -27,7 +27,7 @@ description: |
 
 - **接續工作先讀 `state.md`**,不必翻經驗檔;完成一項功能或結束一輪工作時即更新 `state.md`.**只記現況、不寫過程**(過程寫入經驗).
 - 規則帳本列為規則者(含狀態為未做/部分)是未完成之預期功能,不是死碼;判定死碼前先比對(細則見 skill[role-coder-for-validate] Step 2).
-- **舊制對應**:根目錄之 `CLAUDE_experience.md`、`CLAUDE_process.md`、`CLAUDE_rulebook.md`、`CLAUDE_state.md` 依序對應 §1 表之前四檔.遇舊制者照其現有位置讀寫,不自行遷移;遷移由該專案之主控或使用者安排(自有套件由 opensrcOper 主控於該套件下次更新時遷移).
+- **舊制對應**:根目錄之 `CLAUDE_experience.md`、`CLAUDE_process.md`、`CLAUDE_rulebook.md`、`CLAUDE_state.md` 依序對應 §1 表之前四檔.遇舊制者照其現有位置讀寫,不自行遷移;遷移由該專案之主控或使用者安排(自有套件由主控於該套件下次更新時遷移).
 - **既無 `sgud/` 亦無舊制 `CLAUDE_*.md` 之套件**(首次接手,或從未建立指引要求文件):建立所需之 `sgud/` 檔——至少建立**寫入對象所屬之那一檔**(例:要記回饋就建 `sgud/feedback/feedback.md`,要記經驗就建 `sgud/exp/experience.md`),其餘待有內容時再建,不為湊齊五類而建空殼;並依**該專案之慣例**補進入點 `CLAUDE.md`(專案有範本或同類套件之寫法者照做,例:範本內之占位欄填一句精要描述;無慣例者寫一段指向 `sgud/` 各檔之簡述).**有範本者用範本;合併不覆蓋**:既有之 `CLAUDE.md`、`sgud/` 檔只增補,不整檔覆寫.版控與發布之設定依 §4.
 
 ## 3. 過長即整理

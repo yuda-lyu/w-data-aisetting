@@ -7,7 +7,7 @@ description: |
 
 # role-command-windows — Windows 之指令、路徑、程序與大量檔案操作
 
-本技能由全域設定抽出(2026-11-10,原全域 §2.2 之 PowerShell 5.1 與 bat、§3 之連結拆除、§7、§8.3、§8.4、§8.6、§8.7、§8.8).全域設定只留觸發與必記原則,細節與殷鑑在此.2026-11-15(使用端提案,Gitea #149)增補:§2.3 加 `tar` 之磁碟機代號,§7 由「背景行程再起之子行程隱藏視窗」整併為「以 node 起子行程」(加啟動失敗之判讀、環境變數之繼承;實測紀錄在 `references/node-child-process.md`).
+全域設定只留觸發與必記原則,細節與殷鑑在此;§7 之實測紀錄在 `references/node-child-process.md`.
 
 ## 依任務找章節
 
@@ -50,7 +50,7 @@ description: |
 
 **GNU tar 之 `-C` 不收反斜線分隔之路徑**(2026-11-23 本庫實測,Git for Windows 所附 GNU tar 1.35):GNU tar 預設對 `-C` 之引數做跳脫還原(`--unquote`),`\t` 變成 tab、`\5` 之類被當八進位跳脫,報 `Cannot open: No such file or directory`,訊息中之路徑已變形(如 `tmp\00596`);**絕對或相對、ASCII 或中文皆然**.以 `/` 分隔者(`C:/…/中文夾`、`/c/…/中文夾`、相對路徑)皆正常解壓——含中文不是原因;`-f` 之相對路徑帶 `\` 亦正常.node 之 `path.join`／`path.resolve` 在 Windows 產出 `\` 分隔,而 `spawnSync('tar', …)` 取 PATH 上第一個 tar:**自 Git Bash 起之 node 取到 Git 之 GNU tar 而失敗,自 PowerShell 起之 node 取到 `C:\Windows\System32\tar.exe`(bsdtar 3.8.9)則同一組引數全數正常**——同一支腳本隨啟動之殼層而異.對策三擇一(實測皆正常):①交給 tar 之路徑轉為 `/` 分隔(`p.split(path.sep).join('/')`);②以 `cwd` 設基準、`-C` 給 `/` 分隔之相對路徑;③加 `--no-unquote`.**典型錯誤形狀**:以 node 起 tar 解壓 `git archive` 之輸出至 `path.join` 組出之絕對路徑(路徑含中文),報 `Cannot open`,被歸因為「`-C` 之路徑含中文即失敗」——實為反斜線被當跳脫,同路徑改 `/` 分隔即正常.
 
-**以 Bash 引數傳 `\\?\` 起首之路徑會少一個反斜線**(2026-11-29 wsemi 主責實測):Git Bash 把開頭之 `\\` 處理為一個字元,node 收到 `\?\…` 而解析錯誤.要傳延伸長度路徑或磁碟區 GUID 路徑時,寫在 `.mjs` 內(或以 `String.raw`／檔案傳入),不經 Bash 引數.
+**以 Bash 引數傳 `\\?\` 起首之路徑會少一個反斜線**(2026-11-29 實測):Git Bash 把開頭之 `\\` 處理為一個字元,node 收到 `\?\…` 而解析錯誤.要傳延伸長度路徑或磁碟區 GUID 路徑時,寫在 `.mjs` 內(或以 `String.raw`／檔案傳入),不經 Bash 引數.
 
 ### 2.4 寫入前驗收
 
@@ -184,7 +184,7 @@ Remove-Item -LiteralPath $target -Recurse -Force -Confirm:$false
 
 `/MT:32` 多執行緒;`/NFL /NDL /NJH /NJS /NC /NS` 關閉輸出(印檔名會大幅拖慢);`/R:0 /W:0` 失敗不重試.**耗時取決於檔案數而非容量**(實測數百萬小檔約1小時,單檔大之 85 GB 約2分鐘).刪後依 §4 回驗.
 
-**目標內有目錄連結時,先拆連結再刪,不可直接用此法**:robocopy 鏡像會穿過 junction,把連結目標(他處之真實目錄)之內容一併刪光,加 `/XJ`、`/XJD` 亦同(實測 4 次皆然).動手前先以**不跟進連結**之方式列出連結——node 遞迴 `readdirSync(d, { withFileTypes: true })`,以 Dirent 之 `isSymbolicLink()` 判定,遇連結不往下走(上列腳本即此法);**不用 `lstatSync().isSymbolicLink()`**:指向磁碟區 GUID 路徑(`\\?\Volume{…}\…`)之掛載點型 junction 不需系統管理員即可建立,Node 24 之 `lstat` 把它判為一般資料夾,照 lstat 列會漏掉它(2026-11-29 wsemi 主責實測);要再確認時以 `fs.realpathSync.native(p)` 與 `path.resolve(p)` 比對,不同即為連結或經連結;拆除用 `fs.rmdirSync(p)`(只拆連結);**不可用 `dir /AL /S`**,它同樣穿過連結,會列出連結目標內部之連結,照該清單拆會拆到原專案——逐一以 `rmdir <連結>`(目錄連結;Git Bash 內寫 `cmd //c rmdir <連結>`,只拆連結、不動目標)或刪除連結檔本身拆除,回驗連結目標完好,再刪.Git Bash `rm -rf` 與 node `fs.rmSync(..., { recursive: true })` 實測不穿過 junction,但不以此為由略過先拆.清 `./tmp/`(或遞迴刪除任何目錄)前一律先做此檢查(如臨時副本之 `node_modules` 連回原專案).**典型錯誤形狀**:臨時副本之 `node_modules` 以 junction 連回原專案,結案時以鏡像空目錄法清 `./tmp`,原專案之 `node_modules` 被清空.
+**目標內有目錄連結時,先拆連結再刪,不可直接用此法**:robocopy 鏡像會穿過 junction,把連結目標(他處之真實目錄)之內容一併刪光,加 `/XJ`、`/XJD` 亦同(實測 4 次皆然).動手前先以**不跟進連結**之方式列出連結——node 遞迴 `readdirSync(d, { withFileTypes: true })`,以 Dirent 之 `isSymbolicLink()` 判定,遇連結不往下走(上列腳本即此法);**不用 `lstatSync().isSymbolicLink()`**:指向磁碟區 GUID 路徑(`\\?\Volume{…}\…`)之掛載點型 junction 不需系統管理員即可建立,Node 24 之 `lstat` 把它判為一般資料夾,照 lstat 列會漏掉它(2026-11-29 實測);要再確認時以 `fs.realpathSync.native(p)` 與 `path.resolve(p)` 比對,不同即為連結或經連結;拆除用 `fs.rmdirSync(p)`(只拆連結);**不可用 `dir /AL /S`**,它同樣穿過連結,會列出連結目標內部之連結,照該清單拆會拆到原專案——逐一以 `rmdir <連結>`(目錄連結;Git Bash 內寫 `cmd //c rmdir <連結>`,只拆連結、不動目標)或刪除連結檔本身拆除,回驗連結目標完好,再刪.Git Bash `rm -rf` 與 node `fs.rmSync(..., { recursive: true })` 實測不穿過 junction,但不以此為由略過先拆.清 `./tmp/`(或遞迴刪除任何目錄)前一律先做此檢查(如臨時副本之 `node_modules` 連回原專案).**典型錯誤形狀**:臨時副本之 `node_modules` 以 junction 連回原專案,結案時以鏡像空目錄法清 `./tmp`,原專案之 `node_modules` 被清空.
 
 ### (2) robocopy 與 Remove-Item 不可寫在同一道指令
 
