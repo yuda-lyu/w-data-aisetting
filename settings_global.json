@@ -24,6 +24,7 @@
   "remoteControlAtStartup": false,
   "agentPushNotifEnabled": false,
   "idleCompaction": true,
+  "cleanupPeriodDays": 14,
   "modelSettings": {
     "claude-opus-5-5": {
       "effortLevel": "xhigh"
