@@ -5,30 +5,13 @@ description: 當任務需要委派給 Claude，或需要把 Claude 納入多代�
 
 # dispatch-claude
 
-使用 `w-dispatch-ai` 的 `dispatchClaude()` 執行 Claude Code（本技能對照 1.0.127〔逐版原始碼核對止於 1.0.112；1.0.113～1.0.127 之變動以套件 README 行為變更紀錄為準；2026-11-30 以 Claude Code 2.1.332 經套件派工函數實跑，旗標、輸出解析與額度字樣皆與前版相同，內建 providers 現為 43 條、claude 條目仍 5 條，見〈失敗處理〉與〈安裝檢查〉2026-11-30 對照〕，**1.0.111、1.0.112 對本轉接器無使用端改變**〔以 `src/` 核對：自 1.0.110 起 `dispatchClaude.mjs`、`dispatchApiAnthropic.mjs` 與 claude 條目皆未動，1.0.112 只動 `dispatchAntigravity` 與條目表之 `oc:opencode/hy4-flash-free`、agy 條目〕，故下列 1.0.110 之改變與〈轉接器契約〉、〈安裝檢查〉2026-11-23（1.0.110）對照仍為現行；`dispatchClaude()` 之固定旗標自 1.0.17 起未變動，**但 1.0.92 起 `timeoutMs`、1.0.105 起 `key`、1.0.109 起 `skipPermissions`／`exe`／`cwd`／`env`／`maxRetries` 給了無效值之處置已改為拒絕或視為未給；1.0.110 起再收嚴：影響計費之 `model`、`crossCheck`、`fetch` 與 `env` 各變數之值給了而無效即回 `params`（`attempts: 0`、不起子程序），REST `dispatchApiAnthropic` 之 `effort`／`body`／`fetch` 同；`resolveProviders`／`resolveCatalogue`／`createAiCaller` 之 `exes` 各值、`env` 值、`pick`、`patch`（含逐 id 之值）、`catalogue` 給了而無效即同步 throw，見〈轉接器契約〉與〈安裝檢查〉2026-11-23（1.0.110）對照**；1.0.73 起每次 spawn 前有機器級守門 `spawnGate`，claude 預設不限，見〈逾時分層〉選項表；1.0.79 起遞補層對**無金鑰**之 `claude` 條目於呼叫前先看額度、用量 ≥95% 即略過（`quotaGate`，遞補層選項、非 `dispatchClaude()` 的自用鍵），見〈逾時分層〉選項表；1.0.49 起 `validate` 改由套件自行判定，見〈轉接器契約〉；1.0.56 起可帶 Anthropic Console 之 API 金鑰改走 API 額度計費，見〈以 Anthropic Console API 額度派工〉；1.0.57 起帶金鑰之失敗結果多帶 `failureKind`，沒額度與上下文過長分開處置，見〈失敗判讀：以 API 回應為準，不查餘額〉）。轉接器會呼叫 `claude -p`、透過 stdin 傳入提示詞、管理逾時與程序樹清理，並一律回傳結果物件，不會因一般 CLI 失敗而 reject。
+使用 `w-dispatch-ai` 的 `dispatchClaude()` 執行 Claude Code（本技能對照 w-dispatch-ai 1.0.127；套件側已對 Claude Code 2.1.332 核對〔2026-11-30，本技能未自行呼叫模型〕；逐版變更見 [references/claude-check-history.md](references/claude-check-history.md)）。固定旗標、自用鍵與給了無效值之處置見〈轉接器契約〉，機器級守門 `spawnGate` 與額度閘門 `quotaGate` 見〈逾時分層〉選項表，Anthropic Console API 金鑰計費見〈以 Anthropic Console API 額度派工〉。轉接器會呼叫 `claude -p`、透過 stdin 傳入提示詞、管理逾時與程序樹清理，並一律回傳結果物件，不會因一般 CLI 失敗而 reject。
 
 需要變更 CLI 旗標、排查版本差異或改用非預設模型時，讀取 [references/claude-flags.md](references/claude-flags.md)。
 
 ## 套件裝在哪：技能目錄的上一層，不要自己另裝
 
-`w-dispatch-ai` 與其相依（`wsemi` 等）統一裝在**技能根目錄自己的 `node_modules`**——也就是**本技能目錄的上一層**（技能根有自己的 `package.json` 管這些相依），一般是 `~/.claude/skills/node_modules/`。
-
-```javascript
-import { createRequire } from 'module';
-import path from 'path';
-
-//技能根＝本技能目錄的上一層（本技能目錄之絕對路徑由載入本技能時取得）
-const skillsRoot = path.resolve('<本技能目錄之絕對路徑>', '..');
-const req = createRequire(import.meta.url);
-const wda = req(path.join(skillsRoot, 'node_modules', 'w-dispatch-ai'));
-//取回的就是預設匯出物件本身（不會再包一層 default）：wda.KINDS／wda.dispatchClaude／wda.budgetFor 直接可用
-```
-
-**三條鐵則**：
-
-- **不要在專案裡 `npm install w-dispatch-ai`**。專案若另有一份，`import 'w-dispatch-ai'` 會優先解析到專案那份（通常較舊），**使用者更新技能根的版本就永遠傳不到你這裡**——他以為在測新版，你實際跑的是另一份。
-- **找不到就回報使用者**（請他到技能根 `npm i`）。不要自己找地方安裝，也不要改用其他路徑硬湊。
-- **查版本要指名路徑**：直接下 `npm ls w-dispatch-ai` 或 `require.resolve('w-dispatch-ai')` 都是**從當前專案解析**，看到的可能是別份。要確認真正被載入的那一份，讀 `<技能根>/node_modules/w-dispatch-ai/package.json` 的 `version`。
+`w-dispatch-ai` 與其相依（`wsemi` 等）統一裝在**技能根目錄自己的 `node_modules`**（本技能目錄的上一層，一般是 `~/.claude/skills/node_modules/`）。**三條鐵則**：不要在專案裡 `npm install w-dispatch-ai`；找不到就回報使用者（請他到技能根 `npm i`），不要自己找地方安裝；查版本要指名路徑（讀 `<技能根>/node_modules/w-dispatch-ai/package.json` 的 `version`，不用 `npm ls`／`require.resolve`）。載入範例（`createRequire` 指向技能根）與各條理由見 [dispatch-common.md〈套件裝在哪〉](references/dispatch-common.md)。
 
 ## 必要預設值
 
@@ -170,11 +153,9 @@ const r = await wda.dispatchClaude(prompt, {
 
 權限共有四層，前三層在你手上、第四層在套件手上：①CLI 旗標（`--allowedTools`／`--permission-mode`）②轉接器選項（`skipPermissions`）③`providers.mjs` 條目自帶的鎖 ④**提示詞前綴**。
 
-`w-dispatch-ai` 的工作流層（`dispatchAiWkf` 之 `callAi`／`runFanout`／`runRolePipeline`／`runFanoutPipeline`）**預設會在提示詞前掛上 `NO_SIDE_EFFECT`**，其內文明寫「禁止建立、修改或刪除任何檔案…任何寫入磁碟的動作都不會被採用」（唯讀查閱不在此限）。
+`w-dispatch-ai` 的工作流層預設在提示詞前掛上 `NO_SIDE_EFFECT`（禁止寫檔）；**要落檔就必須顯式關閉：傳 `promptPrefix: ''`**（只有空字串才算關閉；直接呼叫 `dispatchClaude()` 不受影響）。全文見 [dispatch-common.md〈第四層權限〉](references/dispatch-common.md)。
 
 **後果**：CLI 權限開好開滿，模型仍會照提示詞不寫檔——exit 0、回覆看似正常、報告與測試檔一個都沒有。**症狀與權限不足完全同型**，但照權限那條路排查（補 `--allowedTools`、改權限模式）永遠修不好。
-
-**要落檔就必須顯式關閉**：傳 `promptPrefix: ''`。注意**只有空字串才算關閉**，傳 `null`／`undefined`／省略都會回退成掛上。直接呼叫 `dispatchClaude()` 不受影響——該前綴只在工作流層自動掛。
 
 ### 權限不足是 exit 0 的假成功，不是錯誤
 
@@ -218,23 +199,15 @@ const probe = await wda.dispatchClaude(
 
 ## 逾時與等待：正式派工一律 4 小時，以 detached 行程執行
 
-**轉接器預設 300000（5 分鐘）遠遠不夠**：審計要把模組讀完、複審要逐格核對、寫測試還得把測試跑起來，單次派工超過 1 小時已是常態。被逾時砍掉時 token 早就燒完卻拿不到任何結果——**逾時砍掉的不是等待時間，是整批已經付過錢的工作**，重派還要再付一次。
-
-**正式派工一律 `timeoutMs: 14_400_000`（4 小時）。逾時是上限不是固定等待**——提早做完就提早回，給大不吃虧；給小才會兩頭空。適用於所有正式派工：審計、複審、調查、寫測試、跑測試、多檔重構、產長報告，以及任何要求逐項核對者。**唯一例外是能力探測與單問一句**：維持 1–3 分鐘、前景執行——探測本來就要快失敗。
+**正式派工一律 `timeoutMs: 14_400_000`（4 小時），以 detached 行程執行並分段等待**；轉接器預設 300000（5 分鐘）遠遠不夠，被逾時砍掉的是整批已付過錢的工作。**唯一例外是能力探測與單問一句**（1–3 分鐘、前景執行）。通則全文見 [dispatch-common.md〈逾時與等待〉](references/dispatch-common.md)。
 
 ### 為何不能在工具呼叫裡直接等
 
-Claude Code 對每一種工具呼叫都有時限，到期即終止整個行程，`timeoutMs` 給多大都沒用：
-
-| 呼叫方式 | 預設 | 上限 |
-|---|---|---|
-| Bash 前景 | 120000（2 分鐘） | 600000（10 分鐘） |
-| Bash `run_in_background: true` | 1800000（30 分鐘） | 7200000（2 小時） |
-| `Monitor` | 300000（5 分鐘） | 1800000（30 分鐘） |
-
-2026-10-03 實測：`run_in_background` 設 `timeout: 60000` 的指令於 60 秒整被終止、沒給 `timeout` 的指令於 30 分鐘整被終止（通知皆為 stopped after reaching its background time limit）；同日以 `nohup … &` 自前景 Bash 啟動的 node 行程，在該次工具呼叫結束後照常跑完並寫出結果檔。所以 4 小時派工必須**脫離工具呼叫**：派工腳本以 detached 行程執行、過程與結果落檔，等待則用背景指令分段進行。
+Claude Code 對每一種工具呼叫都有時限（Bash 前景最長 10 分鐘、`run_in_background` 最長 2 小時、`Monitor` 最長 30 分鐘），到期即終止整個行程，`timeoutMs` 給多大都沒用；所以 4 小時派工必須**脫離工具呼叫**：派工腳本以 detached 行程執行、過程與結果落檔，等待用背景指令分段進行。時限表與 2026-10-03 實測見 [dispatch-common.md〈為何不能在工具呼叫裡直接等〉](references/dispatch-common.md)。
 
 ### 執行步驟（正式派工一律照做）
+
+步驟 1～3 之通用機制（以 detached 啟動、啟動前刪舊 `result.json`／`node.pid`、分段等待、`DONE`／`STILL-RUNNING`／`CRASHED` 之處置、session 中斷後接手、中止）之單一來源為 skill[role-setup-scheduler-for-session]〈配方 E〉，派工特有者見 [dispatch-common.md〈執行步驟〉](references/dispatch-common.md)；以下為本家**步驟 1 範本**。
 
 **步驟 1：寫派工腳本。** 提示詞先寫進 `./tmp/<案名>/prompt.md`，再寫 `./tmp/<案名>/dispatch.mjs`：
 
@@ -268,80 +241,30 @@ catch (err) {
 fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 ```
 
-走遞補鏈或工作流時，同樣用這支腳本包住整個呼叫（把 `dispatchClaude` 換成 `dispatchAiFallback` 或工作流函數），步驟 2、3 不變。
-
-**步驟 2：以 detached 啟動。** 用前景 Bash 執行，立即返回；**不要**用 `run_in_background` 跑派工本身，那會讓它受上表時限約束：
-
-```bash
-d=./tmp/<案名>; rm -f "$d/result.json" "$d/node.pid"; [ ! -e "$d/result.json" ] && [ ! -e "$d/node.pid" ] && nohup node "$d/dispatch.mjs" > "$d/run.log" 2>&1 &
-for i in $(seq 1 30); do [ -s ./tmp/<案名>/node.pid ] && break; sleep 1; done; cat ./tmp/<案名>/node.pid   # 印得出 PID 才算啟動成功；30 秒仍無先讀 run.log
-```
-
-**啟動前先刪上一輪之 `result.json`、`node.pid` 並回驗不存在**（上列第一行）：重派、續接或先試跑後正式跑而沿用同一 `./tmp/<案名>/` 時，舊 `result.json` 使步驟 3 立即回 `DONE`（讀到的是上一輪之結果），舊 `node.pid` 使存活判斷看到舊 PID（已結束則誤報 `CRASHED`，已被其他行程重用則誤判仍在跑）。刪除由 agent 於啟動前做，不放在 `dispatch.mjs` 開頭（等待若在 node 啟動完成前即掛上，仍會先看到舊檔）；要保留上一輪結果者先改名搬開（如 `result.prev.json`）。同一原則見 skill[role-setup-scheduler-for-session]〈配方 E〉（四個 dispatch-* 技能本段相同，改一處要四處同步）。
-
-**步驟 3：分段等待。** 用背景 Bash，`timeout` 必須明給 `7200000`（不給就是 30 分鐘）；迴圈在第 6900 秒自行結束，趕在上限之前回報：
-
-```text
-Bash({ run_in_background: true, timeout: 7200000,
-  description: '等待派工 <案名>（本段至多 115 分鐘）',
-  command: 'd=./tmp/<案名>; end=$(( $(date +%s) + 6900 )); while [ ! -f "$d/result.json" ] && node -e "process.kill(+process.argv[1],0)" "$(cat "$d/node.pid")" 2>/dev/null && [ "$(date +%s)" -lt "$end" ]; do sleep 30; done; if [ -f "$d/result.json" ]; then echo "DONE $(date +%H:%M:%S)"; elif [ "$(date +%s)" -ge "$end" ]; then echo "STILL-RUNNING $(date +%H:%M:%S)"; else echo "CRASHED $(date +%H:%M:%S)"; tail -20 "$d/run.log"; fi' })
-```
-
-通知回來後依輸出的第一個字處置：
-
-| 輸出 | 意義 | 處置 |
-|---|---|---|
-| `DONE` | `result.json` 已寫出 | 讀它，**再驗產物**——exit 0 與非空輸出都不是成功判準（見〈權限〉） |
-| `STILL-RUNNING` | 本段到期，派工仍在跑 | 原指令重掛下一段。累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依下節公式）仍未結束，才視為異常回報 |
-| `CRASHED` | 行程已結束卻沒有 `result.json`（被外力終止、機器休眠、node 崩潰） | 讀 `run.log` 與 `stdout.log` 找原因；**找到原因前不要重派** |
-
-**session 中斷或重開後**：派工照跑，不受影響（2026-10-03 實測：由 `claude -p` 的 Bash 工具以 `nohup` 啟動的行程，在該 `claude` 行程結束後照常跑完）；只有機器重開會中斷它。接手時先看 `./tmp/<案名>/`：有 `result.json` → 直接驗收；沒有、但 `node.pid` 的行程仍存活 → 重掛步驟 3；兩者皆無才考慮重派。**不要因為換了 session 就重派**——那正是浪費 token 的主因。
-
-**中止**：Windows 用 `cmd //c "taskkill /F /T /PID <node.pid 之值>"`（`/T` 連同 CLI 子行程一起結束）；其他平台以 `kill` 終止該 PID 及其子行程。中止前先徵詢使用者。
+**步驟 2（以 detached 啟動）、步驟 3（分段等待）、通知後之處置、session 中斷後接手與中止**：依 skill[role-setup-scheduler-for-session]〈配方 E〉（該技能 §6.2）與 [dispatch-common.md〈執行步驟〉](references/dispatch-common.md)；`<工作腳本>` 即步驟 1 範本之 `dispatch.mjs`。派工特有之處置：`DONE` 後**再驗產物**——exit 0 與非空輸出都不是成功判準（見〈權限〉）；`STILL-RUNNING` 累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依〈逾時分層〉公式）才視為異常；`CRASHED` 找到原因前不要重派；**不要因為換了 session 就重派**。
 
 ### 逾時分層：五層都要放行
 
-**任一層先到就被截斷**（套件 README 之「Timeout 總覽」明訂②④⑤的數值須嚴格遞增）：
+五層（①呼叫端、②轉接器 `timeoutMs`、③CLI 自身內層逾時、④遞補鏈 `budgetMs`、⑤工作流總時長）**任一層先到就被截斷**，①②④⑤之完整表與設法見 [dispatch-common.md〈逾時分層〉](references/dispatch-common.md)。本家第③層：
 
 | 層 | 誰在殺 | 預設 | 正式派工怎麼設 |
 |---|---|---|---|
-| ①呼叫端（Claude Code 的工具呼叫時限） | harness 終止整個行程 | 見上節表格，最長 2 小時 | 派工照〈執行步驟〉detached 執行，此層即不作用；只有等待受它約束，所以等待要分段 |
-| ②轉接器 `timeoutMs`（單次嘗試） | 逾時終止程序樹 | 300000 | `14_400_000`（須為 1～2147483647 之整數或其十進位數字字串；其餘〔0、負數、小數、超過 2147483647、`Infinity`、`'0x10'`、包裝物件〕視為未給而用預設 300000，不夾上限、不報錯，1.0.92 起；`14_400_000` 在範圍內） |
 | ③CLI 自身內層逾時 | — | Claude Code **沒有**此類旗標 | 不適用（只有 agy 有 `--print-timeout`） |
-| ④單一名額之遞補鏈 `budgetMs` | 預算用盡即停止遞補 | `null`（不限） | 要嘛不給，要嘛 ≥ `鏈組數 K × 14_400_000`；給小了會把第②層壓下去 |
-| ⑤工作流總時長 | 無獨立參數，由結構推導 | 無（刻意） | `runRolePipeline` 最壞 ≈ M×K×`timeoutMs`。K=4、M=3 配 4 小時就是 **48 小時**——先算再決定要不要拆階段 |
 
 `--max-budget-usd` 是**花費**上限不是時間上限，達標會直接停工，不可拿來當逾時用。
 
-**最常見的假象**：`timeoutMs` 明明給了 4 小時，派工卻在 2 分鐘、10 分鐘、30 分鐘或 2 小時整斷掉——全是第①層砍的：派工掛在前景，或掛在 `run_in_background` 上（沒給 `timeout` 是 30 分鐘，給滿也只有 2 小時）。**只改 `timeoutMs` 沒用，派工一定要照〈執行步驟〉detached 執行**。
-
-**單次派工還會乘上去的**：`timeoutMs` 是**每次嘗試**的上限，不是總時長；自訂 `validate` 的等待也算在同一次嘗試內（`src/runExecCli.mjs`）。`maxRetries: N`（N 須為 0～4294967295 之整數或其十進位數字字串；`Infinity`、`'0x10'`、小數、負數、超過上限視為未給＝0，1.0.109 起，修前 `Infinity` 會令驗證不過者近乎無限重試）時總時長約 `timeoutMs × (1+N)`，再加重試間隔（`retryDelayMs` 預設 5000，實際間隔為 `retryDelayMs × 已嘗試次數`、單次上限 15000）；**`TIMEOUT` 會被重試，每次耗滿 `timeoutMs`**；1.0.86 起有 `budgetMs` 時，每次重試之逾時以剩餘預算封頂、剩餘不足 `minAttemptMs` 即不再重試（1.0.85 以前不受 `budgetMs` 約束）。不重試、立即中止的只有確定性失敗：`ENOENT`（命令不存在、不存在的 `.cmd`／`.bat`、npm shim 的入口檔缺失）、exit code 2（參數錯誤）、`cwd` 不存在，以及子進程根本起不來的同步錯誤（命令列過長、權限不足、非有效執行檔、參數含空字元；這類結果 `code` 為 `null`、`errorType` 為 `spawn`）。
-
-**走遞補鏈或工作流時，三個值必須成套設，缺一即壞**（以下皆為 `w-dispatch-ai/src/dispatchAiFallback.mjs` 之實際行為）：
-
-```javascript
-{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }  // K＝遞補鏈之組數
-```
+**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }`，K＝遞補鏈之組數）；`budgetMs`、`minAttemptMs`、`shouldStop` 三列選項說明見 [dispatch-common.md〈逾時分層〉](references/dispatch-common.md)。以下為本家特有之選項列：
 
 | 選項 | 預設 | 實際行為與陷阱 |
 |---|---|---|
-| `budgetMs` | `null`（不限） | 有給時**每次嘗試的逾時被壓成 `min(timeoutMs, 剩餘預算)`**；給得比 `timeoutMs` 小，4 小時等於白設；1.0.86 起 `0` 與負數為「已無時間」（不送出、回 `budget`），小數取整；被預算封頂而逾時之嘗試回 `budget`（事件 `budget-cut`），不記冷卻、不計連敗 |
-| `minAttemptMs` | 20000 | **只有給了 `budgetMs` 才作用**。與 `timeoutMs` 同值時，第一家跑完剩餘必然不足 → 第二家永遠不開工；若 `budgetMs` 又給小了，**連第一次嘗試都不會發生**，直接回 `budget exhausted`（`errorType: 'budget'`），極易被誤讀成「額度用完」。1.0.109 起：呼叫端另給 `spawnGate.minAttemptMs` 時，取兩來源有效（正整數）值之**較大者**，守門與暫時性重試之預算判斷同一規則（修前呼叫端之物件優先；小數如 `1500.5` 現視為無效） |
 | `cooldownMs` | `0`（關閉） | 只對**有明給 `id`** 的條目記冷卻；內建觸發為 HTTP 429（REST 類）、逾時，以及結果之 `failureKind: 'rate-limit'`——CLI 帶金鑰（`key`）時之失敗即帶 `failureKind`（見〈失敗判讀〉），其限流內建規則抓得到；**訂閱路徑（未給金鑰）之 CLI 結果不帶 `failureKind`**，其限流字樣只能由 `coolDetect` 補（已對原始碼 1.0.128 核對，2026-11-30）；1.0.86 起可加長：`cooldownGrowth`（預設 1＝固定視窗）、`cooldownMaxMs`（預設 24 小時），視窗外再觸發即乘以 growth、成交歸零；另有持久連敗 `coolAfterFails`（整組皆敗連續 N 次即降序，給 `store` 才跨行程累計） |
 | `coolDetect` | 無 | 內建觸發（上列）未涵蓋之字樣的補充入口（依賴注入；只能增加觸發、不能否決內建觸發），訂閱路徑之 CLI 限流即靠它。**須為同步函數**：回傳 Promise 或拋錯皆視同 `false`。以字樣判定時先排除驗證失敗——其 `stderr` 帶驗證函數自己的訊息，可能誤中字樣。Claude Code 的執行期失敗印在 **stdout** 的 result（套件 README 引官方 headless 文件），兩邊都要看：`(r) => r.errorType !== 'validation' && /<觀察到的限流字樣>/i.test((r.stdout \|\| '') + (r.stderr \|\| ''))`；字樣由觀察到的呼叫端維護，套件不內建（1.0.79 起唯一例外：Claude Code 官方額度訊息的**重置時刻**會被解析、供 `quotaGate` 入帳，見下列 `quotaGate` 列；它不觸發冷卻） |
-| `shouldStop` | 無 | 4 小時派工中途要止損的唯一手段：於每次嘗試之間，**以及 `spawnGate` 守門等待中**檢查，回 `ABORTED`／`errorType: 'aborted'`。它不會中斷進行中的那一次嘗試（守門等待尚未 spawn，所以可中止）；同為**同步契約**，回傳 Promise 視同 `false`（等於從不止損）。1.0.109 起：呼叫端另給 `spawnGate.shouldStop` 時兩來源以「**或**」合併（任一回傳恰為 `true` 即中止；修前呼叫端給了則遞補層之中止請求不能中止守門等待） |
 | `spawnGate` | 未給＝**不限**（1.0.73 起；守門為 no-op：不查行程、不取樣，零成本） | CLI 類每次 spawn 前的機器級守門，**claude 預設不限**（只有 opencode 預設啟用）。依據：套件在 8 核心 Windows 機觀察現役 `claude.exe`（2 個）數十秒窗內僅 0.0%／4.9% 單核——等候模型回應時幾乎不占 CPU（CPU 花在其子行程）；若比照 opencode 以 `核心數−1` 計數，同時派多個 `claude -p`（或開著多個互動 `claude.exe`）反而讓新派工白等。**未驗證處**：這是對現役行程之觀察，**未以真實 `claude -p` 派工量測**（會耗訂閱額度）。要限者逐次明給 `spawnGate: { maxCli: N }`（數機器上 `claude.exe` 之行程數，達 N 即等；RAM／CPU 門檻同樣預設關，要用另給 `ramUsedMax`／`cpuMax`），`false` 明確關閉。啟用後：每 10 秒再查、累計等逾 10 分鐘放行（fail-open，計數或取樣失敗亦放行）；等待在 spawn 之前，**不計入該次 `timeoutMs`**，有 `budgetMs` 時計入預算；1.0.109 起有期限（`budgetMs` 換算之期限與呼叫端 `spawnGate.deadlineAt` 取較早者）時，探針逾時亦不超過「期限 − `minAttemptMs` − 現在」、排互斥鎖之等候受同一期限約束，到點即 fail-open 放行（`onTrace` 之 `fail-open` 事件 `reason` 為 `'deadline'`／`'lock-timeout'`；因期限縮短而逾時者不算探針故障、不冷卻）；結果實際等過才帶 `gateWaitedMs`、逾時放行者另帶 `gateFailOpen: true` |
-| `quotaGate` | 未給＝**預設開**（claude 無金鑰者自 1.0.79 起；此鍵為遞補層與 `createAiCaller` 的選項，不是 `dispatchClaude()` 的自用鍵、不轉傳轉接器） | 遞補層選到**無金鑰之 `claude` 條目**（訂閱登入態：條目無 `keys`／`key`、`env` 無有效 `ANTHROPIC_API_KEY`；條目 `env.CLAUDE_CONFIG_DIR` 另指設定目錄者，讀者改查該目錄）、呼叫轉接器前，先看**額度帳**（`store.quota`，`now < until` 即略過、不查不派），再以 `getQuotaClaude`（OAuth usage API，讀本機登入態，唯讀、不耗額度）查用量，**任一視窗 `usedPercent ≥ 95` 即略過、不派**——事件 `quota-skip`（帶 `source`：`'usage-api'`／`'ledger'`／`'limit-text'`）、`tried[].outcome: 'quota-skip'`、合成失敗結果 `errorType: 'quota'`、`failureKind: 'no-credit'`、`error` 以 `QUOTA_COOLDOWN:` 開頭、`attempts: 0`；**不寫條目冷卻**（`cooldownMs` 之既有語意不變）。此前這類條目撞額度時走「失敗 → `cooldownMs` 降鏈尾 → 之後每輪再試一次」，額度滿期間每輪每席都先空試一次（Claude 數秒）。**模型別視窗只在 model 相符時計入**：視窗帶 `scope`（如「7天(Fable)」）者，只在條目 `model` 含該 scope（忽略大小寫與非英數）時計入——他模型的週限額到頂不擋本條目；無 `scope` 的視窗一律計入。**入帳**：判定為被擋且被擋視窗的重置時刻可解析時，寫入 `store.quota`（`until` 為被擋視窗重置時刻之最晚者，上限現在＋8 天，跨行程經既有 `store` 持久化；`store` 無效時退回行程內記憶體），之後 `now < until` 不再查詢，過期才重查；另外 `claude` 條目的失敗結果若命中 Claude Code 官方額度字樣（形如 `You've hit your weekly limit · resets Nov 9, 5pm (<IANA 時區名>)`，以括號內 IANA 時區解析），或呼叫端注入的 `quotaUntilOf(r)` 回傳時刻，以 `entry:<id>` 入帳（事件 `source: 'limit-text'`，只對明給 `id` 的條目有效；字樣解析不到時只是少一次入帳）。**預設只作用於 `exe` 為真的 `claude`（或未給 `exe`）**，假 CLI 與包裝腳本不被預設查詢，明給 `quotaGate: true` 或物件才不論 `exe`；**帶金鑰之 `claude`（API 計費，`claude-api:` 條目）不適用**，行為不變。**fail-open**：讀者逾時、拋錯、未授權（如 Claude 權杖逾 8 小時未刷新）、欄位缺漏、`usedPercent` 缺漏或非數字一律不擋（另發 `quota-gate-error`）。**成本**：讀者約 1.4 秒（套件本機實測 1 次），claude／codex 讀者結果預設快取 60 秒（`cacheMs`）、查詢逾時 15 秒（`timeoutMs`）。**關閉**：`quotaGate: false`（遞補層頂層或單一條目；查用量、讀帳、寫帳三處全關）；只想調門檻用 `claudeMax`（`false` 關閉該家）或 `windowMax`。帳在重置前不重查，期間若升級方案或補充額度，須清除 `store.quota` 之該鍵或 `quotaGate: false` |
+| `quotaGate` | 未給＝**預設開**（claude 無金鑰者自 1.0.79 起；此鍵為遞補層與 `createAiCaller` 的選項，不是 `dispatchClaude()` 的自用鍵、不轉傳轉接器） | 遞補層選到**無金鑰之 `claude` 條目**（訂閱登入態：條目無 `keys`／`key`、`env` 無有效 `ANTHROPIC_API_KEY`；條目 `env.CLAUDE_CONFIG_DIR` 另指設定目錄者，讀者改查該目錄）、呼叫轉接器前，先看**額度帳**（`store.quota`，`now < until` 即略過、不查不派），再以 `getQuotaClaude`（OAuth usage API，讀本機登入態，唯讀、不耗額度）查用量，**任一視窗 `usedPercent ≥ 95` 即略過、不派**——事件 `quota-skip`（帶 `source`：`'usage-api'`／`'ledger'`／`'limit-text'`）、`tried[].outcome: 'quota-skip'`、合成失敗結果 `errorType: 'quota'`、`failureKind: 'no-credit'`、`error` 以 `QUOTA_COOLDOWN:` 開頭、`attempts: 0`；**不寫條目冷卻**（`cooldownMs` 之既有語意不變）。此前這類條目撞額度時走「失敗 → `cooldownMs` 降鏈尾 → 之後每輪再試一次」，額度滿期間每輪每席都先空試一次（Claude 數秒）。**模型別視窗只在 model 相符時計入**：視窗帶 `scope`（如「7天(Fable)」）者，只在條目 `model` 含該 scope（忽略大小寫與非英數）時計入——他模型的週限額到頂不擋本條目；無 `scope` 的視窗一律計入。**入帳**：判定為被擋且被擋視窗的重置時刻可解析時，寫入 `store.quota`（`until` 為被擋視窗重置時刻之最晚者，上限現在＋8 天，跨行程經既有 `store` 持久化；`store` 無效時退回行程內記憶體），之後 `now < until` 不再查詢，過期才重查；另外 `claude` 條目的失敗結果若命中 Claude Code 官方額度字樣（形如 `You've hit your weekly limit · resets Nov 9, 5pm (<IANA 時區名>)`，以括號內 IANA 時區解析），或呼叫端注入的 `quotaUntilOf(r)` 回傳時刻，以 `entry:<id>` 入帳（事件 `source: 'limit-text'`，只對明給 `id` 的條目有效；字樣解析不到時只是少一次入帳）。**預設只作用於 `exe` 為真的 `claude`（或未給 `exe`）**，假 CLI 與包裝腳本不被預設查詢，明給 `quotaGate: true` 或物件才不論 `exe`；**帶金鑰之 `claude`（API 計費，`claude-api:` 條目）不適用**，行為不變。**fail-open**：讀者逾時、拋錯、未授權（如 Claude 權杖逾 8 小時未刷新）、欄位缺漏、`usedPercent` 缺漏或非數字一律不擋（另發 `quota-gate-error`）。**成本**：讀者約 1.4 秒（套件本機實測 1 次），claude／codex 讀者結果預設快取 60 秒（`cacheMs`）、查詢逾時 15 秒（`timeoutMs`）。**關閉**：`quotaGate: false`（遞補層頂層或單一條目；查用量、讀帳、寫帳三處全關）；只想調門檻用 `claudeMax`（`false` 關閉該家）或 `windowMax`。帳在重置前不重查，期間若升級方案或補充額度，須清除 `store.quota` 之該鍵或 `quotaGate: false`（1.0.82 起之帳號比對與重探、`forgetQuota` 清帳見 [claude-check-history.md](references/claude-check-history.md)〈額度帳之帳號比對與重探（1.0.82）〉列） |
 
 遞補鏈遇到 `TIMEOUT`、`spawn`（子進程起不來，含命令列過長）或 `params`（參數與設定檢核失敗，如 `env` 不可讀或給了非物件、`exe`／`cwd`／`skipPermissions` 給了而無效）時**整組跳過**，不在同組內逐把換金鑰。1.0.109 起條目層之 `params` 失敗（含上述安全相關 opt 給了而無效）於發 `try` 事件**之前**即判，**不發 `try`**（`onUsage` 不入帳；仍進 `tried`）；轉接器自身才得知之 `params`（如 `model` 缺漏）仍在 `try` 之後，結果帶 `attempts: 0` 可辨。1.0.110 起此「發 `try` 之前即判」另涵蓋條目層之 `model`、`crossCheck`、`fetch`（`claude` 條目）與 `effort`、`body`、`fetch`（`api-anthropic` 條目）給了而無效，以及 `env` 資料屬性之值非字串（getter 不執行，由轉接器物化時才判，那時 `try` 已發）；這些條目同樣不發 `try`、`onUsage` 不入帳。
 
-**`budgetFor()` 有陷阱，不要照抄**：它**只累加條目自己的 `timeoutMs`**，讀不到你寫在 opt／`defaults` 的那一個；而套件內建的 providers 條目**刻意不帶 `timeoutMs`**，所以 `budgetFor(內建條目)` 恆為「條目數 × 300000」（1.0.53 內建 21 條就是 105 分鐘）——比你的 4 小時還小，反而把它壓下去。要用它就得先把 `timeoutMs: 14_400_000` 逐條寫進每個條目，否則直接寫 `K × 14_400_000`。
-
-**工作流層的覆寫順序**（細者覆蓋粗者）：`dispatchAiWkf` 的 `defaults` → 各工作流 `callOpt` → 階段／名額規格 → provider 條目。把 4 小時寫在 `defaults`、而某條目自帶較小的 `timeoutMs` 時，**條目會贏**。另外 1.0.49 起呼叫層的 `validate`（含寫在 `defaults` 者）會與工作流的 `parse`／`check` **取交集**，兩者皆過才算過——此前被靜默忽略，舊設定升版後可能開始擋下回覆而換家。
-
-**與套件內建規劃的關係**：`w-dispatch-ai/src/providers.mjs` 檔頭的 timeout 規劃以「單一 AI 工作約 15 分鐘」估出 `timeoutMs: 1_200_000`，那是一般複雜任務的估法；**正式派工以本節的 4 小時為準**，不要照抄 20 分鐘把它調回去。套件內部四層（②～⑤）的權威整合說明在套件 README 的「Timeout 總覽」一節；第①層是呼叫端的事，README 不涵蓋。
-
-**被砍時要保住已完成的部分**：失敗結果的 `stdout` 只會留 500 字元（`wsemi/src/execCli.mjs`；驗證失敗者同，見 `src/runExecCli.mjs`），所以正式派工一律掛 `onStdout` 邊跑邊落檔——〈執行步驟〉的範本已寫入 `stdout.log`，不要拿掉，否則被砍就真的什麼都不剩。**帶金鑰時（`key`，或只以 `env` 傳 `ANTHROPIC_API_KEY`；1.0.114 起。1.0.118 起另含：`key`、`env` 皆未給而本行程環境有 `ANTHROPIC_API_KEY`〔子程序繼承之〕——只遮蔽，不參與失敗分類 `failureKind` 與「沒額度」之交叉確認；`env` 以 `undefined` 明示移除者不遮）`onStdout`／`onStderr` 收到的是已遮蔽之文字（金鑰與內建憑證樣式皆為 `***`）且以列為單位**：一列要等換行才送出，故呼叫端行程被外力終止時，最後未滿一列不會落檔；逾時被終止者照常補送尾段。結果之 `stdout`／`stderr`／`error`／`failureDetail` 亦同字樣遮蔽（舊版字樣 `[REDACTED]` 已不用）；診斷家族另遮金鑰樣式集，偶有誤遮。
+**被砍時要保住已完成的部分**：正式派工一律掛 `onStdout` 邊跑邊落檔（失敗結果之 `stdout` 只留 500 字元；〈執行步驟〉的範本已寫入 `stdout.log`，不要拿掉；理由見 [dispatch-common.md〈逾時分層〉](references/dispatch-common.md)）。**帶金鑰時（`key`，或只以 `env` 傳 `ANTHROPIC_API_KEY`；1.0.114 起。1.0.118 起另含：`key`、`env` 皆未給而本行程環境有 `ANTHROPIC_API_KEY`〔子程序繼承之〕——只遮蔽，不參與失敗分類 `failureKind` 與「沒額度」之交叉確認；`env` 以 `undefined` 明示移除者不遮）`onStdout`／`onStderr` 收到的是已遮蔽之文字（金鑰與內建憑證樣式皆為 `***`）且以列為單位**：一列要等換行才送出，故呼叫端行程被外力終止時，最後未滿一列不會落檔；逾時被終止者照常補送尾段。結果之 `stdout`／`stderr`／`error`／`failureDetail` 亦同字樣遮蔽（舊版字樣 `[REDACTED]` 已不用）；診斷家族另遮金鑰樣式集，偶有誤遮。
 
 **逾時與假成功是兩回事**：逾時被殺時 `errorType` 為 `timeout`；權限不足（或提示詞層被禁止寫檔）則是 `ok: true`／exit 0，**根本不會產生 `errorType`**。看到「沒有結果但也沒有錯誤」先分清是哪一種，別互相誤診。
 
@@ -397,7 +320,7 @@ await wda.dispatchClaude(prompt, {
 
 上表只列常用鍵。**細部設定、權限、實際可用的模型、錯誤分類等只要不確定，就去讀當前安裝版的原始碼，不要憑記憶或猜測**——技能寫的是查核當日的狀態，套件與 CLI 都會滾動。
 
-原始碼就在**技能根的 `node_modules/w-dispatch-ai/src/`**（見「套件裝在哪」一節）。**不要用 `npm ls` 或 `require.resolve` 查**——那兩者從當前專案解析，可能指到另一份。
+原始碼位置與查法（技能根的 `node_modules/w-dispatch-ai/src/`；不要用 `npm ls`／`require.resolve`）見 [dispatch-common.md〈表以外的細節一律查原始碼〉](references/dispatch-common.md)。
 
 | 想知道 | 讀哪個檔 |
 |---|---|
@@ -417,7 +340,7 @@ await wda.dispatchClaude(prompt, {
 ## 失敗處理
 
 - 模型或 effort 不存在：檢查 `claude --version` 與 `claude --help`；Claude Code **2.1.302** 已實測支援 `claude-fable-5-1` 與 `--effort max`（2026-10-18 以 `w-dispatch-ai` 1.0.53 實跑讀檔＋寫檔通過；2.1.258 時另以 `--output-format json` 之 `modelUsage` 確認實際服務模型即 `claude-fable-5-1`）。`claude` 沒有 `models` 子命令，模型可用性只能以實跑或 `--help` 的別名說明確認。
-- **Claude Code 2.1.332 之變動（2026-11-30；套件以 `claude:sonnet` 條目原樣加 `--output-format stream-json --verbose` 實跑，見套件 README 第 103 條，本技能未重跑）**：`-p`、`--dangerously-skip-permissions`、`--model`、`--tools`、`--strict-mcp-config`、`--effort`（值域仍為 `low, medium, high, xhigh, max`）、`--output-format`、`--verbose` 皆仍在 `--help`；實跑 2.9 秒成交，`system/init` 之 `apiKeySource` 為 `none`（訂閱登入）、`tools` 只有 Glob／Grep／Read，`result/success` 之 `is_error`、`api_error_status`、`stop_reason` 欄位照舊。**stream-json 新增事件型別 `rate_limit_event`**：套件不解析、不影響結果；自行解析事件流者遇未知型別須略過、不當成錯誤。自 2.1.302 起之 changelog 另載：2.1.311 起 json／stream-json 字串內控制字元改以 `\uXXXX` 跳脫（解析後之值不變）；2.1.323 起 Fable 額度訊息改措辭（說明何時重置；套件之額度字樣解析本輪未見新措辭實例，**依舊措辭自行比對額度字樣者，升版後須重核**，此為推論，未驗）；2.1.326 起對不完整之 `--tools` 規則於啟動時印警告；新旗標 `--safe-mode`（停用 CLAUDE.md、技能等，探測與「只依提示詞行事」之派工可用）、`--permission-prompts none`、`--restricted`——**此三者本技能與套件皆未實測，用前自行驗**。`claude-fable-5-1`＋`max` 之組合未於 2.1.332 重跑（套件本輪以 sonnet 實跑）。
+- **Claude Code 2.1.332 之變動**：stream-json 事件流含 `rate_limit_event`（套件不解析；自行解析事件流者遇未知型別須略過、不當成錯誤）；依 Fable 額度訊息措辭比對額度字樣者，升版後須重核（措辭已改，推論未驗）；`--safe-mode`、`--permission-prompts none`、`--restricted` 本技能與套件皆未實測，用前自行驗；`claude-fable-5-1`＋`max` 之組合未於 2.1.332 重跑。完整紀錄見 [references/claude-check-history.md](references/claude-check-history.md)。
 - 認證失敗：執行 `claude auth`，或先完成互動式登入。
 - 權限不足：症狀不是卡住也不是報錯，而是 exit 0 卻沒做事（見「權限」一節）。依任務所需的能力下限補 `--allowedTools`／`--permission-mode`，或在可信隔離環境使用 `skipPermissions: true`；補完再跑一次能力探測確認。
 - 被中途砍斷：先看是哪一層砍的。有 `result.json` 且 `errorType: 'timeout'`，是第②層 `timeoutMs`（4 小時）到期；派工若掛在工具呼叫上（前景或 `run_in_background`），則是呼叫端在 10 分鐘／30 分鐘／2 小時整砍的，根本不會留下 `result.json`——改照〈逾時與等待〉detached 執行。不要靠拆任務去遷就過短的逾時。
@@ -426,110 +349,21 @@ await wda.dispatchClaude(prompt, {
 
 ## 派什麼、怎麼驗收：審計／複審／規劃審核類派工先審表，再審方案
 
-本技能只管「怎麼呼叫 Claude Code」與「給到任務所需的能力」；本節是把設計複審、架構審查、規劃審核派給任何對象時「派什麼、怎麼驗收」（四個 dispatch-* 技能本節內容相同，改一處要四處同步）。所稱「表」是輸入空間表：先列軸，每軸成員以 grep 自系統取得，軸與軸做笛卡兒積，每格填「現況／應然／處置」，建法見 skill[role-coder-for-validate]〈Step 1〉。
-
-- **被派對象必須能自行讀檔**：不能讀檔就不是獨立審查，先解決讀檔（見〈權限：先定能力下限，再往下收斂〉），不得改成把檔案內容貼進提示詞充數。派長任務前先以「讀某檔並原文引用第 N 行」做最小探測；`validate` 須要求回覆引用指定內容，不只驗非空。
-- **複審的價值在找出我漏掉的格**，不在評價我已列的方案——方案再好也補不了輸入空間的漏格。提示詞必依序要求：①挑戰表的完整性（缺軸、缺格、格內現況不屬實者，附 `file:line`）；②審對標（同類成熟產品之作法與本系統之差異）與對稱性（同型元素之規則是否一致）；③最後才審方案與步驟。
-- **讀到不可辨識之內容時要標明，不得臆測**：提示詞須要求被派對象遇到亂碼、替換字元（U+FFFD）或無法解碼之中文註解時，明寫「該處不可讀」，不補寫、不臆測引用；收回後把回覆中之引用與原文逐字比對，不符者先查該次工具輸出是否已失真（如 codex 之 `commands[].output`），再判斷是讀檔失真或模型引用出錯。
-- **表還沒建好就先建表，不派工**：沒有表就派人審方案，等於把漏格帶進實作。
-- **收回後逐格核對原始碼**（`file:line`）才採納，不整批接受，也不整批駁回；採納／駁回逐條附理由。
-- **自審的表一定有洞**：曾有一張自認完整的互動矩陣，交外部複審後仍被找出 30 格缺口，且全部屬實。所以派工不是「請你確認我對」，是「請你找我漏的格」；自己檢查過也不能跳過複審。
+本技能只管「怎麼呼叫 Claude Code」與「給到任務所需的能力」；「派什麼、怎麼驗收」（先審表再審方案、被派對象須自行讀檔、複審找漏格、不可辨識內容須標明、收回後逐格核對、自審必有洞）之單一來源見 [dispatch-common.md〈派什麼、怎麼驗收〉](references/dispatch-common.md)；讀檔能力之權限見〈權限：先定能力下限，再往下收斂〉。
 
 ## 安裝檢查
 
 ```bash
-npm install -g @anthropic-ai/claude-code@latest
 claude --version
 claude --help
+which -a claude   # cmd 為 where claude；查 PATH 上有幾份
+claude doctor     # 檢查安裝健康
+claude update     # 原生安裝者更新（以套件管理員安裝者經該套件管理員更新）
+claude install <版本>   # 指定版本（stable、latest 或版本號）；--force 已裝亦重裝
 ```
 
-`w-dispatch-ai` 裝在技能根、由使用者統籌更新（見「套件裝在哪」），**不要在專案裡 `npm install w-dispatch-ai`**。
+本機為原生安裝（2026-11-30 於 2.1.332 實查：`which claude` 指向 `~/.local/bin/claude`，`npm ls -g` 無 claude-code）。**原生安裝者更新用 `claude update`**（`claude update --help`：「Check for updates and install if available; package-manager installs update through the package manager」），**指定版本用 `claude install <版本>`**（`claude install --help`：「Install the Claude Code native build. Use [target] to pick a version (stable, latest, or a version number)」；`--force` 已裝亦重裝）。**不要另以 `npm install -g @anthropic-ai/claude-code` 再裝一份**：兩份並存時只有 PATH 上先找到者會被執行，更新另一份無效、版本與預期不符；以 `which -a claude`（cmd 為 `where claude`）查有幾份，`claude doctor` 查安裝。
 
-2026-11-30 對照（1.0.127）：以 `w-dispatch-ai` 套件 README 行為變更紀錄第 101～108 條、套件 `src/providers.mjs` 實計與 2026-11-30 之四家 CLI 更新調研結論核對（套件側以 Claude Code **2.1.332** 經其派工函數最小實跑；**本技能本輪未自行呼叫模型**）。`dispatchClaude()` 之固定旗標與自用鍵無改變，**呼叫方式不變**：
+`w-dispatch-ai` 由使用者統籌更新於技能根，**不要在專案裡 `npm install w-dispatch-ai`**（見 [dispatch-common.md〈安裝檢查〉](references/dispatch-common.md)）。
 
-| 項目 | 2026-11-30 之結果 |
-|---|---|
-| 已驗證 CLI 版本 | Claude Code **2.1.332**（上次對照為 2.1.302）；`w-dispatch-ai` **1.0.127**；旗標與 `--effort` 值域同前，變動詳見〈失敗處理〉 |
-| 事件流 | stream-json 新增 `rate_limit_event`（套件不解析、不影響） |
-| `getQuotaClaude` | 套件實跑 0.65 秒回 `ok`，視窗為 `7天`、`7天(Fable)` |
-| `providers.mjs` | 內建 providers 現為 **43 條**（byKind：opencode 21、antigravity 7、claude 5、codex 4、api-anthropic 3、api-typesafe-systemone 2、api-openai-compat 1，2026-11-30 以套件 `providers.mjs` 實計）；claude 條目仍 5 條（`claude:sonnet`、`claude:opus-5.5`、`claude-api:` 3 條），逐欄不變；與 claude 無關之增條：opencode 4 條、agy 2 條、codex 1 條 |
-
-2026-11-23 對照（1.0.110）：以 `w-dispatch-ai` **1.0.110** 之原始碼（`src/readSafeOpt.mjs`、`src/dispatchClaude.mjs`、`src/dispatchApiAnthropic.mjs`、`src/runExecCli.mjs`、`src/resolveProviders.mjs`、`src/resolveCatalogue.mjs`、`src/createAiCaller.mjs`、`src/dispatchAiFallback.mjs`）與 README 行為變更紀錄第 87、88 條核對（**未實際呼叫模型**）。`dispatchClaude()` 之固定旗標與自用鍵不變；**變的是給了無效值之處置再收嚴到影響計費之 opt 與 `env` 各變數之值**——使用端若依賴「無效即退回預設」或「`env` 值為 `null`／數字會被轉成字串」須改為不給該欄或給有效值（要移除 `env` 變數就給 `undefined`）：
-
-| 項目 | 1.0.110 之行為（修前） |
-|---|---|
-| `model` | 給了而非原始非空字串回 `params`、不起子程序（修前整段 `--model` 不出現、改用 CLI 預設模型）；未給與 `''` 照舊不帶旗標 |
-| `crossCheck`、`fetch`（交叉確認） | `crossCheck` 給了而非布林回 `params`（修前視為 `true` 而多發一則 REST 請求；未給仍為 `true`）；`fetch` 給了而非函數回 `params`（修前改走全域 `fetch` 而發出真實請求；未給用全域 `fetch`） |
-| `env` 各變數之值（四家 CLI、`runExecCli`、`getQuotaClaude`、`getQuotaCodex`、`filterOpencodeFree`） | 須為字串：`null`、數字、布林、物件、陣列、包裝物件、函數、`Symbol`、`BigInt` 回 `params`、起任何子程序之前判（修前被 Node 轉成字面字串，`Symbol` 使 spawn 拋錯）；**`undefined`（移除該變數）與 `''` 合法** |
-| REST `dispatchApiAnthropic` 之 `effort`、`body`、`fetch` | `effort` 不在五值內（大小寫與空白亦拒）、`body` 非一般物件、`fetch` 非函數回 `params`、不送請求（修前依序為：不送而用 API 預設檔位、被略過而用預設 `max_tokens`、改走全域 `fetch`）；未給（`effort` 另含 `''`）照舊 |
-| `resolveProviders`／`resolveCatalogue`／`createAiCaller` | `exes` 各值須為非空字串、`env` 值須為字串（`undefined` 為缺值）、`pick` 須為陣列、`patch` 須為物件且逐 id 之值須為一般物件、`catalogue` 須為陣列，給了而無效同步 throw（修前分別為：略過、`String()` 轉成金鑰或停用條目、視同未給而全取含付費條目、略過、改用含付費條目之內建目錄）；未給與空陣列 `pick` 照舊 |
-| 遞補層之條目層 `params` 失敗 | 另涵蓋上列 `model`／`crossCheck`／`fetch`／`effort`／`body` 與 `env` 資料屬性之值，於發 `try` 之前判，不發 `try`、`onUsage` 不入帳（`SAFE_SPEC` 新增之列） |
-| 仍維持「給了無效視為未給」者 | `maxRetries`、`timeoutMs`、`retryDelayMs`、`extraArgs`、`spawnGate`、`crossCheckModel`、`crossCheckBaseURL`、REST 之 `system`／`headers` 等不改變計費之 opt |
-
-2026-11-23 對照：以 `w-dispatch-ai` **1.0.109** 之原始碼（`src/dispatchClaude.mjs`、`src/readSafeOpt.mjs`、`src/castTimerMs.mjs`、`src/castCountOr.mjs`、`src/gateHints.mjs`、`src/runExecCli.mjs`、`src/cliSpawnGate.mjs`）與 README 行為變更紀錄第 77、79、82、83、86 條核對（**未實際呼叫模型**）。`dispatchClaude()` 之固定旗標（`-p`、`--dangerously-skip-permissions`、`--model`）與自用鍵（`exe`／`model`／`key`／`skipPermissions`／`extraArgs`／`input`／`crossCheck`／`crossCheckBaseURL`／`crossCheckModel`／`fetch`）不變；**變的是給了無效值之處置**——使用端若依賴「無效即退回預設」須改為不給該欄：
-
-| 項目 | 1.0.109 之行為（修前） |
-|---|---|
-| `skipPermissions` | 給了非布林回 `params`（修前退回 `true`） |
-| `exe`、`cwd` | 給了而非非空字串（含 `''`）回 `params`（修前退回 PATH 上之 `claude`／目前目錄） |
-| `env` | 給了而非一般物件（含字串、數字、陣列、`Map`、函數、不可讀者）回 `params`，起子程序之前判（修前非物件視為未給、子程序繼承 `process.env`） |
-| `maxRetries` | 0～4294967295 之整數或十進位數字字串才採用，`Infinity`、`'0x10'`、小數、超過上限視為未給＝0（修前 `Infinity` 令驗證不過者近乎無限重試） |
-| `timeoutMs` | 1.0.92 起：1～2147483647 之整數才採用，其餘用預設 300000，不夾上限（修前超過上限者於 CLI 類被 `execCli` 改用其自有之 120000） |
-| 遞補層 `shouldStop`／`minAttemptMs`／守門期限 | 與呼叫端 `spawnGate` 物件之同名鍵以「或」／「取較大者」合併；有期限時探針與排鎖等候受期限約束（見〈逾時分層〉選項表） |
-| 遞補層之條目層 `params` 失敗 | 於發 `try` 之前判，不發 `try`、`onUsage` 不入帳 |
-| `claude`／`claude-api:` 條目 | `key` 給了而無效即拒絕（1.0.105 起，見〈以 Anthropic Console API 額度派工〉）；內建 providers 當時為 35 條（claude 條目仍 5 條；現況見 2026-11-30 對照） |
-
-2026-11-07 對照：以 `w-dispatch-ai` **1.0.80** 之原始碼與 README 行為變更紀錄第 67 條核對（讀 `src/subQuotaGate.mjs`、`src/quotaLedger.mjs`、`src/claudeLimitUntil.mjs`、`src/dispatchAiFallback.mjs` 檔頭與 `dispatchClaude.mjs` 之自用鍵；**未實際呼叫模型**，讀者耗時為套件同日之本機實測紀錄，本技能未重驗）：
-
-| 項目 | 結果 |
-|---|---|
-| `dispatchClaude()` 固定旗標與自用鍵 | 固定旗標不變（`-p`、`--dangerously-skip-permissions`、`--model`）；README 第 67 條未載本轉接器之異動，`quotaGate`／`quotaUntilOf` 為遞補層（`dispatchAiFallback`／`createAiCaller`）選項，不是本轉接器的自用鍵、不轉傳，**呼叫方式不變** |
-| `quotaGate`（1.0.79） | 擴及**無金鑰之 `claude` 條目**，預設開：額度帳 → `getQuotaClaude` → 任一適用視窗 ≥95% 即略過；模型別視窗只在 model 相符時計入；Claude Code 官方額度字樣的重置時刻會入帳；讀者失敗一律不擋；帶金鑰之 `claude`（`claude-api:`）不適用、行為不變 |
-| 額度帳之帳號比對與重探（1.0.82） | 入帳時另記帳號識別（登入 email 之雜湊，帳內不存本文）；讀帳命中後依節流以讀者重探：有帳號識別之帳每 30 分鐘、無者之長視窗（距重置逾 6 小時）每 6 小時，節流起點記於帳、跨行程有效；帳號改變或重探之用量證據已低於門檻即作廢該帳並改依現況判定（換訂閱帳號後最長約 30 分鐘自動恢復）；讀者失敗、取不到帳號或無證據一律維持帳。要立即清帳：`forgetQuota(state 或 store, 'claude')`（`WDispatchAi.forgetQuota`；家族名、精確鍵或 `'*'`）。作廢時記 `quota-ledger-void` 事件（帳號只記雜湊前 8 碼） |
-| `providers.mjs` | claude 條目仍 5 條（`claude:sonnet`、`claude:opus-5.5`、`claude-api:` 3 條）；全表 38 條（1.0.78 新增的 1 條為 `ocgo:`，與 claude 無關） |
-
-2026-11-04 對照：以已發布的 `w-dispatch-ai` **1.0.73** 原始碼核對（取自 `npm pack` 之實際程式；**未實際呼叫模型**，守門之 CPU 實測為套件同日之紀錄，本技能未重驗）：
-
-| 項目 | 結果 |
-|---|---|
-| `dispatchClaude()` 固定旗標與自用鍵 | 固定旗標不變（`-p`、`--dangerously-skip-permissions`、`--model`），`key`／`crossCheck` 等仍在；**新增自用鍵 `spawnGate`**（與 `spawnGateKind` 同為 `runExecCli` 自用、不轉交 `execCli`），**呼叫方式不變** |
-| `spawnGate` 預設 | `KIND_DEFAULT_LIMITED` 只有 `opencode`；claude 未給即守門為 no-op（不查 `tasklist`／`ps`、不取樣）。依據為現役 `claude.exe` 之觀察，**未以真實 `claude -p` 派工量測** |
-
-2026-10-18 查核：技能根實裝 `w-dispatch-ai` **1.0.53**，本機 Claude Code 為 **2.1.302**。
-
-2026-10-25 查核：`w-dispatch-ai` **1.0.56** 新增 `key`（CLI）與 kind `api-anthropic`（REST）；於 Claude Code 2.1.302 以 `claude-haiku-5-5` 實測 CLI 帶 `key` 之 `apiKeySource` 為 `ANTHROPIC_API_KEY`、不帶為 `none`，REST 兩條皆成功。技能根 `package.json` 之相依升為 `^1.0.56`。
-
-2026-10-25 追加：`w-dispatch-ai` **1.0.57** 新增 `failureKind`／`failureDetail`、CLI 沒額度之 REST 交叉確認（`crossCheck`、`crossCheckBaseURL`、`crossCheckModel`）、`probeAnthropicKeys`、`*_KEYS` 分號處置（見〈失敗判讀：以 API 回應為準，不查餘額〉）；未帶金鑰之訂閱路徑與其他 kind 不變。技能根 `package.json` 之相依升為 `^1.0.57`。
-
-| 項目 | 結果 |
-|---|---|
-| `dispatchClaude()` 固定旗標與自用鍵 | 不變（`-p`、`--dangerously-skip-permissions`、`--model`），**呼叫方式不變** |
-| 必要預設值 | `claude-fable-5-1` ＋ `--effort max` 維持不變；以 1.0.53 實跑「讀檔（中文）＋寫檔」通過（27 秒、檔案落地）；`--help` 之 `--effort` 值域仍為 `low, medium, high, xhigh, max` |
-| `providers.mjs` | `claude:sonnet`、`claude:opus-5.5` 兩條不變（`--tools Read,Glob,Grep --strict-mcp-config --effort high`）；另新增 `agy:claude-sonnet-5-5-high`、`agy:claude-opus-5-5-high`（經 agy 呼叫，額度與 Claude Code 訂閱分開）；全表由 17 條增為 21 條 |
-| `validate` | 1.0.49 起由套件自行判定（`src/runExecCli.mjs`）：可回傳 Promise、與子進程共用 `timeoutMs`，拋錯與逾時回 `validation`；規則名打錯仍被靜默忽略 |
-| 啟動失敗與重試 | 1.0.48 起子進程未能啟動一律回結果物件（`spawn`，此前部分情形 reject），不重試、遞補鏈整組跳過；`env` 不可讀回 `params`（1.0.109 起 `env` 給了而非物件亦回 `params`，見 2026-11-23 對照） |
-| 控制回調 | `coolDetect`／`shouldStop` 為同步契約（回傳 Promise 視同 `false`）；`coolDetect` 宜先排除 `validation` |
-
-本次未於 2.1.302 重驗旗標表其餘項目，僅重查 `--effort` 值域與預設模型可用性。
-
-2026-09-23 查核：npm 最新版為 `w-dispatch-ai` 1.0.34、Claude Code 本機實裝 2.1.280。
-
-| 項目 | 結果 |
-|---|---|
-| `dispatchClaude()` 固定旗標與選項 | 與 1.0.17／1.0.22 相同（`-p`、`--dangerously-skip-permissions`、`--model`），**呼叫方式不變**；1.0.34 只改了 JSDoc 之模型範例（補上「全名固定版本 vs 別名隨 CLI 指向最新版」的說明） |
-| 必要預設值 | `claude-fable-5-1` ＋ `--effort max` 維持不變，當日實跑通過；`--help` 明列 `--effort` 值域為 `low, medium, high, xhigh, max`，`max` 即最深 |
-| **唯讀鎖換機制** | 條目由黑名單 `--disallowedTools Write,Edit,NotebookEdit,Bash` 改為白名單 **`--tools Read,Glob,Grep --strict-mcp-config`**——黑名單於 2026-09-23 金絲雀實測被 PowerShell 工具繞過而真的寫出檔案（見「權限」一節） |
-| `providers.mjs` | claude 由 1 條增為 2 條：`claude:sonnet`（預設，遞補先試）與新增的 `claude:opus-5.5`（`model: 'claude-opus-5-5'` 寫全名而非別名 `opus`，以免日後新版 Opus 發布時無聲切換）；全表由 20 條縮為 15 條 |
-
-`--effort` 之值域來自 `claude --help`；本技能未在 2.1.280 逐項重驗其餘旗標表，references 內的旗標清單沿用 2.1.258 之查核結果。
-
-2026-09-30 追加查核：npm 最新版 `w-dispatch-ai` 為 **1.0.40**（技能根實裝 1.0.39），本機 Claude Code 為 **2.1.285**。
-
-| 項目 | 結果 |
-|---|---|
-| 必要預設值 | `claude-fable-5-1` ＋ `--effort max` 維持不變；`--help` 之 `--effort` 值域仍為 `low, medium, high, xhigh, max`，`max` 即最深 |
-| **不傳 effort 的實際檔位** | 套件條目註解記載：`-p` 未給 `--effort` 時實測為 `medium`（2.1.285，以 session 紀錄之 effort 欄確認）——所以「不傳」不等於「跑最深」 |
-| `providers.mjs` | `claude:sonnet` 與 `claude:opus-5.5` 兩條之 `extraArgs` **新增 `--effort high`**（套件同版把各家條目強度統一為 `high`，以常數單一來源管理）；全表由 15 條增為 17 條 |
-| 覆寫條目的陷阱 | 套件註解明寫「條目覆寫 `extraArgs` 時須一併帶上強度常數與防寫常數」——只寫 `--effort max` 會把唯讀白名單一起覆蓋掉 |
-
-本次未於 2.1.285 重驗旗標表其餘項目，僅重查 `--effort` 值域與模型可用性。
+歷次查核（2026-09-23 至 2026-11-30 之各次對照表與實測紀錄）已移至 [references/claude-check-history.md](references/claude-check-history.md)；本技能之版本錨點：`w-dispatch-ai` 1.0.127，套件側以 Claude Code 2.1.332 實跑（本技能本輪未自行呼叫模型）。

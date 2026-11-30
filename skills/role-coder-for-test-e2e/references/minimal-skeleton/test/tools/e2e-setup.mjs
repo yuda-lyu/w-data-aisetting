@@ -9,6 +9,7 @@ import sharp from 'sharp'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import wpw from 'w-playwright'
+import chromiumLaunchArgs from 'w-package-tools-e2e/src/chromiumLaunchArgs.mjs'   //確定性渲染旗標組取自套件, 不手寫(項目與增減以套件為準, 見技能 SKILL.md §8.4); 骨架無橋接檔 e2eLib.mjs 故直接匯入, 正式專案經橋接檔轉出
 
 const __dir = path.dirname(fileURLToPath(import.meta.url))   //test/tools
 export const projRoot = path.join(__dir, '..', '..')           //專案根: 本模組位於 test/tools/, 上兩層
@@ -32,17 +33,9 @@ export const BROWSER_HOOK_TIMEOUT_MS = wpw.LAUNCH_HOOK_TIMEOUT_MS   //w-playwrig
 export async function ensureBrowser() {
     await wpw.ensureChromium()                                       //受管 headless shell, 已安裝者不重複下載
 }
-//w-playwright 未給 --lang 時補主機系統語系(影響 sans-serif 等 generic 字族之選字); 需跨機器一致者在此給 lang
-const chromiumLaunchArgs = [
-    '--disable-gpu',
-    '--force-color-profile=srgb',
-    '--disable-lcd-text',
-    '--disable-font-subpixel-positioning',
-    '--disable-skia-runtime-opts',
-    '--disable-partial-raster',
-]
+//w-playwright 未給 --lang 時補主機系統語系(影響 sans-serif 等 generic 字族之選字); 套件之旗標組已含 --lang=zh-TW, 不隨主機而變
 export async function launchBrowser() {
-    return await wpw.launchChromium({ headless: true, autoInstall: false, args: chromiumLaunchArgs })
+    return await wpw.launchChromium({ headless: true, autoInstall: false, args: [...chromiumLaunchArgs] })
 }
 
 //C2 server lifecycle

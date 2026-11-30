@@ -192,15 +192,7 @@ node fetch-web/scripts/fetch_web.mjs "https://mp.weixin.qq.com/s/xxx" ./result.j
 }
 ```
 
-**判讀以 `reason` 為準，不比對 `message` 字樣**：`message` 依判識規則與上游套件而變（同為 `captcha` 可能是 `DataDome CAPTCHA`、`generic CAPTCHA` 等），`reason` 才是對外契約。完整值域見 `w-fetch-web` README 之 `reason` 一節（權威定義為其 `src/constants.mjs` 之 `REASONS`）；常見者：`invalid-url`、`http-error`、`empty-response`、`curl-error`、`playwright-error`、`camofox-not-found`、`camofox-error`、`camofox-empty`、`parse-error`、`empty-content`、`captcha`、`verify`、`redirect`、`empty`、`unknown`（已對 w-fetch-web 1.0.75 原始碼核對，2026-11-30）。
-
-## AI Agent 標準操作流程
-
-1. 取得要抓取的 URL
-2. 執行腳本（預設 auto 模式會自動選擇最佳方法）
-3. 讀取輸出結果，檢查 `status` 是否為 `success`
-4. 若成功，使用 `content` 欄位的純文字進行後續處理（摘要、分析等）
-5. 若失敗，檢查 `attempts` 陣列了解各方法失敗原因
+先看頂層 `status`：`success` 即用 `content`；失敗則逐項看 `attempts` 了解各方法失敗原因。**判讀以 `reason` 為準，不比對 `message` 字樣**：`message` 依判識規則與上游套件而變（同為 `captcha` 可能是 `DataDome CAPTCHA`、`generic CAPTCHA` 等），`reason` 才是對外契約。完整值域見 `w-fetch-web` README 之 `reason` 一節（權威定義為其 `src/constants.mjs` 之 `REASONS`）；常見者：`invalid-url`、`http-error`、`empty-response`、`curl-error`、`playwright-error`、`camofox-not-found`、`camofox-error`、`camofox-empty`、`parse-error`、`empty-content`、`captcha`、`verify`、`redirect`、`empty`、`unknown`（已對 w-fetch-web 1.0.75 原始碼核對，2026-11-30）。
 
 ## 常見錯誤與排除
 

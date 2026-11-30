@@ -35,7 +35,7 @@ description: |
 
 ## 2. 位置與保留機制（以實查為準）
 
-下表為 2026-11-03 於 Windows 11 核對之結果（Claude Code 2.1.317、Codex 0.166.0、OpenCode 1.19.5、agy 1.4.12）。路徑以 `%USERPROFILE%` 為家目錄（macOS／Linux 為 `~`）；各家可被環境變數搬移（Claude Code 的 `CLAUDE_CONFIG_DIR`、Codex 的 `CODEX_HOME`），**各台版本與設定不同，動手前依 §3.1 重查**。逐項出處與查證狀態見 [references/各家紀錄位置與查證表.md](references/各家紀錄位置與查證表.md)。
+下表為 2026-11-03 於 Windows 11 核對之結果（四家 CLI 之核對版本見 reference 開頭）。路徑以 `%USERPROFILE%` 為家目錄（macOS／Linux 為 `~`）；各家可被環境變數搬移（Claude Code 的 `CLAUDE_CONFIG_DIR`、Codex 的 `CODEX_HOME`），**各台版本與設定不同，動手前依 §3.1 重查**。逐項出處與查證狀態見 [references/各家紀錄位置與查證表.md](references/各家紀錄位置與查證表.md)。
 
 | CLI | 對話紀錄位置 | 內建保留機制 | 官方刪除指令 | 派發呼叫不落紀錄 |
 |---|---|---|---|---|

@@ -1,6 +1,63 @@
-# dispatch-antigravity：歷次查核對照表（自 SKILL.md〈安裝檢查〉移入）
+# dispatch-antigravity：逐版沿革與歷次查核對照表（自 SKILL.md 移入）
 
-本檔收 SKILL.md〈安裝檢查〉2026-11-13 及更早之各次對照表與實測紀錄（原文逐字自 SKILL.md 搬移，未刪改；其中「全表 N 條」「尚無／僅 N 條 agy 條目」等為查核當日之狀態，不代表現況）。2026-11-13 查核表末列之「**已知與 1.0.92 不符待另案更正**」（`timeoutMs` 無效值改用預設、`--print-timeout` 推導不再封頂）已於 2026-11-23 更正於 SKILL.md〈逾時分層〉與〈轉接器契約〉。最新三次對照（2026-11-24 之 w-dispatch-ai 1.0.112、2026-11-23 之 1.0.110 與 1.0.109）留在 SKILL.md。
+本檔收 SKILL.md 開頭段之逐版括注、〈安裝檢查〉2026-11-30 及更早之各次對照表與實測紀錄、〈必要預設值〉之 Hydrogen 與 3.8 Flash 沿革段（原文逐字自 SKILL.md 搬移，未刪改〔僅文中指向 references/ 之相對連結之目標改為相對本檔之路徑〕；其中「全表 N 條」「尚無／僅 N 條 agy 條目」「agy 條目 N 個」等為查核當日之狀態，不代表現況）。2026-11-13 查核表末列之「**已知與 1.0.92 不符待另案更正**」（`timeoutMs` 無效值改用預設、`--print-timeout` 推導不再封頂）已於 2026-11-23 更正於 SKILL.md〈逾時分層〉與〈轉接器契約〉。SKILL.md 只留現行行為；各條目標題之括注為搬移來源與日期。
+
+### 開頭段之逐版括注（自 SKILL.md 開頭段搬移，2026-11-30）
+
+使用 `w-dispatch-ai` 的 `dispatchAntigravity()` 執行自動化 Antigravity 任務（本技能對照 1.0.127〔1.0.113～1.0.127 對 agy 轉接器之固定旗標與自用鍵無改變，`src/dispatchAntigravity.mjs` 自 1.0.112 起未再動（以套件 git 紀錄核對）；變的是額度群組判定與內建條目表：agy 1.5.20 之 `/usage` 已無獨立之「Gemini 4 Argon」群組，`quotaGate` 之群組候選改為〔Gemini 4 Argon, Gemini Models〕；內建 agy 條目 5 → 7，新增 `agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high`；2026-11-30 以 agy 1.5.20 經套件派工函數實跑，見〈安裝檢查〉2026-11-30 對照〕，其中預設模型與〈skipPermissions: false 只擋工作區外之寫入〉另依 2026-11-13 之 1.0.92 內建條目與 agy 1.5.7 實測更新，見文末對照；固定旗標與自用鍵自 1.0.17 起未變動，**但 1.0.92 起 `timeoutMs` 無效值改用預設 300000、`printTimeout` 之推導不再另行封頂，1.0.109 起 `skipPermissions`／`addDirs`／`exe`／`cwd`／`env`／`maxRetries` 給了無效值之處置改為拒絕或視為未給；1.0.110 起再收嚴：影響計費之 `model`、`effort` 給了而非原始非空字串、`env` 各變數之值給了而非字串（`undefined` 與 `''` 合法）即回 `params`（`attempts: 0`、不起子程序），見〈逾時分層〉、〈轉接器契約〉與〈安裝檢查〉2026-11-23（1.0.110）對照；1.0.112 起新增選項 `readOnly`（agy 真防寫：加 `--settings` 內聯 `permissions.deny`，自用鍵由九個增為十個），且內建 agy 條目皆自帶 `readOnly: true`（1.0.112 起 5 個，1.0.127 起 7 個）——以內建條目派工者，工作區內寫入由放行改為被擋（行為變更；須寫入者見〈權限〉與〈`readOnly`：agy 真防寫〉），見〈轉接器契約〉與〈安裝檢查〉2026-11-24（1.0.112）對照；1.0.111 對本轉接器無使用端改變，`readOnly` 未開時固定旗標與 1.0.110 逐位相同**（1.0.73 另加自用鍵 `spawnGate`：每次 spawn 前有機器級守門，agy 預設不限，見〈逾時分層〉選項表；1.0.80 另加自用鍵 `promptVia`：提示詞不超過 30,000 字元仍走 `--print`、逐位元不變，超過才改走 stdin，見〈提示詞傳輸〉；1.0.79 起遞補層對 agy 條目於送出前先看額度，見〈逾時分層〉選項表之 `quotaGate`），**但 1.0.50 起 `printTimeout` 的推導反轉為晚於外層**，見〈逾時分層〉）。執行檔名稱是 `agy`，且 CLI 須為 **1.1.25 以上**（見下方「CLI 版本下限」；2026-11-13 以 1.5.7 實測通過，2026-11-30 套件以 1.5.20 實跑通過）。轉接器會設定 print 模式、權限、模型／effort、工作區目錄、互相配合的內外層逾時，並維持不 reject 的結果契約。
+
+### 〈必要預設值〉為何是 Hydrogen 與 3.8 Flash 之沿革（自 SKILL.md〈模型與 effort 規則前之段落〉搬移，2026-11-30）
+
+**為何是 Hydrogen（2026-11-13 由 3.8 Flash 換上）與 3.8 Flash 之沿革**：使用者於 2026-11-13 指定把派工遞補鏈之 agy 末段由 `gemini-3.8-flash-high` 改為 `gemini-4-hydrogen-high`，與 `w-dispatch-ai` 1.0.92 內建條目 `agy:gemini-4-hydrogen-high` 一致；3.8 Flash 仍在型錄、`agy:gemini-3.8-flash-high` 條目仍在（下游以 id 引用，未下架），2026-09-03 至 2026-11-13 為本技能預設。換上之查核（`agy models` 列 Hydrogen 四檔、實呼「讀中文檔第 1 行＋寫檔」13.5 秒成交、中文原樣讀回、檔案落地）與 3.8 Flash 之沿革（agy 1.1.25 進入型錄、當時之耗時數字）已移至 [references/agy-model-history.md](agy-model-history.md)。**agy 耗時起伏大，單次數字不可據以比較 Hydrogen 與 3.8 之快慢**。
+
+### 〈安裝檢查〉2026-11-30、2026-11-24、2026-11-23 對照表（自 SKILL.md〈安裝檢查〉搬移，2026-11-30）
+
+2026-11-30 對照（1.0.127）：以 `w-dispatch-ai` 套件 README 行為變更紀錄第 101～108 條、套件 `src/providers.mjs`／`src/subQuotaGate.mjs` 與 2026-11-30 之四家 CLI 更新調研結論核對（套件側以 agy **1.5.20** 經其派工函數最小實跑；**本技能本輪未自行呼叫 agy**）。`dispatchAntigravity()` 之固定旗標與自用鍵（十個）無改變；**變的是額度群組判定與內建條目表**：
+
+| 項目 | 2026-11-30 之結果 |
+|---|---|
+| 已驗證 CLI 版本 | agy **1.5.20**（上次對照為 1.5.12／1.5.7）；`w-dispatch-ai` **1.0.127**；`--dangerously-skip-permissions`、`--settings`、`--print-timeout`、`--model`、`--effort`、`--add-dir`、`--print`、`--input-format`／`--output-format stream-json` 皆仍在 |
+| 實跑 | `agy:gemini-4-hydrogen-high` 條目原樣：argv 路徑 6.0 秒回 `OK`、`promptVia: 'stdin'`（stream-json）6.0 秒回 `OK`（`raw` 事件 `init`／`step_update`／`result`）；`readOnly` 金絲雀（要求寫入工作區內之檔）10.8 秒、`ok: true`、stdout `WRITE=FAILED`、檔案未落地，與 1.5.12 同 |
+| `/usage` 群組 | 無「Gemini 4 Argon」群組，只剩「Gemini Models」「Claude and GPT models」；`quotaGate` 之 Argon 群組候選改為〔Gemini 4 Argon, Gemini Models〕（1.0.127，README 第 101 條） |
+| 型錄 | 27 項：新增 Neon（low／medium／high／xhigh）、Carbon（low／medium／high）、Orchestrator (Neon)／(Carbon)；`/effort`：Neon 含 xhigh、Carbon 到 high |
+| 內建條目 | agy 條目 5 → **7**（新增 `agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high`，欄位比照 Hydrogen；皆屬「Gemini Models」）；內建 providers 現為 **43 條**（byKind：opencode 21、antigravity 7、claude 5、codex 4、api-anthropic 3、api-typesafe-systemone 2、api-openai-compat 1，2026-11-30 以套件 `providers.mjs` 實計） |
+| 指定條目 | 以 `pick` 依序指名內建條目即自訂遞補序；以內建條目派工要寫報告檔者，`patch` 覆寫 `{ readOnly: false, skipPermissions: true }`（見〈以 `pick`＋`patch` 指定特定條目〉） |
+| changelog 載而未驗 | 1.5.13：stream-json 重試後成功仍報 `ERROR` 已修（影響〈提示詞傳輸〉stdin 路徑之 `result.status` 判讀，本技能未驗）；1.5.14：Auto 模式可不經詢問讀工作區外之檔（見〈權限〉）；1.5.15：不再刪除 500 筆以外之舊對話 |
+
+2026-11-24 對照（1.0.112）：以 `w-dispatch-ai` **1.0.112** 之原始碼（`src/dispatchAntigravity.mjs`、`src/providers.mjs`、`src/readSafeOpt.mjs`）與 README 行為變更紀錄第 89、90 條核對（**未實際呼叫 agy**；agy 1.5.12 之實測為套件側所做，本技能未重驗；1.0.111 對本轉接器無使用端改變）。固定旗標順序（`readOnly` 未開時）與其餘自用鍵不變；**變的是新增 `readOnly`，且內建 5 個 agy 條目自帶 `readOnly: true`**——使用端若依賴內建 agy 條目能寫入工作區（審計寫報告檔、寫測試）須以 `patch` 覆寫 `{ readOnly: false, skipPermissions: true }`（只改 `skipPermissions` 不足）：
+
+| 項目 | 1.0.112 之行為（修前） |
+|---|---|
+| `readOnly`（新選項） | Boolean，預設 `false`（不帶旗標，旗標與 1.0.110 逐位相同）；`true` 加 `--settings '{"permissions":{"deny":["write_file(*)","command(*)"]}}'`，擋工作區內之檔案工具與 shell 寫入、讀取照常；兩條缺一不可（只 deny `write_file` 會被 shell 繞過）；給了而非布林回 `params`；`extraArgs` 自帶 `--settings` 與 `readOnly: true` 並用回 `params`；與 `skipPermissions: true` 並用仍擋 |
+| 內建 5 個 agy 條目 | 皆帶 `readOnly: true`（**行為變更**；修前只帶 `skipPermissions: false`，工作區內寫入照樣落地、只擋工作區外）；被擋時 `ok: true` 與非空說明文字（不同於工作區外被自動拒絕之空輸出），判被擋看檔案是否落地 |
+| 遞補層之條目層 `params` 失敗 | 另涵蓋 `readOnly` 給了而非布林，於發 `try` 之前判，不發 `try`、`onUsage` 不入帳（`SAFE_SPEC` 新增之列） |
+| 條目表 | 全表 **36 條**（新增 `oc:opencode/hy4-flash-free`；antigravity 仍 5 條） |
+| 未實測 | Claude 兩個 agy 條目之 `readOnly`；`--settings` 之最低 agy 版本（舊版不認時 agy 自身回旗標錯誤而失敗，不會靜默放行寫入）；`extraArgs` 與 `readOnly` 各給 `--settings` 時之合併語意（故以 `params` 拒絕） |
+| 原有「`skipPermissions: false` 只擋工作區外」之敘述 | 仍成立（直接呼叫 `readOnly` 預設 `false`）；改的是**真防寫用 `readOnly`**，審計寫報告檔者用 `skipPermissions: true` 且不給 `readOnly` |
+
+2026-11-23 對照（1.0.110）：以 `w-dispatch-ai` **1.0.110** 之原始碼（`src/readSafeOpt.mjs`、`src/dispatchAntigravity.mjs`、`src/runExecCli.mjs`、`src/dispatchAiFallback.mjs`）與 README 行為變更紀錄第 87、88 條核對（**未實際呼叫 agy**）。固定旗標順序與自用鍵不變；**變的是給了無效值之處置再收嚴到影響計費之 `model`／`effort` 與 `env` 各變數之值**——使用端若依賴「無效即退回預設」或「`env` 值為 `null`／數字會被轉成字串」須改為不給該欄或給有效值（要移除 `env` 變數就給 `undefined`）：
+
+| 項目 | 1.0.110 之行為（修前） |
+|---|---|
+| `model`、`effort` | 給了而非原始非空字串回 `params`、不起子程序（修前整段 `--model`／`--effort` 不出現、改用 agy 預設模型與檔位）；未給與 `''` 照舊不帶旗標 |
+| `env` 各變數之值 | 須為字串：`null`、數字、布林、物件、陣列、包裝物件、函數、`Symbol`、`BigInt` 回 `params`、於 stdin 路徑之 `agy --version` 探測之前判（修前被 Node 轉成字面字串，`Symbol` 使 spawn 拋錯）；**`undefined`（移除該變數）與 `''` 合法** |
+| 遞補層之條目層 `params` 失敗 | 另涵蓋 `model`／`effort` 給了而無效與 `env` 資料屬性之值非字串，於發 `try` 之前判，不發 `try`、`onUsage` 不入帳（`SAFE_SPEC` 新增之列） |
+| 仍維持「給了無效視為未給」者 | `promptVia`、`printTimeout`、`maxRetries`、`timeoutMs`、`extraArgs`、`spawnGate` 等不改變計費之 opt |
+
+2026-11-23 對照：以 `w-dispatch-ai` **1.0.109** 之原始碼（`src/dispatchAntigravity.mjs`、`src/readSafeOpt.mjs`、`src/castTimerMs.mjs`、`src/castCountOr.mjs`、`src/gateHints.mjs`、`src/runExecCli.mjs`、`src/cliSpawnGate.mjs`）與 README 行為變更紀錄第 73、79、82、83、86 條核對（**未實際呼叫 agy**；agy 版本、型錄與 `/effort` 仍依 2026-11-13 於 1.5.7 之實查，未重驗）。固定旗標順序與九個自用鍵（`exe`／`model`／`effort`／`skipPermissions`／`printTimeout`／`addDirs`／`extraArgs`／`input`／`promptVia`）不變；**更正 2026-11-13 查核表之「已知與 1.0.92 不符待另案更正」**（`timeoutMs` 無效值改用預設、`--print-timeout` 推導不再封頂，已於〈逾時分層〉與〈轉接器契約〉更正），並補 1.0.109 之變動——使用端若依賴「無效即退回預設」須改為不給該欄：
+
+| 項目 | 現行行為（修前） |
+|---|---|
+| `timeoutMs` | 1.0.92 起：1～2147483647 之整數才採用，其餘（超過上限、`Infinity`、`'0x10'`、小數、包裝物件）用預設 300000，不夾上限（修前超過上限者 CLI 類被 `execCli` 改用其自有之 120000、REST 類被 Node 視為 1 毫秒） |
+| `--print-timeout` 推導 | `floor(timeoutMs / 1000) + 30` 秒，不另行封頂；`timeoutMs` 無效而用預設時為 `330s`（修前超過上限者得 `2147513s`） |
+| `skipPermissions` | 給了非布林回 `params`（修前退回 `true`，即關掉權限閘門） |
+| `addDirs` | 給了非陣列、不可讀、元素數逾 10000、或非空而元素全無效者回 `params`（修前退回 `[cwd]`，放寬可視範圍）；`[]` 合法（不揭露任何目錄） |
+| `exe`、`cwd` | 給了而非非空字串（含 `''`）回 `params`（修前退回 PATH 上之 `agy`／目前目錄） |
+| `env` | 給了而非一般物件（含字串、數字、陣列、`Map`、函數、不可讀者）回 `params`，於 stdin 路徑之 `agy --version` 探測之前判（修前非物件視為未給、子程序繼承 `process.env`） |
+| `maxRetries` | 0～4294967295 之整數或十進位數字字串才採用，`Infinity`、`'0x10'`、小數、超過上限視為未給＝0（修前 `Infinity` 令驗證不過者近乎無限重試） |
+| 遞補層 `shouldStop`／`minAttemptMs`／守門期限 | 與呼叫端 `spawnGate` 物件之同名鍵以「或」／「取較大者」合併；有期限時探針與排鎖等候受期限約束（見〈逾時分層〉選項表） |
+| 遞補層之條目層 `params` 失敗 | 於發 `try` 之前判，不發 `try`、`onUsage` 不入帳 |
+| `providers.mjs` | agy 條目仍 5 條（`agy:gemini-3.8-flash-high`、`agy:gemini-4-hydrogen-high`、`agy:gemini-4-argon-high`、`agy:claude-sonnet-5-5-high`、`agy:claude-opus-5-5-high`）；內建 providers 當時為 35 條（現況見 2026-11-30 對照） |
 
 2026-11-13 查核：本機 agy **1.5.7**；技能根實裝 `w-dispatch-ai` **1.0.90**（npm 最新 1.0.92，技能根尚未升到該版；呼叫以 1.0.90 之 `dispatchAntigravity()` 進行，其固定旗標自 1.0.17 起未變）；條目依 1.0.92 原始碼 `src/providers.mjs` 與 README〈agy「防寫」之邊界〉段核對：
 

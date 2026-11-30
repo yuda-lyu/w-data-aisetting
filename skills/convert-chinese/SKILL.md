@@ -137,10 +137,6 @@ $ node convert_chinese.mjs --text "简体中文"
 
 非 `--json` 模式下：成功時純文字輸出至 stdout，錯誤訊息輸出至 stderr 並 `exit 1`。
 
-## 重試與超時
-
-opencc-js 是純本地字典查表，不涉及網路 I/O，**不需要重試或超時機制**。
-
 ## 安全設計
 
 - `--output` 寫檔路徑經 `_WIN_RESERVED_RE` 防護，禁止寫入 Windows 保留裝置名（`nul`、`con`、`prn`、`aux`、`com1-9`、`lpt1-9`）

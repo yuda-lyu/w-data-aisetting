@@ -7,7 +7,7 @@ description: |
 
 # role-command-windows — Windows 之指令、路徑、程序與大量檔案操作
 
-全域設定只留觸發與必記原則,細節與殷鑑在此;§7 之實測紀錄在 `references/node-child-process.md`.
+全域設定只留觸發與必記原則,細節與殷鑑在此;§7 之實測紀錄在 `references/node-child-process.md`;§2.6、§4、§7.4、§8 之實測細節(環境、次數、耗時)在 `references/measurements.md`.
 
 ## 依任務找章節
 
@@ -66,12 +66,12 @@ Git Bash 下以 `grep` 判 CR 不可靠(2026-11-23 本庫實測,GNU grep 3.0;提
 
 ### 2.6 原子寫入(暫存檔＋改名取代):目標被他行程開著即 EPERM
 
-為防寫到一半中斷而留半截檔,常以「寫同夾暫存檔 → 改名取代正式檔」寫入.Windows 上**目標檔只要被任何其他行程開著(即使只是讀取)**,改名取代即失敗(`EPERM`,`syscall: rename`;同步與非同步皆然),目標維持舊內容;同樣情形下**就地覆寫(`writeFileSync(目標)`)與 `copyFileSync` 會成功**(但不具原子性).實測(2026-11-29,Windows 11 Pro 10.0.26300,Node v24.22.1,NTFS;只用內建 `fs`;提案端與本庫各一次):另一個 node 行程以 `fs.openSync(目標, 'r')`(提案端另測 `fs.createReadStream`,結果相同)持檔 1.5 秒,其間各試一次:`writeFileSync(暫存)`＋`renameSync`(提案端另測 `fs.promises.rename`)→ `EPERM (rename)`、目標為舊內容、暫存檔留下;`writeFileSync(目標)`、`copyFileSync` → 成功、目標為新內容.持有者為其他程式(防毒、備份、下載串流之伺服器)之方式未逐一實測.
+為防寫到一半中斷而留半截檔,常以「寫同夾暫存檔 → 改名取代正式檔」寫入.Windows 上**目標檔只要被任何其他行程開著(即使只是讀取)**,改名取代即失敗(`EPERM`,`syscall: rename`;同步與非同步皆然),目標維持舊內容;同樣情形下**就地覆寫(`writeFileSync(目標)`)與 `copyFileSync` 會成功**(但不具原子性).實測:另一行程持檔期間,`writeFileSync(暫存)`＋`renameSync` 得 `EPERM (rename)`、目標維持舊內容、暫存檔留下;`writeFileSync(目標)`、`copyFileSync` 成功、目標為新內容(環境與測法見 [references/measurements.md](references/measurements.md) §1).持有者為其他程式(防毒、備份、下載串流之伺服器)之方式未逐一實測.
 
-- 失敗是安全的(舊內容完整),故原子寫入之呼叫端:①遇 `EPERM`／`EBUSY`／`EACCES` **有上限地重試**(間隔遞增),重試總時長依讀取端之持有時間決定,不只數百毫秒(提案端之包裝重試 3 次約 330 ms 即用盡);graceful-fs 之 Windows 改名重試依其原始碼只在目標不存在時進行,取代既存目標時不重試,不能代替此處之重試(讀原始碼所得,本機未實測);②重試用盡即拋錯(或回報失敗),由上層之「下一輪重試」接手,**不得靜默改回就地覆寫**(會失去原子性,讀取端可能讀到半截檔);③暫存檔於任何失敗路徑都要清除(上述實測之暫存檔即留下).
+- 失敗是安全的(舊內容完整),故原子寫入之呼叫端:①遇 `EPERM`／`EBUSY`／`EACCES` **有上限地重試**(間隔遞增),重試總時長依讀取端之持有時間決定,不只數百毫秒;graceful-fs 之 Windows 改名重試依其原始碼只在目標不存在時進行,取代既存目標時不重試,不能代替此處之重試(讀原始碼所得,本機未實測);②重試用盡即拋錯(或回報失敗),由上層之「下一輪重試」接手,**不得靜默改回就地覆寫**(會失去原子性,讀取端可能讀到半截檔);③暫存檔於任何失敗路徑都要清除(上述實測之暫存檔即留下).
 - 讀取端長時間持有之目標(下載 API 以串流送出之大檔、備份壓縮之來源、被持續 tail 之日誌):另評估寫入時機或改寫至新檔名(以指標檔或版本號切換),不靠重試.
 - 測試:原子寫入之測試須含「目標被另一行程開著時」之案(以子行程 `openSync` 持檔;確認重試、最終拋錯、目標維持舊內容、無暫存殘留);只在無人讀取時測,全綠也看不到此行為.
-- **改名之目標為資料夾、連結或硬連結時**(實測 2026-11-30,同上環境;另一個 node 行程以 `openSync` 持檔):rename 資料夾至既存之資料夾(空或非空)、rename 檔案至既存之資料夾 → `EPERM`;**rename 資料夾至既存之檔案 → 成功(該檔被取代)**;rename 檔案或資料夾至 junction、`copyFileSync(…, COPYFILE_EXCL)` 至 junction → `EPERM`(不是 `EEXIST`);rename 檔案至自身之硬連結 → 成功且原名消失(POSIX 為不做事);內有被開著之檔之資料夾 rename → `EPERM`,而 `rmSync` 遞迴刪除照樣成功(junction 之指向不變);只改大小寫之 rename 成功.故:①`EPERM` 同時代表「占用」與「目標種類不合」,**重試前先判目標種類**(不存在／一般檔／實體資料夾／連結;不跟進連結),種類不合即失敗,不重試至用盡;②以資料夾取代資料夾須先把舊者改名移開再改名就位,失敗時移回;舊者內有開著之檔時移開即 `EPERM`(屬占用,可重試);③同一檔(同一目錄項之他寫法、硬連結)須事先以 `lstat` 之 `dev`／`ino`(bigint)判出;④暫存檔以 `COPYFILE_EXCL` 或 `wx` 排他建立,清除時只刪本次建立者.
+- **改名之目標為資料夾、連結或硬連結時**(實測結論:`EPERM` 不只代表占用——rename 至既存之資料夾、至 junction 皆回 `EPERM`,而 rename 資料夾至既存之檔案反而成功〔該檔被取代〕,rename 檔案至自身之硬連結成功且原名消失;逐項結果與測法見 [references/measurements.md](references/measurements.md) §1).故:①`EPERM` 同時代表「占用」與「目標種類不合」,**重試前先判目標種類**(不存在／一般檔／實體資料夾／連結;不跟進連結),種類不合即失敗,不重試至用盡;②以資料夾取代資料夾須先把舊者改名移開再改名就位,失敗時移回;舊者內有開著之檔時移開即 `EPERM`(屬占用,可重試);③同一檔(同一目錄項之他寫法、硬連結)須事先以 `lstat` 之 `dev`／`ino`(bigint)判出;④暫存檔以 `COPYFILE_EXCL` 或 `wx` 排他建立,清除時只刪本次建立者.
 - 與 §4 之區別:§4 為「刪除進行中對同名路徑之操作」(鎖檔之 `unlink`／`link`)與「刪除被外部程式開著之檔」;本節為「改名取代至被開著之檔」.皆回 `EPERM`(或 `EBUSY`),成因不同,處置皆為有上限之重試.
 - **典型錯誤形狀**:把寫檔改為原子寫入以防中斷留半截檔,測試全綠;上線後目標檔被讀取端開著之瞬間寫入,改名失敗拋錯——「就地覆寫時從不失敗」之處開始偶發錯誤,被誤當成權限或鎖檔問題排查;讀取端長時間持有之大檔則連續數輪失敗.
 
@@ -88,8 +88,8 @@ kill 與 rm 皆**不保證成功**,執行後必回頭驗證,不可假設已成�
 
 - **殺程序**:taskkill 後再 `netstat`/`tasklist` 確認該 PID **已消失,埠已釋放**.用埠號抓 PID 只殺得到「當下在監聽」者——卡住/未監聽之舊實例會漏殺.
 - **刪檔/資料夾**:`rm -rf` 後以 `[ -d 夾 ]`/`ls` 確認**真的沒了**(rm 可能因鎖定/權限靜默失敗;Windows 下數萬檔以上之刪法見 §6).
-- **刪除被外部程式開著之檔**(防毒、索引、檢視器):Windows 上刪除失敗,**錯誤碼隨 API 而異**——實測(2026-11-30,Windows 11 Pro 10.0.26300,Node v24.22.1;另一行程以 CPython `open()` 持檔 1.5 秒):`fs.unlinkSync` 與 `fs.promises.unlink` 得 `EBUSY`(立即),`fs.rmSync(fp, { force: true })` 得 `EPERM`(約 100 ms 後拋出,檔仍在;提案端重測相同).**此約 100 ms 為 `rmSync` 失敗時之內層等待(`retryDelay` 預設 100),`maxRetries: 0` 亦然**——自行重試者須明傳 `maxRetries: 0, retryDelay: 0`,否則等待有兩個擁有者(本庫實測 114 ms → 0.3 ms).故 `EPERM`、`EBUSY`(另 `EACCES`)**皆視為占用而有界重試**,只認 `EBUSY` 者在 Windows 上常從不重試.`force` 只吞「不存在」,照樣拋出.Node 文件稱 `rmSync` 之 `maxRetries`(預設 0)於非 recursive 時忽略,實作對單一檔案亦重試(同上實測:`maxRetries: 10, retryDelay: 200` 約 2 秒後刪除成功)——**文件與實作不一致,不依賴**;刪除之重試改經專案或 wsemi 之統一包裝(占用類有界退避重試,總預算依外部程式之持有時間定;不存在視為成功;其餘碼立即失敗).以前綴(如 `_dl_`)清暫存檔者另防同名資料夾(`rmSync` 非 recursive 對資料夾得 `ERR_FS_EISDIR`).**模擬**:Node 自身之 `openSync`(一般旗標)帶 `FILE_SHARE_DELETE`,以它持檔模擬不出(實測 `unlinkSync` 照樣成功);改以子行程 `fs.openSync(fp, fs.constants.O_RDONLY | 0x10000000)`(`UV_FS_O_EXLOCK`,不共用)持檔即可重現(實測 `unlinkSync` 得 `EBUSY`、`rmSync` 得 `EPERM`;2026-11-30 使用端與本庫各一次),或以他程式(如 CPython 之 `open()`)持檔.Windows 下對 memory-mapped 檔(如 LMDB `.mdb`)之 rm 會移除目錄名,但**行程仍持有舊檔映射**,存活之舊程序會無聲**續用舊資料**(假象「刪了,重建了」).
-- **檔案刪除進行中,對同名路徑之操作**:Windows 上一個行程正在刪除某檔時,另一行程對同名路徑做 `unlink`、`link`、`stat` 等,可能回 `EPERM`(亦有 `EBUSY`)而非 `ENOENT`／`EEXIST`.實作鎖檔(建立與接手殘留鎖)者須把 `EPERM`、`EBUSY` 與 `EEXIST` **同視為占用而重試**(重試有上限與期限),不得直接拋出原生訊息(訊息含絕對路徑).實測(本機,2026-11-19,Node v24.22.1,兩個行程同步開跑、各自 `unlink` 同一殘留鎖檔後隨即 `link` 同名檔):400 回合(800 次 `unlink`)得 `unlink` 之 `EPERM` 63 次;另一輪 600 回合(1200 次)得 55 次,對其重試 `unlink`,全數於 1 次(53 次)或 5 次以上(2 次)重試內得 `ok` 或 `ENOENT`,無一放棄(上限 2000 次);`link` 之 `EPERM` 與全部之 `EBUSY` 皆 0 次(提案端另觀察到 `link` 之 `EPERM`,25 回合 1 次,本機未重現;`stat` 本機未測).鎖之測試須含此類並行接手之案,見 skill[role-coder-for-test] §9.2.
+- **刪除被外部程式開著之檔**(防毒、索引、檢視器):Windows 上刪除失敗,**錯誤碼隨 API 而異**——實測(環境與耗時見 [references/measurements.md](references/measurements.md) §2):`fs.unlinkSync` 與 `fs.promises.unlink` 得 `EBUSY`,`fs.rmSync(fp, { force: true })` 得 `EPERM`(檔仍在).**`rmSync` 失敗時有內層等待(`retryDelay` 預設 100 ms,`maxRetries: 0` 亦然)**——自行重試者須明傳 `maxRetries: 0, retryDelay: 0`,否則等待有兩個擁有者.故 `EPERM`、`EBUSY`(另 `EACCES`)**皆視為占用而有界重試**,只認 `EBUSY` 者在 Windows 上常從不重試.`force` 只吞「不存在」,照樣拋出.Node 文件稱 `rmSync` 之 `maxRetries`(預設 0)於非 recursive 時忽略,實作對單一檔案亦重試(實測成立,見 [references/measurements.md](references/measurements.md) §2)——**文件與實作不一致,不依賴**;刪除之重試改經專案或 wsemi 之統一包裝(占用類有界退避重試,總預算依外部程式之持有時間定;不存在視為成功;其餘碼立即失敗).以前綴(如 `_dl_`)清暫存檔者另防同名資料夾(`rmSync` 非 recursive 對資料夾得 `ERR_FS_EISDIR`).**模擬**:Node 一般 `openSync` 帶 `FILE_SHARE_DELETE`,持檔模擬不出占用(實測 `unlinkSync` 照樣成功),須以不共用旗標持檔,寫法見 skill[role-coder-for-test] §9.2〈被外部程式占用時之刪除、改名之測試〉.Windows 下對 memory-mapped 檔(如 LMDB `.mdb`)之 rm 會移除目錄名,但**行程仍持有舊檔映射**,存活之舊程序會無聲**續用舊資料**(假象「刪了,重建了」).
+- **檔案刪除進行中,對同名路徑之操作**:Windows 上一個行程正在刪除某檔時,另一行程對同名路徑做 `unlink`、`link`、`stat` 等,可能回 `EPERM`(亦有 `EBUSY`)而非 `ENOENT`／`EEXIST`.實作鎖檔(建立與接手殘留鎖)者須把 `EPERM`、`EBUSY` 與 `EEXIST` **同視為占用而重試**(重試有上限與期限),不得直接拋出原生訊息(訊息含絕對路徑).實測:兩行程同步競爭同一殘留鎖檔時,`unlink` 會回 `EPERM`,對其重試後皆於上限內成功(`link` 之 `EPERM` 與全部之 `EBUSY` 本機未重現;`stat` 未測;回合數與次數見 [references/measurements.md](references/measurements.md) §2).鎖與標記之其餘設計規則見 skill[role-coder-for-validate] Step 6〈標記與鎖〉;鎖之測試須含此類並行接手之案,見 skill[role-coder-for-test] §9.2.
 - **重啟服務**:健康檢查(如 `curl → 200`/ping)**無法分辨新舊實例**——存活之舊實例照樣回應,據此判定「重啟成功」是假陽性.通用判準是**確認新行程確實是當前提供服務者**:`netstat -ano`/`lsof -i` 查監聽該埠之 PID,須等於**你本次啟動的行程 PID**(或至少舊 PID 已消失,且出現一個新監聽 PID);並檢查新行程之輸出/log **無綁定失敗**(埠被占用類錯誤,各語言字樣不一,如 `EADDRINUSE`/`address already in use`/`bind: 已使用`).否則新實例常因埠被舊實例占用而**啟動即失敗退出**,舊實例續服務舊狀態(現象:「重啟了但狀態沒變/吃到舊快取」).服務專屬的「已啟動」log 字樣屬各專案細節,記於該專案設定而非此處.
 
 ## 5. 以 node 起 Chromium:啟動經 w-playwright;背景 Chrome 程序回收
@@ -117,7 +117,7 @@ kill 與 rm 皆**不保證成功**,執行後必回頭驗證,不可假設已成�
 
 故回收之查詢**兩種映像名都要查**:只查 `chrome.exe` 時,預設無頭啟動者一筆也查不到(實測).Edge 通道(`msedge`)之映像名本次未實測,用之者另行查明.
 
-**回收三層**:①**啟動自掃**——常駐服務埠綁定成功後(證明無其他實例服役),查 `chrome.exe` 與 `chrome-headless-shell.exe` 之 ExecutablePath(**限定自家瀏覽器路徑**,避免誤殺使用者瀏覽器)且**父行程已死**者,樹狀殺(`w-process-status` 1.0.67 之 `WProcessStatus(映像名)` 各項含 `exe`、`ppid`、`parentAlive`;依其 README,只有 `parentAlive === false` 可視為父死,`null` 不算);系統 Chrome(`channel: 'chrome'`)即使用者日常瀏覽器之執行檔,只憑路徑與父死會殺到使用者的瀏覽器,另須核對命令列(取法見 §3)含本服務專屬之 `--user-data-dir`(以 `launchChromiumPersistent` 指定專屬目錄者可得),分不出歸屬者回報不殺;受管瀏覽器資料夾亦為同一使用者之各專案共用,同機另有經 Playwright 啟動者時同樣以命令列區分(`--remote-debugging-pipe` 為經 Playwright 啟動者共有,不能區分彼此);②**看門狗掃已停止(stopped)之瀏覽器**——卡死者用一般枚舉或年齡判準看不出來,須以 `WProcessStatus('chrome.exe')` 與 `WProcessStatus('chrome-headless-shell.exe')` 查 `status==='stopped'` 才找得到,交叉自家路徑(系統 Chrome 同①另核對命令列)後樹狀殺;③**關閉走 tree-kill**——用 `wsemi` 之 `execProcessKillPid`(Windows 內部即 `taskkill /pid X /T /F`),**不可用 `child.kill()`**(Windows 下等同 TerminateProcess 且只殺 node 本身).
+**回收三層**:①**啟動自掃**——常駐服務埠綁定成功後(證明無其他實例服役),查 `chrome.exe` 與 `chrome-headless-shell.exe` 之 ExecutablePath(**限定自家瀏覽器路徑**,避免誤殺使用者瀏覽器)且**父行程已死**者,樹狀殺(`w-process-status`(已對 1.0.73 核對,2026-11-30)之 `WProcessStatus(映像名)` 各項含 `exe`、`ppid`、`parentAlive`;依其 README,只有 `parentAlive === false` 可視為父死,`null` 不算);系統 Chrome(`channel: 'chrome'`)即使用者日常瀏覽器之執行檔,只憑路徑與父死會殺到使用者的瀏覽器,另須核對命令列(取法見 §3)含本服務專屬之 `--user-data-dir`(以 `launchChromiumPersistent` 指定專屬目錄者可得),分不出歸屬者回報不殺;受管瀏覽器資料夾亦為同一使用者之各專案共用,同機另有經 Playwright 啟動者時同樣以命令列區分(`--remote-debugging-pipe` 為經 Playwright 啟動者共有,不能區分彼此);②**看門狗掃已停止(stopped)之瀏覽器**——卡死者用一般枚舉或年齡判準看不出來,須以 `WProcessStatus('chrome.exe')` 與 `WProcessStatus('chrome-headless-shell.exe')` 查 `status==='stopped'` 才找得到,交叉自家路徑(系統 Chrome 同①另核對命令列)後樹狀殺;③**關閉走 tree-kill**——用 `wsemi` 之 `execProcessKillPid`(Windows 內部即 `taskkill /pid X /T /F`),**不可用 `child.kill()`**(Windows 下等同 TerminateProcess 且只殺 node 本身).
 
 **鐵則**:①殺 chrome 必殺 root 帶 `/T`,逐個殺 renderer 無效(孤兒主程序會立即補生);②判準用[歸屬(父死)+健康(stopped)],**絕不用年齡**——常駐瀏覽器持續有請求時合法活數天,年齡判準會週期性處決健康現任;③`HandleCount=0` 之終止中卡死殭屍任何工具都殺不掉(回報[查無執行中實例]),屬 OS 層狀態,殺掉 root 後不增生即可接受,重開機歸零.
 
@@ -259,8 +259,8 @@ MSYS_NO_PATHCONV=1 tasklist /v /fo csv /nh | node -p "new TextDecoder('big5').de
 
 **成因一:無視窗之行程被排到節能核心**.條件:Windows 11、混合架構 CPU(效能核心與節能核心並存)上,以脫離式(detached)起之無視窗 node 行程做長時間計算(多工作者),而全機 CPU 讀數不高.判讀指令、API 實測與結構見 `references/power-throttling.md`.
 
-- **現象**(使用端提案之觀察,同一台機器先後兩次、相隔約 7 週,皆實測;本機**未實測**——本機為虛擬機,8 個邏輯處理器之 `EfficiencyClass` 全為 0,無節能核心之區分):無視窗之背景行程被系統判為背景工作(節能排程,power throttling),其執行緒全數排到節能核心——各邏輯處理器之負載為節能核心滿載、效能核心幾乎閒置;工作者數多於節能核心數時擠在一起,速率降為少量工作者試跑時之約三分之一;全機 CPU 讀數只約 30%,看似有餘裕.
-- **解除之原理**:對該行程呼叫 `SetProcessInformation` 之 `ProcessPowerThrottling`(資訊類別 4),`ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED(0x1)`、`StateMask = 0`,由行程自管並關閉其節能排程.**只影響該行程之排程**,不改系統設定、不改計算結果,行程結束即失效.工作者為行程內之執行緒者設定該行程即可;工作者為子行程者須涵蓋整個行程樹(子行程之建立時間須晚於父行程,以防 PID 重用).實測(本機,2026-11-19):對自起之子行程設定 `Control=1、State=0` 回成功、回讀值相符,對排程之實際效果(由節能核心移到效能核心、速率回升)**未驗**.
+- **現象**(使用端提案之觀察,來歷見 [references/measurements.md](references/measurements.md) §4;本機**未實測**——本機無節能核心之區分,見 [references/power-throttling.md](references/power-throttling.md) §1):無視窗之背景行程被系統判為背景工作(節能排程,power throttling),其執行緒全數排到節能核心——各邏輯處理器之負載為節能核心滿載、效能核心幾乎閒置;工作者數多於節能核心數時擠在一起,速率降為少量工作者試跑時之約三分之一;全機 CPU 讀數只約 30%,看似有餘裕.
+- **解除之原理**:對該行程呼叫 `SetProcessInformation` 之 `ProcessPowerThrottling`(資訊類別 4),`ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED(0x1)`、`StateMask = 0`,由行程自管並關閉其節能排程.**只影響該行程之排程**,不改系統設定、不改計算結果,行程結束即失效.工作者為行程內之執行緒者設定該行程即可;工作者為子行程者須涵蓋整個行程樹(子行程之建立時間須晚於父行程,以防 PID 重用).實測:設定回成功、回讀值相符(細節見 [references/power-throttling.md](references/power-throttling.md) §3);對排程之實際效果(由節能核心移到效能核心、速率回升)**未驗**.
 - **是否採用由專案決定**:解除會提高對前景操作之負載;採用者於專案文件記明「起跑後須掛此設定」.本技能不附範例程式,依上列原理與 `references/power-throttling.md` 自寫.
 
 **成因二:程式自帶之節流因整機負載逾上限而暫停**(資源閘門、併發上限、退避).表現:整機 CPU 讀數高,該程式之行程於暫停期間 CPU 近 0,其紀錄之暫停次數持續增加.處置原則:
@@ -270,21 +270,15 @@ MSYS_NO_PATHCONV=1 tasklist /v /fo csv /nh | node -p "new TextDecoder('big5').de
 - 估時以「負載回落後尚需之可用時間」表達(即不含暫停之有效執行時間;何時回落未知者不給完成時刻),不以被暫停期間之速率外推成確定之完成時刻.
 - **典型錯誤形狀**(使用端提案之實遇):看各邏輯處理器負載平均即記為「非節能排程」而停止查因,並以當時速率外推完成時刻回報;實為程式自帶之資源閘門因他項工作使整機超過上限而反覆暫停,暫停次數早已記在其狀態檔.
 
-**估時(兩成因皆適用)**:以試跑外推長跑時間者,試跑之工作者數與行程形態(脫離式、無視窗、同樣之行程樹)須與長跑相同;不同形態之外推可低估數倍(提案端一例:依少量工作者之短時間試跑外推,與實際長跑之耗時落差近 3 倍).
+**估時(兩成因皆適用)**:以試跑外推長跑時間者,試跑之工作者數與行程形態(脫離式、無視窗、同樣之行程樹)須與長跑相同;不同形態之外推可低估數倍.
 
 ## 8. 量目錄大小:robocopy 列舉模式(`/L`),不用 Git Bash 之 `du`
 
 **觸發**:Windows 上量目錄之總位元組數或檔案數,目標可能含數萬檔(各類紀錄與快取目錄、`npm-cache`、`node_modules`、使用者目錄、`C:\ProgramData` 等).
 
-**why**:Git Bash 之 `du` 逐檔處理,實測約每檔 8 ms,兩萬檔級之目錄即逾 115 秒;robocopy `/L`(只列舉、不複製)量同一目錄只要數秒.原因**推測**為 `du` 對每個檔案各做一次 stat、robocopy 直接取列舉結果之大小,**未實測驗證**.
+**why**:Git Bash 之 `du` 逐檔處理,兩萬檔級之目錄即逾 115 秒;robocopy `/L`(只列舉、不複製)量同一目錄只要數秒(對照表見 [references/measurements.md](references/measurements.md) §3).原因**推測**為 `du` 對每個檔案各做一次 stat、robocopy 直接取列舉結果之大小,**未實測驗證**.
 
-| 對象(2026-11-13,一台 Windows 11 機器) | `timeout 115 du -sh` | robocopy `/L` |
-|---|---|---|
-| 20,195 檔、18,145 目錄之套件快取目錄 | 逾時(115.1 秒,無輸出) | 4.3 秒(重跑 1.5 秒) |
-| 466 檔之套件目錄 | 3.8 秒,2.0M | 0.03 秒,1,033,496 位元組 |
-| 438 檔之套件目錄 | 3.5 秒,978K | 0.03 秒,282,322 位元組 |
-| 21,532 檔之 `node_modules` | 未測 | 1.1 秒,340,218,651 位元組 |
-| `C:\ProgramData`(84,454 檔) | 未測 | 29~65 秒,失敗 236,離開碼 9 |
+實測對照(一台 Windows 11 機器):兩萬檔級目錄 `du -sh` 逾 115 秒對 robocopy `/L` 約 4 秒,小目錄兩者皆數秒內;逐項數字見 [references/measurements.md](references/measurements.md) §3.
 
 **指令**(Git Bash 內一行,須前置 `MSYS_NO_PATHCONV=1`):
 
@@ -339,11 +333,11 @@ let dirSize = (src, dst = './tmp/__null__') => new Promise((resolve, reject) => 
 ```
 
 **失敗欄與離開碼**:
-- 失敗 >0 表示該數目之目錄無權限列舉,其內容未計入,**總位元組偏低**,回報時須一併列出並註明[至少].實測 `C:\ProgramData` 失敗 236、離開碼 9;以 node 遞迴 `readdirSync` 列舉同一目錄,`EPERM` 之目錄數同為 236.離開碼 ≥8 時摘要表仍照常輸出,與 §6(4) 之判讀一致.
+- 失敗 >0 表示該數目之目錄無權限列舉,其內容未計入,**總位元組偏低**,回報時須一併列出並註明[至少].實測:失敗欄與以 node 遞迴 `readdirSync` 列舉同一目錄得之 `EPERM` 目錄數相同(數字見 [references/measurements.md](references/measurements.md) §3).離開碼 ≥8 時摘要表仍照常輸出,與 §6(4) 之判讀一致.
 - `/L` 模式下 stdout **不含逐筆錯誤行**(實測 0 行含 `0x000000nn`,目錄列之類別亦無失敗標記),只能得知數量;要定位哪些目錄失敗時改以 node 遞迴 `readdirSync` 並攔例外.
 - 來源不存在時離開碼 16、無摘要表,解析須對[找不到三列]報錯,不可回 0.
 
-**與 `du` 數字之差異**:robocopy 之位元組為檔案內容之實際大小;`du` 本機實測皆較大(例:同一 466 檔目錄 2.0M 對 1,033,496 位元組),**推測**為磁碟配置大小,未另行驗證.兩者不可混比,量測結果註明用哪一種.
+**與 `du` 數字之差異**:robocopy 之位元組為檔案內容之實際大小;`du` 本機實測皆較大,**推測**為磁碟配置大小,未另行驗證.兩者不可混比,量測結果註明用哪一種.
 
 **何時仍可用 `du`**:跨平台之腳本(Linux/macOS 一律 `du`);Windows 上約千檔以內之小目錄(實測 466 檔 3.8 秒),仍加 `timeout`.萬檔以上一律 robocopy;預估逾 2 分鐘者(如整顆磁碟)依全域設定 §8.5 背景執行.量一批子目錄時逐一量即可(單一目錄實測 1~65 秒);並行 robocopy 未實測,勿同時起多支掃整顆磁碟.
 

@@ -34,7 +34,7 @@
 
 | 契約 | 本專案實名 / 模式（括號內為套件模組與選項） | 偏離與依據 |
 |---|---|---|
-| C1 launch wrapper | `launchBrowser()`；旗標組：六旗標 / 四旗標（列出） | 例：四旗標含 `--font-render-hinting=none`，依據＝本專案 2026-xx 字形重畫症狀；尚未升級六旗標因需全量重產 |
+| C1 launch wrapper | `launchBrowser()`；旗標組：取自 w-package-tools-e2e 之 `chromiumLaunchArgs`（項目數以套件為準，SKILL.md §8.4）/ 專案自訂（列出與套件之差異） | 例：專案另加 `--font-render-hinting=none`，依據＝本專案 2026-xx 字形重畫症狀；尚未改用套件現行旗標組因需全量重產 |
 | C2 server lifecycle | `startServersOnce({ backendOnly })` / `cleanup()`；root `after` + 直跑顯式 cleanup | |
 | C3 換設定重啟 | `restartBackend(path, envOverride)` / `genTempSettings(overrides)` → `test/_tmp/settings-e2e-*.json`（cleanup 刪除；絕不放 `./tmp/`） | |
 | C4 DB 重置 | `resetToBaseSeed()`（直接 DB）/ `resetDb(browser, seed)`（throwaway page）/ 快照複製（快照位置；快照不含之實體檔清單見〈全量執行與臨時實例〉） | |

@@ -11,11 +11,33 @@
 //  [依賴] skills/.npmrc 須存在且除註解外只有一行 registry=<http(s) 網址>(不得含權杖等其他設定);
 //         skills/package.json 之自有套件(wsemi、w-*)寫 ^x.y.z、外部套件寫確切版本 x.y.z(外部經檢查才升版, ^ 會讓各台 npm update 未經檢查即升)
 //  [公開] 本 repo 為 GitHub 公開庫: 追蹤檔(含未忽略之新檔)不得含金鑰樣式; 內網 IPv4(127.0.0.1、0.0.0.0 除外)只可出現於 CLAUDE_global.md 與 skills/.npmrc 之 registry 一行
+//  [同步區塊] 同名 <!-- sync-block:名 --> 區塊在各成員技能之 SKILL.md 須逐字相同(內容去行尾空白與首尾空行後比 sha256; 成員與區塊名設於 SYNC_BLOCKS;
+//         成員資料夾不存在、缺區塊、同名多組、標記不成對、內容不一致、非成員或未列於設定之區塊名,皆為錯誤)
+//  [工具] 技能內指令(圍欄程式碼區塊或行內程式碼之指令位置)用到本機沒有之工具(MISSING_TOOLS: jq、rg)則提示; 同段已寫「若有／本機未必有」、
+//         同行寫「改用／替代」、或路徑列於 MISSING_TOOL_ALLOW(如 dispatch-codex 之 rg)者不報
 //結果: 第一行為 CHECK-SKILLS errors=<n> warnings=<m>; 有錯誤離開碼 1, 只有提示離開碼 0
 import fs from 'fs'
 import path from 'path'
+import { createHash } from 'crypto'
 import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
+
+//同步區塊: 同名區塊在各成員技能之 SKILL.md 須逐字相同(三份 officecli 技能之共同段落,使用者 2026-11-30 裁示指定一份為準、逐字同步)
+//  標記(獨立成行,圍欄程式碼區塊內者不算): <!-- sync-block:名 --> 開始, <!-- /sync-block:名 --> 結束; 清單之第一個成員為比對基準
+const SYNC_BLOCKS = {
+    'officecli-install': ['role-operator-docx', 'role-operator-pptx', 'role-operator-xlsx'],
+    'officecli-engine': ['role-operator-docx', 'role-operator-pptx', 'role-operator-xlsx'],
+}
+
+//本機沒有之工具(技能內之指令不得依賴; 已明寫替代或「若有」者排除)
+const MISSING_TOOLS = [
+    { name: 'jq', alt: '以 node 解析 JSON' },
+    { name: 'rg', alt: 'Grep 工具或 git grep' },
+]
+//例外: 指令在他處環境執行者(依路徑)
+const MISSING_TOOL_ALLOW = [
+    { tool: 'rg', re: /^skills\/dispatch-codex\//, why: 'Codex 沙箱自帶 rg,指令在 Codex 內執行' },
+]
 
 let quiet = process.argv.includes('--quiet')
 let root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -78,6 +100,95 @@ let parseFrontmatter = (txt) => {
     return fm
 }
 
+//markFences, 回傳每行所屬之圍欄程式碼區塊編號(0 為不在圍欄內; 含圍欄行本身; 未結束之圍欄延伸至檔尾)
+let markFences = (lines) => {
+    let ids = new Array(lines.length).fill(0)
+    let open = null
+    let k = 0
+    for (let i = 0; i < lines.length; i++) {
+        let m = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(lines[i])
+        if (open) {
+            ids[i] = k
+            if (m && m[1][0] === open.ch && m[1].length >= open.len && m[2].trim() === '') {
+                open = null
+            }
+        }
+        else if (m && !(m[1][0] === '`' && m[2].includes('`'))) {
+            k++
+            open = { ch: m[1][0], len: m[1].length }
+            ids[i] = k
+        }
+    }
+    return ids
+}
+
+//parseSyncBlocks, 解析一份 SKILL.md 之同步區塊標記(獨立成行者; 圍欄程式碼區塊內者略過)
+//  回傳 { first: Map(名→首見行), blocks: Map(名→[{ begin, end, lines }]), problems: [{ name, line, msg }] }; begin/end 為標記行號(1 起算), lines 為兩標記之間之行
+let reSyncBegin = /^[ \t]*<!--[ \t]*sync-block:([^\s>]+?)[ \t]*-->[ \t]*$/
+let reSyncEnd = /^[ \t]*<!--[ \t]*\/sync-block:([^\s>]+?)[ \t]*-->[ \t]*$/
+let parseSyncBlocks = (txt) => {
+    let lines = txt.replace(/^﻿/, '').split(/\r?\n/)
+    let ids = markFences(lines)
+    let first = new Map()
+    let blocks = new Map()
+    let problems = []
+    let open = null
+    for (let i = 0; i < lines.length; i++) {
+        if (ids[i] > 0) {
+            continue
+        }
+        let mb = reSyncBegin.exec(lines[i])
+        let me = mb ? null : reSyncEnd.exec(lines[i])
+        if (!mb && !me) {
+            continue
+        }
+        let name = (mb || me)[1]
+        if (!first.has(name)) {
+            first.set(name, i + 1)
+        }
+        if (mb) {
+            if (open) {
+                problems.push({ name: open.name, line: open.line, msg: `開始標記(第 ${open.line} 行)之後未見結束標記,即遇第 ${i + 1} 行之開始標記 ${name}(標記不成對;不支援巢狀)` })
+            }
+            open = { name, line: i + 1 }
+        }
+        else if (!open) {
+            problems.push({ name, line: i + 1, msg: `第 ${i + 1} 行之結束標記沒有對應之開始標記(標記不成對)` })
+        }
+        else if (open.name !== name) {
+            problems.push({ name: open.name, line: open.line, msg: `開始標記(第 ${open.line} 行)與第 ${i + 1} 行之結束標記名稱不符(結束標記為 ${name};標記不成對)` })
+            problems.push({ name, line: i + 1, msg: `第 ${i + 1} 行之結束標記與第 ${open.line} 行之開始標記(${open.name})名稱不符(標記不成對)` })
+            open = null
+        }
+        else {
+            if (!blocks.has(name)) {
+                blocks.set(name, [])
+            }
+            blocks.get(name).push({ begin: open.line, end: i + 1, lines: lines.slice(open.line, i) })
+            open = null
+        }
+    }
+    if (open) {
+        problems.push({ name: open.name, line: open.line, msg: `開始標記(第 ${open.line} 行)直到檔尾都沒有結束標記(標記不成對)` })
+    }
+    return { first, blocks, problems }
+}
+
+//normSyncBlock, 區塊內容正規化: CRLF 已於切行時去除, 去每行行尾空白, 去首尾空行; fileLine0 為正規化後第一行在檔內之行號
+let normSyncBlock = (b) => {
+    let ls = b.lines.map((s) => s.replace(/\s+$/, ''))
+    let a = 0
+    let z = ls.length
+    while (a < z && ls[a] === '') {
+        a++
+    }
+    while (z > a && ls[z - 1] === '') {
+        z--
+    }
+    ls = ls.slice(a, z)
+    return { lines: ls, fileLine0: b.begin + 1 + a, hash: createHash('sha256').update(ls.join('\n')).digest('hex') }
+}
+
 //skills
 let skillNames = new Set()
 let dirs = fs.readdirSync(fdSkills, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== 'node_modules')
@@ -115,6 +226,89 @@ for (let d of dirs) {
     }
 }
 
+//同步區塊(SYNC_BLOCKS): 各成員 SKILL.md 之同名區塊逐字相同; 只掃 skills/<技能>/SKILL.md
+let syncParsed = new Map()
+for (let d of dirs) {
+    let fpSkill = path.join(fdSkills, d.name, 'SKILL.md')
+    if (fs.existsSync(fpSkill)) {
+        syncParsed.set(d.name, parseSyncBlocks(fs.readFileSync(fpSkill, 'utf8')))
+    }
+}
+let fpSync = (skill) => `skills/${skill}/SKILL.md`
+//④ 非成員之 SKILL.md 出現設定中之區塊名, 或任何 SKILL.md 出現未列於設定之區塊名(避免漏設)
+for (let [skill, ps] of syncParsed) {
+    for (let [name, line] of ps.first) {
+        if (!Object.hasOwn(SYNC_BLOCKS, name)) {
+            err(`${fpSync(skill)}:${line}`, `同步區塊名 ${name} 未列於 check-skills.mjs 之 SYNC_BLOCKS(新增同步區塊須先設定其成員技能)`)
+        }
+        else if (!SYNC_BLOCKS[name].includes(skill)) {
+            err(`${fpSync(skill)}:${line}`, `同步區塊 ${name} 出現於非成員技能 ${skill}(設定之成員: ${SYNC_BLOCKS[name].join('、')};確要加入請先更新 SYNC_BLOCKS)`)
+        }
+    }
+}
+//showAt, 取相異處附近至多 60 字(相異欄在 40 之後則從其前 20 字起)
+let showAt = (s, col) => {
+    if (s === undefined) {
+        return '(此處已無行)'
+    }
+    let st = col > 40 ? col - 20 : 0
+    return `「${st > 0 ? '…' : ''}${s.slice(st, st + 60)}」`
+}
+for (let [name, members] of Object.entries(SYNC_BLOCKS)) {
+    let valid = []
+    for (let skill of members) {
+        //① 成員技能資料夾須存在
+        if (!dirs.some((d) => d.name === skill)) {
+            err(`skills/${skill}`, `同步區塊 ${name}: 設定之成員技能資料夾不存在(SYNC_BLOCKS 與 skills/ 不一致)`)
+            continue
+        }
+        let ps = syncParsed.get(skill)
+        if (!ps) {
+            err(`skills/${skill}`, `同步區塊 ${name}: 成員技能缺 SKILL.md,無法含此區塊`)
+            continue
+        }
+        //② 缺區塊、同名多組、標記不成對
+        let probs = ps.problems.filter((p) => p.name === name)
+        for (let p of probs) {
+            err(`${fpSync(skill)}:${p.line}`, `同步區塊 ${name}: ${p.msg}`)
+        }
+        let bs = ps.blocks.get(name) || []
+        if (bs.length > 1) {
+            err(`${fpSync(skill)}:${bs[1].begin}`, `同步區塊 ${name}: ${skill} 出現 ${bs.length} 組(開始標記在第 ${bs.map((b) => b.begin).join('、')} 行),每個成員只可有一組`)
+        }
+        else if (bs.length === 0 && probs.length === 0) {
+            err(fpSync(skill), `同步區塊 ${name}: ${skill} 缺此區塊(須含 <!-- sync-block:${name} --> 與 <!-- /sync-block:${name} -->)`)
+        }
+        else if (bs.length === 1 && probs.length === 0) {
+            valid.push({ skill, ...normSyncBlock(bs[0]) })
+        }
+    }
+    //③ 內容逐字相同(正規化後比 sha256), 以第一個有效成員為基準
+    if (valid.length > 1) {
+        let ref = valid[0]
+        let hashes = valid.map((v) => `${v.skill}=${v.hash.slice(0, 8)}`).join(' ')
+        for (let v of valid.slice(1)) {
+            if (v.hash === ref.hash) {
+                continue
+            }
+            let n = Math.max(v.lines.length, ref.lines.length)
+            let i = 0
+            while (i < n && v.lines[i] === ref.lines[i]) {
+                i++
+            }
+            let a = v.lines[i]
+            let b = ref.lines[i]
+            let col = 0
+            if (a !== undefined && b !== undefined) {
+                while (col < Math.min(a.length, b.length) && a[col] === b[col]) {
+                    col++
+                }
+            }
+            err(`${fpSync(v.skill)}:${v.fileLine0 + i}`, `同步區塊 ${name}: ${v.skill} 與基準 ${ref.skill} 內容不一致(雜湊前 8 碼 ${hashes});第一個相異處在區塊內第 ${i + 1} 行(相對區塊內容,已去首尾空行;本檔第 ${v.fileLine0 + i} 行): 本檔 ${showAt(a, col)} vs 基準 ${showAt(b, col)}`)
+        }
+    }
+}
+
 //mdFiles, 技能內全部 .md 與全域設定原稿
 let mdFiles = listMd(fdSkills)
 let fpGlobal = path.join(root, 'CLAUDE_global.md')
@@ -149,6 +343,72 @@ for (let fp of [...mdFiles, fpGlobal]) {
             err(rel(fp), `引用之技能不存在: skill[${m[1]}]`)
         }
     }
+}
+
+//用到本機沒有之工具(MISSING_TOOLS): 圍欄程式碼區塊內之行, 或行內程式碼(單反引號)之內容, 工具名位於指令位置者
+//  不報: (a) 同一行或同一段落(連續非空行; 圍欄區塊則含其前一個非空段落)寫明本機無或條件式(「若有／未必有／本機無／沒有 <名>」「<名> 不存在／未安裝／若有」);
+//        (b) 同一行含「改用」或「替代」; (c) 路徑符合 MISSING_TOOL_ALLOW
+let escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+let toolRules = MISSING_TOOLS.map((t) => {
+    let n = escRe(t.name)
+    return {
+        ...t,
+        reCmd: new RegExp(`(?:^\\s*|[|;&(]\\s*|\\$\\(\\s*|^\\s*\\$\\s+)${n}(?=\\s|$)`),
+        reCond: [
+            new RegExp(`(?:若有|未必有|本機無|本機沒有|預設無|沒有|缺|無)\\s*\`?${n}\\b`),
+            new RegExp(`\`?${n}\`?\\s*(?:不存在|未安裝|若有)`),
+        ],
+    }
+})
+let reInline = /(?<!`)(`{1,2})(?!`)([^`\n]+?)\1(?!`)/g
+for (let fp of [...mdFiles, fpGlobal]) {
+    let relp = rel(fp)
+    let lines = fs.readFileSync(fp, 'utf8').split(/\r?\n/)
+    let ids = markFences(lines)
+    //切成圍欄區塊與段落(連續非空行)兩種單元
+    let units = []
+    for (let i = 0; i < lines.length;) {
+        if (ids[i] > 0) {
+            let j = i
+            while (j + 1 < lines.length && ids[j + 1] === ids[i]) {
+                j++
+            }
+            units.push({ fence: true, s: i, e: j })
+            i = j + 1
+        }
+        else if (lines[i].trim() === '') {
+            i++
+        }
+        else {
+            let j = i
+            while (j + 1 < lines.length && ids[j + 1] === 0 && lines[j + 1].trim() !== '') {
+                j++
+            }
+            units.push({ fence: false, s: i, e: j })
+            i = j + 1
+        }
+    }
+    units.forEach((u, ui) => {
+        let ctx = lines.slice(u.s, u.e + 1)
+        if (u.fence && ui > 0 && !units[ui - 1].fence) {
+            ctx = [...lines.slice(units[ui - 1].s, units[ui - 1].e + 1), ...ctx]
+        }
+        let ctxText = ctx.join('\n')
+        for (let i = u.fence ? u.s + 1 : u.s; i <= u.e; i++) {
+            let ln = lines[i]
+            let segs = u.fence ? [ln] : [...ln.matchAll(reInline)].map((m) => m[2])
+            for (let t of toolRules) {
+                if (!segs.some((sg) => t.reCmd.test(sg))) {
+                    continue
+                }
+                let allowed = MISSING_TOOL_ALLOW.some((a) => a.tool === t.name && a.re.test(relp))
+                if (allowed || /改用|替代/.test(ln) || t.reCond.some((re) => re.test(ctxText))) {
+                    continue
+                }
+                warn(`${relp}:${i + 1}`, `用到本機沒有之工具 ${t.name}(${t.alt});確屬條件式者於同段寫明「若有／本機未必有 ${t.name}」`)
+            }
+        }
+    })
 }
 
 //sync.bat

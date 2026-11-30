@@ -13,6 +13,8 @@ description: |
 
 **閱讀順序**：§0 勘查 → §1 交付物 → §1.5 作業模式（單人或派工）→ §2 從 spec 到 case → §3 契約 → §4 act → §5 assert → §6 隔離 → §7 標準圖（操作手冊用圖）→ §8 穩定性 → §9 lifecycle → §10 場景 → §11 執行、探索與探測腳本 → §12 勾選。深入：[references/baseline-as-manual.md](references/baseline-as-manual.md)、[references/dispatch-and-review-workflow.md](references/dispatch-and-review-workflow.md)、[references/e2e-setup-contract.md](references/e2e-setup-contract.md)、[references/full-run-and-instances.md](references/full-run-and-instances.md)、[references/pixel-mismatch-diagnosis.md](references/pixel-mismatch-diagnosis.md)、[references/unfixable-values-masking.md](references/unfixable-values-masking.md)、[references/research-review-discipline.md](references/research-review-discipline.md)。
 
+**沿革與版本**：本檔（SKILL.md）只寫現行規則。日期事件、已淘汰之舊版分支（共用層 < 1.0.11、w-component-vue < 2.5.24、Playwright ≤ 1.62 等）與實例數字集中於 [references/test-e2e-check-history.md](references/test-e2e-check-history.md)；共用套件版本以現行版為準（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30），專案落後現行版者依該檔之舊版分支；references/ 內各檔所列之 < 1.0.11 退路屬契約與全量執行之細節，仍留在各檔。
+
 ## 0. 動手前的專案勘查（5 分鐘，寫進回報）
 
 | 問 | 怎麼查 | 決定 |
@@ -71,7 +73,7 @@ description: |
 - **一個 case ＝ 一個 `E2E-NNN` × 一種語系 ＝ 一個 `it()` ＝ 一個 fresh browser**。一個 case 內依操作步驟多階段截圖，截圖規劃見 §7.1（每步兩張，不是等使用者要求才加）。
 - **獨立情境**（各自 seed、彼此無狀態依賴）→ 各自一個 `it()`。
 - **承接式 journey**（後段 state 承接前段真實副作用、無法乾淨 seed 中間點、或共用一次外部 round-trip）→ 整段一個 `it()`、每階段截圖；沿用的多個 `E2E-NNN` 是同 case 內的截圖點。硬拆需偽造中間 state＝假測試。判別句：「中間階段的前置是不是前一階段的真實副作用造成、且無法用 seed 乾淨複製？」
-- UI 無法自然觸發者（fail-closed、後端並發序列化）→ 下沉 `api-` / `unit-`。
+- UI 無法自然觸發者（fail-closed、後端並發序列化）→ 下沉 `api-`／`unit-`，依 skill[role-coder-for-test] §3。
 - 走到產品缺陷的步驟以已知缺陷協定處理（§7.5），不因此刪掉整個 case。
 
 ### 2.3 先展開 6 步真實 user path
@@ -93,13 +95,13 @@ description: |
 | # | 能力 | 要求 |
 |---|---|---|
 | C1 | `launchBrowser()` | 全專案唯一啟動出口，經自有套件 `w-playwright`（`launchChromium`；不直接依賴 `playwright`），內含確定性渲染旗標組（§8.4）；受管瀏覽器於測試之 `before` 經共用函數以 `ensureChromium()` 取得、掛下載預算時限，案內啟動不自動下載（contract C1） |
-| C2 | `startServersOnce()` / `cleanup()` | 埠經 `reserveE2ePorts`（做法見 §9 進場；w-package-tools-e2e ≥ 1.0.22）：沒有占用即基準埠，被占用時整組移位並寫入 `E2E_PORT_OFFSET`；`createServiceManager` 之 `services[].port` 寫基準埠、其餘經 `resolveE2ePort(基準埠)`；有多服務時 once 旗標依服務分拆；cleanup 只殺自己 spawn 的、exit 備援走同步指令；兩條觸發來源（§9）；可寫路徑一律以 `projRoot` 解析 |
+| C2 | `startServersOnce()` / `cleanup()` | 埠經 `reserveE2ePorts`（做法見 §9 進場）：沒有占用即基準埠，被占用時整組移位並寫入 `E2E_PORT_OFFSET`；`createServiceManager` 之 `services[].port` 寫基準埠、其餘經 `resolveE2ePort(基準埠)`；有多服務時 once 旗標依服務分拆；cleanup 只殺自己 spawn 的、exit 備援走同步指令；兩條觸發來源（§9）；可寫路徑一律以 `projRoot` 解析 |
 | C6 | `captureStable(page, opts)` | 所有 pixel 截圖唯一入口；retry-until-stable；`strict` 時未 settle 即 throw（regen 用） |
 | C7 | `captureStableWithBox(page, target, opts)` | 紅框 #f26 / 5px / 圓角 4，**截圖後 sharp 合成**，不注入 DOM；多個 target 取聯集畫**一個**框；接受直接給定之矩形 |
-| C9 | `assertBaselineMatch(buf, baselinePath, label, opts)` | pngjs + pixelmatch（`includeAA:false`, `threshold:0.1`, `maxDiffPixels` 100）；fail-dump 三聯組永不覆蓋；尺寸不同直接 fail；缺檔 throw；可選**收集模式**（`E2E_COLLECT=1`／`createBaselineCollector`，≥ 1.0.11）：不符照存證據、續拍至案例末才拋彙整錯誤，與產製互斥（§7.7、§7.11） |
+| C9 | `assertBaselineMatch(buf, baselinePath, label, opts)` | pngjs + pixelmatch（`includeAA:false`, `threshold:0.1`, `maxDiffPixels` 100）；fail-dump 三聯組永不覆蓋；尺寸不同直接 fail；缺檔 throw；可選**收集模式**（`E2E_COLLECT=1`／`createBaselineCollector`）：不符照存證據、續拍至案例末才拋彙整錯誤，與產製互斥（§7.7、§7.11） |
 | C10 | `typeIntoInput(page, locator, value)` | Pattern D 真人輸入 |
 | C11 | `waitUntilExist(page, label, fn, opts)` | 偵測 driven 等待 |
-| C13 | regen 入口 | 直跑 `--baseline` + `generateBaseline()` 末尾 `cleanup()`，或 mocha `--baseline` / `E2E_REGEN=1`；**截圖前 gate**、**產製端 / 測試端同管線**、寫檔前語意斷言先過、未 settle 不寫、已知缺陷跳過該步（§7.5）；**有變更才改寫**（≥ 1.0.11：`E2E_BASELINE_KEEP_SAME=1`＋`E2E_BASELINE_KEEP_MAXDIFF`，未設＝比對容差，全量重產趟設 `0`＝只保留 RGBA 逐像素相同者，§7.9、§7.11；< 1.0.11 為 `--write-mode changed`，上限＝比對容差） |
+| C13 | regen 入口 | 直跑 `--baseline` + `generateBaseline()` 末尾 `cleanup()`，或 mocha `--baseline` / `E2E_REGEN=1`；**截圖前 gate**、**產製端 / 測試端同管線**、寫檔前語意斷言先過、未 settle 不寫、已知缺陷跳過該步（§7.5）；**有變更才改寫**（`E2E_BASELINE_KEEP_SAME=1`＋`E2E_BASELINE_KEEP_MAXDIFF`，未設＝比對容差，全量重產趟設 `0`＝只保留 RGBA 逐像素相同者，§7.9、§7.11） |
 | C14 | 端點常數 | `127.0.0.1`；基準埠寫死（≥ 8000、不隨機），實際埠可能不是基準埠；測試碼、seed、redirect、CORS、設定檔之埠一律由解析後之值衍生（`baseUrl`、`resolveE2ePort`），Grep `localhost:|127\.0\.0\.1:` 逐筆確認 |
 
 **條件式 adapter**（專案有該特徵才需要；映射表註明「不適用」即可）：
@@ -114,7 +116,7 @@ description: |
 | C15 | 程序級假時鐘（preload 模組 + 種子 / 執行期兩個錨點） | 畫面含由程式取當下時間寫入的欄位 |
 | — | 逐檔隔離 runner、in-memory 計數清除 API、fixture log | 後端跨檔留狀態 / rate limit / 統計頁 |
 
-參考實作、最小可執行骨架（含 imports / dependencies / scripts）、audit 指令：[references/e2e-setup-contract.md](references/e2e-setup-contract.md)。**共用實作套件**：C1–C14 之通用部分已抽成 `w-package-tools-e2e/src/<模組>.mjs`（專案以 devDependency 安裝，1.0.2 起；契約→模組對照與遷移時之等價驗證協定見 contract §0.5）；專案一律經 `test/tools/e2eLib.mjs` 單一橋接檔引用，`e2e-setup.mjs` 只留專案組態與專案專屬原語，不再各自手寫截圖、比對、篩選、生命週期——手寫第二份＝補丁堆積。**輔助工具的位置**：setup 模組、逐檔隔離 runner、baseline 產生器一律放 `test/tools/*.mjs`（不帶 `.test.` 中綴，免被 runner 抓成測試檔）；測試檔本身放 `test/` 一層，以 `e2e-` 前綴分類，不開 `e2e/` 子目錄。**helper 不重複**：同一 helper 只在 setup 模組定義一次；測試檔內第二份近似實作＝補丁堆積，先收斂再寫新 case。紅框量測 helper 屬 flow 共用模組，設計原則見 §7.4。
+參考實作、最小可執行骨架（含 imports / dependencies / scripts）、audit 指令：[references/e2e-setup-contract.md](references/e2e-setup-contract.md)。**共用實作套件**：C1–C14 之通用部分已抽成 `w-package-tools-e2e/src/<模組>.mjs`（專案以 devDependency 安裝；契約→模組對照與遷移時之等價驗證協定見 contract §0.5）；專案一律經 `test/tools/e2eLib.mjs` 單一橋接檔引用，`e2e-setup.mjs` 只留專案組態與專案專屬原語，不再各自手寫截圖、比對、篩選、生命週期——手寫第二份＝補丁堆積。**輔助工具的位置**：setup 模組、逐檔隔離 runner、baseline 產生器一律放 `test/tools/*.mjs`（不帶 `.test.` 中綴，免被 runner 抓成測試檔）；測試檔本身放 `test/` 一層，以 `e2e-` 前綴分類，不開 `e2e/` 子目錄。**helper 不重複**：同一 helper 只在 setup 模組定義一次；測試檔內第二份近似實作＝補丁堆積，先收斂再寫新 case。紅框量測 helper 屬 flow 共用模組，設計原則見 §7.4。
 
 ## 4. Act：走 user-facing input
 
@@ -130,7 +132,7 @@ description: |
 | L5 | `page.evaluate(el.value=X)` / `dispatchEvent` | ❌ |
 | L6 | `vm.method()` / `vm.field = X` / `$store.commit` | ❌（setup 例外見 4.5） |
 
-檔名 `e2e-` 但 act 用 L5/L6 → 正名或重寫。
+檔名 `e2e-` 但 act 用 L5/L6 → 名實不符，依 skill[role-coder-for-test] §3 處置（正名為 `api-`／`unit-` 或重寫成真 e2e）。
 
 ### 4.2 文字輸入 Pattern
 
@@ -153,7 +155,7 @@ description: |
 
 ### 4.4 偵測 driven 步驟
 
-每步先偵測對象存在 / 就緒才進下一步（`waitUntilExist`；`fn` 跨 process 序列化不能 closure，傳值用 `arg`）。**`page.waitForFunction` 之判斷函數不可為 async**：Playwright 同步呼叫判斷函數，async 回傳之 Promise 為 truthy → 第一次即放行、不重試、逾時無效，條件不成立也照樣通過（2026-09-28 盤點姊妹專案共 20 處「看似在等、其實沒等」）；判斷內須 await（如頁面內 fetch 後端再判斷）者改用 `waitUntilExist`——套件版偵測到 async 函數即改以逐次 `page.evaluate` 輪詢並 await 結果。audit：`grep -rn "waitForFunction(async" test/`、`waitUntilExist(.*async` 逐處確認走套件版。可單獨用 `waitForTimeout` 的僅：跨頁 redirect 前 buffer（舊頁殘留 DOM 會 false-positive，數值依專案校準）、editor mount 後 type 前 settle、截圖前 final settle（captureStable 已含）。
+每步先偵測對象存在 / 就緒才進下一步（`waitUntilExist`；`fn` 跨 process 序列化不能 closure，傳值用 `arg`）。**`page.waitForFunction` 之判斷函數不可為 async**：Playwright 同步呼叫判斷函數，async 回傳之 Promise 為 truthy → 第一次即放行、不重試、逾時無效，條件不成立也照樣通過；判斷內須 await（如頁面內 fetch 後端再判斷）者改用 `waitUntilExist`——套件版偵測到 async 函數即改以逐次 `page.evaluate` 輪詢並 await 結果。audit：以 Grep 工具於 `test/` 搜 `waitForFunction\(async` 與 `waitUntilExist\(.*async`（顯示行號；無 Grep 工具時用 `git grep -nE`），逐處確認走套件版。可單獨用 `waitForTimeout` 的僅：跨頁 redirect 前 buffer（舊頁殘留 DOM 會 false-positive，數值依專案校準）、editor mount 後 type 前 settle、截圖前 final settle（captureStable 已含）。
 
 - **固定等待以「非同步來源」判，不以秒數判**：盤點全部 `waitForTimeout`（共用層 `tools/auditWaits`，依前後語句分出「後接截圖／讀取／斷言而前無偵測」之候選），逐一判讀前一動作到預期狀態之間有無非同步來源——伺服器往返、轉址、後端或前端計時器、廣播同步、防抖；有則改偵測：頁面內條件用 `waitUntilExist`／`Locator.waitFor`，瀏覽器外之結果（後端週期計時器寫資料庫、背景程序產檔）用測試行程端輪詢（共用層 `pollUntil`）至成立，含伺服器往返者上限給 60s 級（上限只影響失敗多久才報，不影響通過多快）。以秒數門檻（「5 秒以上」）盤點會漏掉變數秒數（`waitForTimeout(waitMs)`）與 2–3 秒級等後端 2 秒計時器者（殷鑑：固定 3 秒等封鎖計時器，負載高時讀到尚未寫入之資料）。前端同步重繪後之短暫 settle、Locator 操作前之 settle 照留。
 - **導覽就緒不以 `goto` 之 `networkidle` 加固定上限當閘**：負載使資源載入與回應變慢即逾時，與被測行為無關；改 `waitUntil: 'domcontentloaded'` 加其後之偵測（表單、元件就緒等終態條件）。只為取得 origin（以便設定儲存區等）之首次導覽，其等候失敗不影響案例者，以 `.catch` 盡力等候。
@@ -168,11 +170,7 @@ description: |
 
 ## 5. Assert：走使用者觀察
 
-- spec 含「畫面 / 顯示 / 轉跳 / 卡 / 出現 / 看到 / 看不到 / 進入」等觀察字眼 → 必須有對應 UI 斷言；純後端 trigger 才能 DB-only。
-- 每條 assertion 註解標明對應 spec 哪一句；對不到的＝現狀指紋，刪或回 spec。
-- spec「N step 後 → 觀察 M」→ e2e 步驟數 ≥ spec 動作數。
-- 能驗端到端不變式（外部應用實際查到的解析後結果）就驗它，不只驗中間資料存對。
-- pixel baseline 是補強層：先語意斷言，穩定視覺態再 baseline；modal / 轉跳 case 只有 innerText 不接受。
+- assert 之通則依 skill[role-coder-for-test] §1、§2：每條 assertion 對應 spec 哪一句（對不到的＝現狀指紋）；spec 含觀察字眼（畫面／顯示／轉跳／出現…）必有對應 UI 斷言、純後端 trigger 才能只驗 DB；e2e 步驟數 ≥ spec 動作數；能驗端到端不變式就驗；語意斷言為主、pixel baseline 為補強層。本節以下只寫 e2e 專屬部分。
 - 以虛擬捲動表格之 `aria-rowcount` 推列數時先用已知列數校準偏移（含標頭列、過濾列）。
 - 旁路輸出（瀏覽器 console、網路回應）之斷言：物件引數展開後判定，否定斷言（「不含某資料」）另以正向證據確認被測路徑確已執行，作法見 §10〈瀏覽器 console 之斷言〉。
 - Reflex：①這條 assert 是 spec 要求還是我選最容易驗的？②UI 描述都翻成 assert 了嗎？③DB 寫入當最終真相？④動作鏈走完了嗎？
@@ -193,8 +191,8 @@ description: |
 - ①**點擊之前**截圖，紅框標出將被操作的元素（`<序>-click-xxx` / `type-xxx` / `check-xxx` / `drag-xxx`）；②**點擊之後**截圖，紅框框住有反應的內容（`<序>-<狀態名>`）。兩張都必須有框，沒有「佔滿畫面就不框」的例外。
 - 點擊後才回頭框「被點的按鈕」是錯的：畫面已變、按鈕已換位或消失，紅框落在空白處。
 - 下載類流程沒有畫面終態，至少保留點擊前那張；「列了重要流程就要給圖」是業主裁示，整個 case 無圖不合格。
-- **「一步」之粒度**（2026-09-28 定案）：一個使用者操作＝一步——點擊（按鈕、選單項、列、勾選框、下拉觸發區、清單項、分頁、圖例項、樹節點）、**輸入一個欄位**、拖曳、上傳（點上傳鈕＋選檔算一步）。
-- **相鄰兼任**：前一步之反應與本步之目標相鄰時，可以一張圖兼任「前步之後圖」與「本步之前圖」，但該圖**只框本步之目標**（將點擊、輸入、勾選之元素整顆），**不框「前步反應＋本步目標」之聯集**；前步之反應在框外仍可見即可，由手冊敘述交代。典型：成功／確認 modal（反應）＋其「確定」鈕（下一步目標）→ 一張只框「確定」鈕（modal 在框外可見）；同一表單相鄰欄位連續輸入 →「前欄已填＋次欄待填」一張只框次欄。前步之反應與本步之目標為同一元素時（於同一圖表上滾輪、拖曳已縮放之圖表、捲動同一清單），框該元素即可。不相鄰（反應在表格、下一步目標在頂部工具列）不得兼任。（業主 2026-10-29 裁定；殷鑑：「點擊登入按鈕圖」框住「密碼欄＋空白＋登入鈕」之聯集，框太大且與圖名不符，業主退件並全面重查出同類 7 張）
+- **「一步」之粒度**：一個使用者操作＝一步——點擊（按鈕、選單項、列、勾選框、下拉觸發區、清單項、分頁、圖例項、樹節點）、**輸入一個欄位**、拖曳、上傳（點上傳鈕＋選檔算一步）。
+- **相鄰兼任**：前一步之反應與本步之目標相鄰時，可以一張圖兼任「前步之後圖」與「本步之前圖」，但該圖**只框本步之目標**（將點擊、輸入、勾選之元素整顆），**不框「前步反應＋本步目標」之聯集**；前步之反應在框外仍可見即可，由手冊敘述交代。典型：成功／確認 modal（反應）＋其「確定」鈕（下一步目標）→ 一張只框「確定」鈕（modal 在框外可見）；同一表單相鄰欄位連續輸入 →「前欄已填＋次欄待填」一張只框次欄。前步之反應與本步之目標為同一元素時（於同一圖表上滾輪、拖曳已縮放之圖表、捲動同一清單），框該元素即可。不相鄰（反應在表格、下一步目標在頂部工具列）不得兼任。（業主裁定；殷鑑：「點擊登入按鈕圖」框住「密碼欄＋空白＋登入鈕」之聯集，框太大且與圖名不符）
 - **共通進場路徑**（登入、切左選單至本流程頁）每專案以一個專用案例完整記錄一次，其餘案例不重複截圖，spec 與程式註明「進場路徑見 E2E-xxx」（§2.4）。被測主體就是登入／註冊者（登入流程本身）不適用此豁免。
 - **非決定性不是不拍之理由**：執行期寫入之系統時間戳用程序級假時鐘（§8.2、契約 C15），建置時寫入之產製時間、耗時、動態識別碼以比對端覆蓋或遮罩（§8.2）；§7.8 三型以外之「不拍」＝缺口（殷鑑：四專案多處 spec 寫「因即時時間戳故只做語意斷言」而整段操作無圖）。
 - 單步之共用實作：套件 `stepShots(page, { capture, before, act, ready, after })`（框目標 → 操作 → 等反應 → 框反應）；`before` 省略即拋錯、傳 `null` 表示由前一步之後圖兼任——強制每步明確決定。
@@ -227,10 +225,10 @@ description: |
 4. **被蓋住就框蓋在上面的**，不照原計畫框被蓋住的位置。共用層於截圖前以目標中心點 `elementFromPoint` 自動檢查（最上層元素非目標本身、其子孫或祖先即拋錯；套件 `captureStableWithBox` 之 `coverCheck`，全量盤查時以環境變數 `E2E_COVER_CHECK=warn` 只告警）。殷鑑：成功彈窗蓋住登入卡、程式卻框登入卡且註解寫「給背景脈絡」——把違規寫成設計理由。
 5. **目標不在可視範圍先捲入**（內部捲動容器、虛擬捲動表格），再量、再截；紅框被夾到畫面外＝沒框。**「已在可視範圍」之上緣取目標所在捲動容器之可視上緣**（固定標頭、工具列、標題帶等不在該容器內之區塊之下），不以視窗座標之固定值：自目標中心點 `elementFromPoint` 往上找第一個 `overflow-y` 為 `auto`／`scroll`、可捲動（`scrollHeight > clientHeight`）且高度大於目標之祖先，取其 `getBoundingClientRect().top`，再加紅框外擴（6px）與框線；不取滾輪落點所在之容器（目標在另一個較小之捲動框內時會取到該框，永遠判定不入鏡）。可捲動之餘量只剩數十 px 時，固定步距之滾輪會來回跨過，改以步距減半逼近（方向反轉即減半，下限約 10px）。第 4 條之遮蔽檢查只看中心點，不能代替此判定——殷鑑：內容區自成捲動容器、上方有固定標題帶之頁面，共用之捲動 helper 以「目標上緣 ≥ 視窗 70px」判定入鏡（原值依無固定區塊之整頁捲動頁訂定），卡片標頭落在標題帶之下、紅框框到標題帶上；語意斷言與遮蔽檢查皆通過，只有逐張目視抓到。反之，**目標比可視區大且已部分入鏡時，先問使用者此刻會不會捲動**：切分頁後的整個檢視面板不會（捲了也放不下，只把上方分頁列捲出畫面、並延續到下一張，是測試手段造成的假畫面）→ 不捲、框可見部分（共用層 `itemsUnionBox(loc, { scroll: null })` 或 `captureStableWithBox` 之 `scrollTall:false`）；送出請求後出現在下方的回應卡會（使用者本來就往下捲去看）→ 照常捲入。共用層預設捲入並印 `[box-scroll]` 告警，重產時逐條判斷。
 6. **產完每張用眼睛看**（§7.6）；掃描只回答「有沒有框」，回答不了「框對不對」。
-7. **找不到目標就拋錯，不回無框圖**：共用層量不到任何目標、目標尺寸為 0、或框夾邊後過小時一律拋錯（套件 `captureStableWithBox` 2026-09-28 起；確屬設計者顯式 `allowNoBox:true`）。殷鑑：曾有案例以 `div[style*="padding:10px 15px"]` 找訊息，瀏覽器把 style 序列化為 `padding: 10px 15px;` 從未命中，靜默回無框圖，兩張無框標準圖比對永遠通過；四份讀碼盤點皆判「有框」——**有無框只能以像素掃描（§7.6-3）證明**，不能以呼叫的函數名判定。
+7. **找不到目標就拋錯，不回無框圖**：共用層量不到任何目標、目標尺寸為 0、或框夾邊後過小時一律拋錯（套件 `captureStableWithBox`；確屬設計者顯式 `allowNoBox:true`）。殷鑑：曾有案例以 `div[style*="padding:10px 15px"]` 找訊息，瀏覽器把 style 序列化為 `padding: 10px 15px;` 從未命中，靜默回無框圖，兩張無框標準圖比對永遠通過；四份讀碼盤點皆判「有框」——**有無框只能以像素掃描（§7.6-3）證明**，不能以呼叫的函數名判定。
 8. **框不壓字**：紅框內緣與框內文字墨跡須留白（約 5px），不可貼字。框幾何是「目標矩形外擴 6、5px 描邊內縮」，框內緣只距目標矩形 1px——目標自帶內距或可見邊界（按鈕、列、卡片、晶片）時觀感正常；目標是**無可見邊界且緊貼文字**的元素（整行訊息、開關與其標籤、勾選列、狀態文字、無內距的欄位列、canvas 圖例矩形）時框就壓在字上。這類目標改量可見內容（有邊界的子元素與文字）並**整體**外擴——勾選框、開關軌道、圖示、輸入框與文字同留白，只外擴文字會讓子元素貼框、四邊留白不一致；可見內容恰為單一有邊界元素（透明外層包著的面板、按鈕）時則視同框該元素本身、不外擴（共用層 `itemsUnionBox(目標, { fit:true })`，Locator 亦可；canvas 矩形用 `inkRect`）；不要改全域框幾何（會牽動全部既有圖）。判準：墨跡或子元素距框內緣 ≤ 1px 即缺陷；聯集之間夾著的非目標文字距框 2px 以上、未碰字者可接受。殷鑑：為了「不框整列空白」把一行訊息改量文字墨跡，框反而貼到字上（右緣 0px）；同一掃描另找出開關、勾選列、登出選單項（圖示還落在框外）等既有圖同病。
 9. **框線不蓋框外內容**：框線（目標外擴 6px、寬 5px）不得壓到框外之有效資訊——亂框亂壓導致遮蔽資訊或使讀者誤解即缺陷，不得以「曾被接受」「規格如此」保留。①相鄰項目（緊鄰之清單列、分段、圖例項、晶片）：框線置於兩者**可見範圍**之間隙正中——可見範圍是有邊界者的元素框、無邊界者的子元素與文字聯集，不是含透明內距的元素框（以元素框取中點時，右側圖示鈕的內距把框線拉回目標自身的字上，修壓鄰項反而壓回自己）；空白間隔不算鄰項；四向各自找最近的鄰項；②浮層（無遮罩之下拉清單、浮出面板，position:fixed）：浮層外的頁面內容不是 DOM 兄弟，以命中測試找浮層四周最近的可見內容（觸發區、背後露出的晶片與文字），框線置於「浮層內容」與「浮層外內容」的間隙正中——背後有內容就退入浮層內距，四周空白就照常外擴；浮層內撐滿全寬的標頭列、清單底色屬結構，內容以其中的文字與元件計，否則框線無處可退。**不要一律畫在浮層內側**：內距只有 6–7px 的清單，框線畫進去就貼到清單自己的字（殷鑑：時間清單下緣 2px、模式清單左緣 1px）；③有遮罩之彈窗：框外為調暗之背景，照常外擴。共用層 `itemsUnionBox(目標, { fit:true })` 自動處理①②，canvas 矩形用 `inkRect(矩形, { neighbors })`；逐點手寫收邊（如只收上緣之 `frameBelow`）屬補丁，改用共用規則。審圖時對「目標緊貼他物」者裁切放大看交界，並以盤點工具之框外緊貼類（cut）掃描全找。殷鑑：權限清單項之框上下壓到相鄰列文字、下拉清單之框蓋到背後晶片文字、模式段之框壓到緊鄰名稱段，前一輪還被誤記為「業主裁示維持現狀」。
-10. **目標貼齊畫面邊緣時改框選目標，不改框幾何、不改產品**：目標之某側貼齊視窗邊緣（抽屜、側欄、頁尾列、全寬列）時，該側框線被夾在圖內，只能佔邊緣那幾 px（夾邊留距 m 時佔 m～m+5），框外無處外擴。先量該側**框內緣至框內墨跡**之距離——圖示量實繪墨跡、不量元素框（mdi 圖示為 24 格中之 3～21）：≥ 2px 照常；≤ 1px 即 §7.3-8 之缺陷。處置依序：①框線退入目標自身邊緣之內、只蓋底色（目標邊緣至內容之間 ≥ 7px，即線寬 5＋兩側各 1px 時）；②放不下就**改框選目標**：取該目標中不貼邊之代表部分，框線置於其與貼邊內容之間隙（§7.3-9 之間隙規則；例：搜尋列之放大鏡圖示貼左緣 → 框輸入框、左框線置於圖示墨跡與輸入框之間；抽屜面板之左緣圖示與底列文字貼邊 → 框清單之可見列聯集、上下框線置於與搜尋列、底列之間），spec 視覺項之括號同步改寫並於備註寫明原因；③仍放不下則拋錯不產圖。**不要**以負值夾邊留距讓框線畫出圖外、縮線寬或個案改框色（改框幾何牽動全部既有圖且使框線粗細不一）；**不要**為了截圖改產品版面。審圖時對「框任一側落在圖片邊緣」者逐列量像素（不憑目視估「約 1px」），並以同一判準全掃（§7.6-4）。殷鑑：某抽屜貼齊視窗左緣與下緣，子代理以「框內緣距放大鏡約 1px、已無法再外移，請審圖裁量」交圖，主代理照轉而未量；實測放大鏡墨跡自 x=5 起（反鋸齒淡邊）、框線佔 0～4，為 0～1px，同類全掃另找出抽屜面板之框壓到底列倒數文字（2026-10-19）。
+10. **目標貼齊畫面邊緣時改框選目標，不改框幾何、不改產品**：目標之某側貼齊視窗邊緣（抽屜、側欄、頁尾列、全寬列）時，該側框線被夾在圖內，只能佔邊緣那幾 px（夾邊留距 m 時佔 m～m+5），框外無處外擴。先量該側**框內緣至框內墨跡**之距離——圖示量實繪墨跡、不量元素框（mdi 圖示為 24 格中之 3～21）：≥ 2px 照常；≤ 1px 即 §7.3-8 之缺陷。處置依序：①框線退入目標自身邊緣之內、只蓋底色（目標邊緣至內容之間 ≥ 7px，即線寬 5＋兩側各 1px 時）；②放不下就**改框選目標**：取該目標中不貼邊之代表部分，框線置於其與貼邊內容之間隙（§7.3-9 之間隙規則；例：搜尋列之放大鏡圖示貼左緣 → 框輸入框、左框線置於圖示墨跡與輸入框之間；抽屜面板之左緣圖示與底列文字貼邊 → 框清單之可見列聯集、上下框線置於與搜尋列、底列之間），spec 視覺項之括號同步改寫並於備註寫明原因；③仍放不下則拋錯不產圖。**不要**以負值夾邊留距讓框線畫出圖外、縮線寬或個案改框色（改框幾何牽動全部既有圖且使框線粗細不一）；**不要**為了截圖改產品版面。審圖時對「框任一側落在圖片邊緣」者逐列量像素（不憑目視估「約 1px」），並以同一判準全掃（§7.6-4）。殷鑑：某抽屜貼齊視窗左緣與下緣，子代理以「框內緣距放大鏡約 1px、已無法再外移，請審圖裁量」交圖，主代理照轉而未量；實測放大鏡墨跡自 x=5 起（反鋸齒淡邊）、框線佔 0～4，為 0～1px，同類全掃另找出抽屜面板之框壓到底列倒數文字。
 
 ### 7.4 量測 helper：以視覺單位定義
 
@@ -248,16 +246,16 @@ description: |
 2. 重產：**同一實例內同一時間只有一條鏈在跑**（重產與 mocha 共用該實例之後端與資料庫；跨實例並行之前提與限制見 §1.5）；啟動前列出 `baseline|mocha|後端` 程序並以監聽埠與命令列之路徑辨識所屬實例，本實例內者殺乾淨或等完（他實例之鏈不動；非自己啟動者依 §9.1 回報）；多批次串成一條序列背景鏈（明給 `timeout`；預估超過 115 分鐘改照 §11.1 以 detached 執行）；每次用**沒用過的 log 檔名**；等待用任務完成通知或本輪 log 的 EXIT。殷鑑：`until grep EXIT` 等到上一輪同名 log，第二條重產並行殺掉第一條的後端，剩餘案例逾時而圖仍是舊檔。異常結束以圖檔 mtime 對照本輪起訖判斷哪些真的重產了（`--write-mode changed` 保留之圖 mtime 不變——案例是否跑過以 `[write]`／`[keep]` 紀錄判定，mtime 只確認寫檔）。**鏈執行期間不改其涵蓋之任何測試檔與共用層**（`test/tools/*`、e2e-setup、由測試讀取之 spec 資料）：序列鏈每輪到一個流程才起新的 node 行程載入其測試檔，鏈開始後改後段流程之檔會被後段讀到——已在跑之流程不受影響，不代表後段不受影響；要改就先停鏈，或等鏈結束後再改再起鏈；確須邊跑邊改時只改鏈已跑完之流程，並於回報寫明改動時點與鏈之進度，使結果對得上測試檔之版本。殷鑑：鏈起跑 4 秒後改了後段某流程之測試檔（先改呼叫處、import 尚未補），輪到它時載入改到一半之版本以 `ReferenceError` 失敗；同型情形若是期望值或圖鍵清單只改到一半，則不報錯而產出與任一版測試檔都不對應之結果。
 3. 無框掃描：以「長段紅線（同色連續 ≥ 20 px）」判定有框；統計紅像素會被頁面紅字假陽性。
 4. **逐張目視**：每張對照 spec 那句「框住…」核對（reference §6.3 清單）；**點擊外側之圖另問：框是否為可點區中最大之一塊？框外是否還有可點而未框之處？**（reference §3.1）。使用者退回一張＝退回一個類別，把同類別的每張圖翻出來查，不只修被點名那張；殷鑑：八輪退圖，每輪只修被點名那張。**整齊之結果要對照資料**：整欄全 0、全部過期、整表同值這類結果，位元相同（連跑多輪不變、比對全綠）不代表正確，須對照種子資料或查詢結果確認（reference §6.2 3d）。
-5. **交使用者審圖**：使用者難以逐張開圖檔時，產一份圖文對照之審圖報告（md→docx，非交付文件、放暫存區；轉檔與 docx 核對依 skill[role-writer-report-convert-to-docx]）交審——只收本輪新增／變動之案例，每案例先列操作描述與手冊敘述，每張圖之圖說為「圖名（圖鍵）」再附 spec 那句「框住…」，另附本輪變動摘要與重產抽樣（作法見 dispatch-and-review-workflow §6）。已有下游手冊者，手冊之圖名、敘述、md 與 docx 於**同一輪**更新後一起交審，不留到認可之後（殷鑑：補了收信之標準圖卻未同輪補手冊，使用者反問「為何手冊還是沒看到收信截圖」）。未認可前不跑 mocha 比對（全量執行另依 §7.9 ②：審差異後即採用或跑比對趟，採用由使用者事後檢視）。**例外**：業主已明文委任 agent 審圖之專案（記於該專案 process；2026-09-28 起已有專案採行），由 agent 依該 process 之審圖程序逐張審畢即可跑 mocha，審圖紀錄照常落檔供業主隨時查閱；產圖本身仍須授權（§7.9）。
+5. **交使用者審圖**：使用者難以逐張開圖檔時，產一份圖文對照之審圖報告（md→docx，非交付文件、放暫存區；轉檔與 docx 核對依 skill[role-writer-report-convert-to-docx]）交審——只收本輪新增／變動之案例，每案例先列操作描述與手冊敘述，每張圖之圖說為「圖名（圖鍵）」再附 spec 那句「框住…」，另附本輪變動摘要與重產抽樣（作法見 dispatch-and-review-workflow §6）。已有下游手冊者，手冊之圖名、敘述、md 與 docx 於**同一輪**更新後一起交審，不留到認可之後（殷鑑：補了收信之標準圖卻未同輪補手冊，使用者反問「為何手冊還是沒看到收信截圖」）。未認可前不跑 mocha 比對（全量執行另依 §7.9 ②：審差異後即採用或跑比對趟，採用由使用者事後檢視）。**例外**：業主已明文委任 agent 審圖之專案（記於該專案 process），由 agent 依該 process 之審圖程序逐張審畢即可跑 mocha，審圖紀錄照常落檔供業主隨時查閱；產圖本身仍須授權（§7.9）。
 6. 認可後才跑全跑與 `--grep` 單跑一致性，再回報。
 
 ### 7.7 比對與失敗證據
 
 - 反鋸齒感知容差非 byte-exact：pixelmatch `includeAA:false` + `threshold:0.1` + 差異 ≤ `maxDiffPixels`（100）。why：SVG icon / 字型邊緣次像素跨 session 不決定性；真 regression 動輒數百 px 仍被抓。
 - 勿混淆：`captureStable` 內 `curr.equals(prev)` 是 settle 偵測的真 byte 比較。
-- 測試當次截圖以 Buffer 比對不落地；只有 regen 寫檔，且**只經同一案例管線**（套件 `runBaselineCase`，全部斷言通過才寫）——比對函式不得兼寫檔（套件 `assertBaselineMatch` 之 `regen` 旁路 2026-09-28 移除）。fail-dump `./testPending/<label>__<ms 時間戳>__{capture,baseline,diff}.png`，撞檔 `-N`，永不覆蓋，gitignore。
-- **比對失敗即拋錯者，該案其後各張沒有證據**：流程中逐階段比對、或管線逐張比對遇第一張不符即拋錯者，其後各張不比對、不 dump（流程中比對者連截圖都沒拍到）。未啟用收集時，`./testPending/` 之 capture 因此不是臨時標準圖——只有第一張，且繞過管線之語意斷言、覆蓋與 strict settle，不可複製進 `test/pics`；要一次看齊全部差異，首選**收集模式**（w-package-tools-e2e ≥ 1.0.11：`E2E_COLLECT=1`，不符照存三聯組、續拍至案例末才拋固定格式之彙整錯誤；證據由同一案例管線產生，語意斷言失敗之案例標 `failed`、不可採用），經 `tools/reviewPending.mjs` 審查與 `--accept` 採用（§7.11）。收集只收超過容差、尺寸不同與缺標準圖者，容差內之改變不收集（與比對趟同）。共用層 < 1.0.11、或流程既未經 `runBaselineCase` 亦未以 `createBaselineCollector` 包住案例本體者，用重產趟（§7.11）或定點重產。收集證據之 capture 同樣不得手動複製進 `test/pics`，採用只經 `--accept`／`acceptPendingShots`（先驗證、全部合格才複製）。
-- **餘裕**：通過但計數逾 `maxDiffPixels` 一半＝零餘裕之 flake 源（套件印 `[baseline-headroom]` 告警），應查因，不是「通過就好」：差異只落在不可固定之值者補遮蔽（重產只會在下次建置或執行時再耗用容差，unfixable-values-masking §5），其餘依 pixel-mismatch-diagnosis 查成因後才談重產。殷鑑：07-23 之舊標準圖紅框為 DOM 注入之 CSS 框，改 sharp 合成後四角被計為真差異，每張耗用 2～100，兩張恰為 100。
+- 測試當次截圖以 Buffer 比對不落地；只有 regen 寫檔，且**只經同一案例管線**（套件 `runBaselineCase`，全部斷言通過才寫）——比對函式不得兼寫檔。fail-dump `./testPending/<label>__<ms 時間戳>__{capture,baseline,diff}.png`，撞檔 `-N`，永不覆蓋，gitignore。
+- **比對失敗即拋錯者，該案其後各張沒有證據**：流程中逐階段比對、或管線逐張比對遇第一張不符即拋錯者，其後各張不比對、不 dump（流程中比對者連截圖都沒拍到）。未啟用收集時，`./testPending/` 之 capture 因此不是臨時標準圖——只有第一張，且繞過管線之語意斷言、覆蓋與 strict settle，不可複製進 `test/pics`；要一次看齊全部差異，首選**收集模式**（`E2E_COLLECT=1`，不符照存三聯組、續拍至案例末才拋固定格式之彙整錯誤；證據由同一案例管線產生，語意斷言失敗之案例標 `failed`、不可採用），經 `tools/reviewPending.mjs` 審查與 `--accept` 採用（§7.11）。收集只收超過容差、尺寸不同與缺標準圖者，容差內之改變不收集（與比對趟同）。流程既未經 `runBaselineCase` 亦未以 `createBaselineCollector` 包住案例本體者，用重產趟（§7.11）或定點重產。收集證據之 capture 同樣不得手動複製進 `test/pics`，採用只經 `--accept`／`acceptPendingShots`（先驗證、全部合格才複製）。
+- **餘裕**：通過但計數逾 `maxDiffPixels` 一半＝零餘裕之 flake 源（套件印 `[baseline-headroom]` 告警），應查因，不是「通過就好」：差異只落在不可固定之值者補遮蔽（重產只會在下次建置或執行時再耗用容差，unfixable-values-masking §5），其餘依 pixel-mismatch-diagnosis 查成因後才談重產。
 - 下「本專案沒有 pixelmatch」結論前先 grep，不憑他專案函式名落空即斷言。
 
 ### 7.8 三種合法 gap
@@ -268,8 +266,8 @@ description: |
 
 - **重產之前提是有效內容改變**（業主裁示：「前提是隨機或確認為不可固定之時間戳已遮蔽；有遮蔽就代表有效內容不變，自然不用重產，e2e 也依然能過」）。任何差異——比對失敗、`[baseline-headroom]` 告警、`--write-mode changed` 自動寫出——先量差異範圍並對應到元素：只落在隨機或無法固定之值（建置時寫入之產製時間、耗時、即時使用率）者是遮蔽缺口，補遮蔽（同畫面同性質之值一併）、以版控取回原標準圖（全量執行中，重產趟寫出者一律自本輪副本取回，收集趟未採用者正式標準圖未動，§7.11）、以 changed 模式重跑須零寫出；**不重產，也不問使用者要不要重產**。不只落在該等值者才談授權與受影響範圍。流程文件、spec、規則帳本或記憶中寫著「X 之後重產 N 張」者是待根治之補丁，不當慣例照做。分類、盤點、作法與失敗形狀見 [references/unfixable-values-masking.md](references/unfixable-values-masking.md)。
 - **重產之授權與範圍分情境，不混用**（[references/full-run-and-instances.md](references/full-run-and-instances.md) §2）：①**定點重產**（既有之單案例重產；UI 變更、helper 改動、追加案例等已知範圍）維持逐次授權；只產受影響者（`--names` / `--langs` 在截圖前 gate）；每語系都涵蓋。無差別重產＝把 bug 凍結為真理。受影響範圍即全部者（如下方「加 / 改 launch 旗標＝全量」）仍屬定點重產、逐次授權，不是②。②**全量趟**（§7.11；首選單趟收集，次選重產趟）由該專案之主責 agent（或主控）自行發動，不必逐次請示——**重產趟之寫出、收集趟之證據都不等於採用**。採用（收集模式為 `--accept`，重產趟為保留寫出者）須經審差異（逐張分類；CHANGED 以改前改後並排圖目視裁定），並於回報中**逐張列出採用之變更**供使用者事後檢視；使用者可否決，否決即自本輪副本還原並重跑該流程之比對。③只取數字之全套（凍結碼上之最末全套等）只跑比對趟，不重產；失敗依 pixel-mismatch-diagnosis 查因並回報。
-- 篩選語意統一（套件 `createBaselineGate`，contract C13）：`--names` 之項為階段圖鍵→只寫該張；為案例鍵或其**邊界**前綴（`E2E-005` 不命中 `E2E-0051-x`）→寫該案全部階段；不符任何鍵、命中只比對之案例、旗標缺值一律於截圖前報錯並列可用鍵（不靜默略過）；`--langs` 完全比對；`--write-mode missing`（追加案例只補缺圖）／`changed`（只寫差異超過容差者，不重寫已審過之圖；其寫出之圖仍須逐張過上條之差異分流，自動寫出不等於應寫出。≥ 1.0.11 設 `E2E_BASELINE_KEEP_SAME=1` 時，判定改由 `writeBaselineIfChanged` 取代，上限 `E2E_BASELINE_KEEP_MAXDIFF`：未設＝比對端容差、`0`＝只保留 RGBA 逐像素相同者〔全量重產趟用〕；比對端覆蓋給 `runBaselineCase` 之 `compareBuf`、暫時狀態圖以 `transient` 宣告，contract C13）；`E2E_BASELINE_OUT_DIR` 把寫檔導到暫存目錄（改共用層或管線時之等價驗證，不動正式標準圖）。各檔手寫 `startsWith` 之篩選＝缺口。
-- 兩案共用一張圖（§7.8 ①）者，另一案宣告 `compareOnly`：產製時照跑流程與語意斷言但不寫圖，否則同一張被兩案輪流重寫。只比對案例**直接宣告其比對之共用圖鍵為 stages**、run 回傳 `{ 共用圖鍵: buf }`；篩選器於全部案例模式須把它交給產製端執行（套件 2026-09-28 修正前直跑型專案之產製端從不執行只比對案例，與 mocha REGEN 型不對稱）。
+- 篩選語意統一（套件 `createBaselineGate`，contract C13）：`--names` 之項為階段圖鍵→只寫該張；為案例鍵或其**邊界**前綴（`E2E-005` 不命中 `E2E-0051-x`）→寫該案全部階段；不符任何鍵、命中只比對之案例、旗標缺值一律於截圖前報錯並列可用鍵（不靜默略過）；`--langs` 完全比對；`--write-mode missing`（追加案例只補缺圖）／`changed`（只寫差異超過容差者，不重寫已審過之圖；其寫出之圖仍須逐張過上條之差異分流，自動寫出不等於應寫出。設 `E2E_BASELINE_KEEP_SAME=1` 時，判定改由 `writeBaselineIfChanged` 取代，上限 `E2E_BASELINE_KEEP_MAXDIFF`：未設＝比對端容差、`0`＝只保留 RGBA 逐像素相同者〔全量重產趟用〕；比對端覆蓋給 `runBaselineCase` 之 `compareBuf`、暫時狀態圖以 `transient` 宣告，contract C13）；`E2E_BASELINE_OUT_DIR` 把寫檔導到暫存目錄（改共用層或管線時之等價驗證，不動正式標準圖）。各檔手寫 `startsWith` 之篩選＝缺口。
+- 兩案共用一張圖（§7.8 ①）者，另一案宣告 `compareOnly`：產製時照跑流程與語意斷言但不寫圖，否則同一張被兩案輪流重寫。只比對案例**直接宣告其比對之共用圖鍵為 stages**、run 回傳 `{ 共用圖鍵: buf }`；篩選器於全部案例模式須把它交給產製端執行。
 - **孤兒**：改名後重產只寫新名、從不刪舊名，舊圖成為無人產出亦無人比對之孤兒（殷鑑：曾有 12 張孤兒圖活了 11 天）。套件 `findOrphanBaselines` 依案例宣告靜態比對標準圖目錄（與執行了哪些案例無關，`_` 開頭參考片段自然排除），`createBaselineGate().finalize()` 有孤兒即拋錯並列出；等價驗證之 `onlyInB`（去 `_` 前綴）須為 0。
 - 改了量測 helper、紅框合成、launch 旗標、假時鐘錨點＝受影響範圍重產，先授權；加 / 改 launch 旗標＝全量。**「交叉比對在容差內」不是免重產之判準**：pixelmatch 計數 > 0 者（耗用容差，見 §7.7 餘裕）應重產；計數 0 而 RGBA 不同者，以「登錄漂移點」（座標＋通道差上限＋成因證據，套件 `compareImageDirs` 之 `drift`）歸等價——不以「計數 0」本身為等價（threshold 0.1 下整片均勻 ≤ 約 26 級之亮度差不計，會掩蓋肉眼可見之全域變化）。
 - **追加案例到既有流程**只以 `--names` 產新案例；產前記下既有圖 mtime，產後回驗未變。已審過的圖被重產等於換掉真理，即使內容看起來一樣。
@@ -280,16 +278,16 @@ description: |
 
 regen 與 mocha 的 browser 取得、per-case fresh、DB 重置、假時鐘、`setLang`、settle、紅框、遮罩、語意斷言逐項對稱；任一分叉都製造「永遠對不起來」的 baseline。regen 順序與 mocha 順序一致。
 
-**作法：兩端呼叫同一個單一案例函數**（套件 `runBaselineCase`，contract C13），不是兩份「看起來一樣」的程式碼——2026-09 盤點四個姊妹專案：產製端 25/25 檔都不跑事後語意斷言、流程拓撲兩端各寫一份、產製端每語系共用瀏覽器、前置只在比對端等分叉並存，全都是「兩份碼」之產物。語意斷言在流程中每階段截圖後當場做（狀態仍在畫面上），DB／端到端不變式於寫檔或比對之前；**全部斷言通過才寫檔**，任一失敗該案一張都不寫。mocha REGEN 式專案亦同：不可在流程中逐階段「比對函式兼寫檔」。
+**作法：兩端呼叫同一個單一案例函數**（套件 `runBaselineCase`，contract C13），不是兩份「看起來一樣」的程式碼。語意斷言在流程中每階段截圖後當場做（狀態仍在畫面上），DB／端到端不變式於寫檔或比對之前；**全部斷言通過才寫檔**，任一失敗該案一張都不寫。mocha REGEN 式專案亦同：不可在流程中逐階段「比對函式兼寫檔」。
 
 ### 7.11 全量執行：單趟收集 → 審差異 → 採用（首選）；重產趟 → 審差異 → 比對趟（次選）
 
-一次跑完一個或數個專案之全部流程（為報告取全量數字、套件或 Chromium 升版後之全面回歸）時，**不以一般比對趟起手**：比對趟起手遇標準圖過舊即「失敗 → 查因 → 逐案例重產 → 審 → 重跑」多輪人工介入，且比對失敗即中止之案例其後各張無證據（§7.7）。兩條路徑，順序固定、不可調：**首選單趟收集**（w-package-tools-e2e ≥ 1.0.11，且各流程經 `runBaselineCase` 比對端、或以 `createBaselineCollector` 包住案例本體）走第 0、1、2A、3、4A、5 步；**次選重產趟**（共用層 < 1.0.11，或流程既未經 `runBaselineCase` 亦未包收集器者，該等流程走次選）走第 0、1、2B、3、4B、5 步。授權依 §7.9 ②（主責 agent 或主控自行發動；寫出／收集不等於採用）；**例外**：只取數字而標準圖不得變動之全套（§7.9 ③）不收集、不重產、不審差異，只跑比對（即 4B 之比對趟形式）。審差異分類表、對帳、臨時實例之作法見 [references/full-run-and-instances.md](references/full-run-and-instances.md)。
+一次跑完一個或數個專案之全部流程（為報告取全量數字、套件或 Chromium 升版後之全面回歸）時，**不以一般比對趟起手**：比對趟起手遇標準圖過舊即「失敗 → 查因 → 逐案例重產 → 審 → 重跑」多輪人工介入，且比對失敗即中止之案例其後各張無證據（§7.7）。兩條路徑，順序固定、不可調：**首選單趟收集**（各流程經 `runBaselineCase` 比對端、或以 `createBaselineCollector` 包住案例本體）走第 0、1、2A、3、4A、5 步；**次選重產趟**（流程既未經 `runBaselineCase` 亦未包收集器者，該等流程走次選）走第 0、1、2B、3、4B、5 步。授權依 §7.9 ②（主責 agent 或主控自行發動；寫出／收集不等於採用）；**例外**：只取數字而標準圖不得變動之全套（§7.9 ③）不收集、不重產、不審差異，只跑比對（即 4B 之比對趟形式）。審差異分類表、對帳、臨時實例之作法見 [references/full-run-and-instances.md](references/full-run-and-instances.md)。
 
 0. **開跑前核對**：快照不含之實體檔依清單核對（contract C4 (c)），缺檔即中止並自備份複製回來；列出 `baseline|mocha|後端` 程序並辨識所屬實例；列出預期之流程與案例清單；本輪副本、log、審差異產物、臨時實例皆放 `./tmp/<本輪>/`，實例存續期間不得清理。
 1. **備份**：確認沒有任何鏈在跑；各專案 `test/pics` 疊加複製到全新之副本夾（Windows robocopy `/E`，離開碼 0～7 正常、≥ 8 才失敗；不用 `/MIR`）並核對逐檔雜湊；審查與還原一律對副本，不對版控 HEAD（常有未提交之標準圖；收集趟不寫 `test/pics`，副本供核對與否決之還原）。e2e 所用之資料庫目錄即開發用者，先停開發服務並一併備份開發資料庫與實體檔。
 2A. **收集趟（首選）**：確認沒有任何鏈在跑；於前一趟結束後記下開始時間 T（`reviewPending.mjs --since` 以證據檔名之毫秒時間戳含等號比較；`./testPending/` 永不自動清除，不給 `--since` 即含前幾趟殘留）；以逐檔隔離 runner 跑全部流程（比對模式 mocha），設 `E2E_COLLECT=1` 與 `E2E_STRICT_CAPTURE=1`（未 settle 即為截圖失敗、不被收集，免把不穩定之圖採用為標準圖）；不符照存證據、續拍至案例末才拋彙整錯誤（固定格式與解析式見套件 README §2.8），語意斷言、不變式、逾時等其他錯誤照常立即失敗，該案證據標 `failed`、不可採用；結果以專案、流程、趟次、執行序號命名各寫一檔。逐案例記錄通過／彙整錯誤（不符張數）／另因錯誤失敗／pending／未執行，以預期清單核對「未執行」為 0。**取捨**：收集只收超過容差（`maxDiffPixels`）、尺寸不同與缺標準圖者，容差內之改變不收集也不失敗（與比對趟同）；要連容差內、計數 0 而 RGBA 不同者一併審的流程改走 2B。收集模式與產製模式互斥（併用即拋錯）。
-2B. **重產趟（次選）**：全部流程以產製入口（直跑 `--baseline`／mocha `E2E_REGEN=1`，C13）執行；≥ 1.0.11 設 `E2E_BASELINE_KEEP_SAME=1`＋`E2E_BASELINE_KEEP_MAXDIFF=0`（只保留 RGBA 逐像素相同者：計數 > 0 與計數 0 而 RGBA 不同者皆寫出交審；取捨見 full-run-and-instances §3 第 2B 步）；< 1.0.11 依該處之專案層作法（`--write-mode changed` 加專案自寫上限 0 之開關，或 `--write-mode all` 加 `E2E_BASELINE_OUT_DIR` 之隔離輸出——不以比對容差為上限替代）；strict settle；逐案例記錄寫出／保留／失敗／pending／未執行，失敗只記錄、不在本趟補救，入口遇一案失敗即中止者以 `--names` 續跑其餘案例，以預期清單核對「未執行」為 0。
+2B. **重產趟（次選）**：全部流程以產製入口（直跑 `--baseline`／mocha `E2E_REGEN=1`，C13）執行；設 `E2E_BASELINE_KEEP_SAME=1`＋`E2E_BASELINE_KEEP_MAXDIFF=0`（只保留 RGBA 逐像素相同者：計數 > 0 與計數 0 而 RGBA 不同者皆寫出交審；取捨見 full-run-and-instances §3 第 2B 步）；strict settle；逐案例記錄寫出／保留／失敗／pending／未執行，失敗只記錄、不在本趟補救，入口遇一案失敗即中止者以 `--names` 續跑其餘案例，以預期清單核對「未執行」為 0。
 3. **審差異**（首選路徑先以 `node node_modules/w-package-tools-e2e/tools/reviewPending.mjs --since <T> --crops ./tmp/<本輪>/crops` 分類：工具類別 SAME／NOISE／CHANGED／SIZE／MISSING 另列所屬案例，`failed` 者不可採用；工具之 MISSING＝缺標準圖、等同下列 NEW，SIZE 併入 CHANGED；收集趟不寫標準圖，未採用者無須還原）：逐張分類 SAME／DRIFT（計數 0 而 RGBA 不同，§7.9 漂移點）／NOISE（≤ 比對容差，且以差異圖證明不落在內容變化上 → 自副本還原；逾容差一半者依 §7.7 查餘裕；不能證明者不歸此類）／CHANGED（並排目視：有效內容改變 → 採用；只在不可固定之值 → 還原並補遮蔽，§7.9；壞畫面 → 還原並依 §7.5 判成因）／NEW（§7.6 第 3～4 步）／MISSING（自副本還原），孤兒另欄（案例已廢止才刪）；分類表不留空格；審差異完成即進下一步，採用與刪除清單逐張列入回報（CHANGED 附改前改後並排圖）供使用者事後檢視，否決者自本輪副本還原並重跑該流程之比對。上列類別是「新圖對標準圖」之一次比較，分辨不出「標準圖過時（每次都一樣地不同）」與「每次都不一樣」：**差異多而成因未明、同一批圖第 2 次被還原、或剛換版**時，先做〈穩定度量測〉（連跑兩輪，full-run-and-instances §3 第 3 步之附），回報依成因列表，不以「雜訊」「超容差」之像素數量級下結論。
 4A. **採用（首選）**：`reviewPending.mjs --since <T> --accept <標籤,...>` 先加 `--dry-run` 驗證（failed 案例、清單衝突、證據過期、多標籤同一目的地、無案例清單之證據皆拒收，任一標籤不合格即全部不採用）；採用清單逐張列入回報（含標籤，CHANGED 附並排圖）供使用者事後檢視，否決者自本輪副本還原。只重跑「另因錯誤失敗」之案例；純像素不符而採用者，其通過由採用本身決定，不必整趟重跑，回報要列其通過時以 `runIsolatedE2e` 之 `targets` 只對採用之案例跑一次比對（不設 `E2E_COLLECT`）。**報告之數字只來自比對模式之執行**（收集趟與重跑；收集趟之彙整錯誤案例另列「標準圖不符：採用 n／不採用 m」，不與通過合併）；對帳：彙整錯誤之不符張數合計＝`reviewPending.mjs` 列出之標籤數（同一標籤重跑者取最新一組），採用、不採用分項記，數字對不起來即有圖未審或 `--since` 取錯。
 4B. **比對趟（次選）**：逐檔隔離 runner 跑全部流程，結果以專案、流程、趟次、執行序號命名各寫一檔；**報告之數字只來自比對趟**；對帳：重產趟寫出數＝NOISE＋CHANGED＋NEW（設 `KEEP_MAXDIFF=0` 者另加 DRIFT；隔離輸出另加 SAME 與 DRIFT），採用、還原、刪除分項記。
@@ -307,9 +305,9 @@ regen 與 mocha 的 browser 取得、per-case fresh、DB 重置、假時鐘、`s
 
 負面斷言（已驗證無效）：warmup dummy screenshot、`fonts.ready` 單獨用、拉長固定 sleep、雙重 rAF（表格載入／重排改用「列內容＋容器／標頭／列幾何＋捲動量」簽章連續穩定，套件 `waitGridIdle`）。
 
-`<img>` 內 SMIL 動態區一律以**頁面座標**（視窗座標＋捲動量，與全頁截圖同座標系）量測後填黑。2026-09-28 查得四個姊妹專案原皆用視窗座標：頁面捲動後遮罩落在錯的位置、動畫露出，且 Chrome 暫停視窗外之 `<img>` 動畫，連拍因而「穩定」於一個不固定之影格——看似 settle、跨執行卻不同；頁高不超過視窗者兩者等價，故長期未被觀察到。
+`<img>` 內 SMIL 動態區一律以**頁面座標**（視窗座標＋捲動量，與全頁截圖同座標系）量測後填黑。用視窗座標則：頁面捲動後遮罩落在錯的位置、動畫露出，且 Chrome 暫停視窗外之 `<img>` 動畫，連拍因而「穩定」於一個不固定之影格——看似 settle、跨執行卻不同；頁高不超過視窗者兩者等價，故不易被觀察到。
 
-**點擊後 capture 前必 park mouse** 並等 hover-leave + chain animation（1500ms 級）。tooltip：park 觸發 mouseleave 即消失；全屏遮罩（dialog）出現時，瀏覽器於版面變動後不需移動游標即重新命中，並對遮罩下之觸發區派發 mouseleave——遮罩不會擋住 mouseleave（2026-09-29 實測）。park 後 tooltip 仍在就不是可接受狀態，依 §10〈提示框／hover 殘留〉判別成因，不凍結為標準圖，也不可用合成事件強清。提示訊息（toast）只停留數秒：等滑入定位後以縮短的初始等待截圖。反過來，**反應目標不是 toast 時（同一訊息另有行內紅字）要等 toast 消失再截**——toast 在不在畫面上取決於時序；原本「固定等 8 秒」恰好等過 toast，改成偵測式等待後文字一出現就截，會截到還沒消失的 toast（共用層 `waitAlertGone`）。**由游標（caret）而非滑鼠決定的 UI**（編輯器在游標所在區塊顯示的小工具列、依游標定位的提示區浮層）park 不掉，也不是壞畫面——那是使用者插入內容後真實看到的狀態，照實凍結並在 spec 註明；不可為了畫面乾淨改變狀態（如插入後再點別處移走焦點）。
+**點擊後 capture 前必 park mouse** 並等 hover-leave + chain animation（1500ms 級）。tooltip：park 觸發 mouseleave 即消失；全屏遮罩（dialog）出現時，瀏覽器於版面變動後不需移動游標即重新命中，並對遮罩下之觸發區派發 mouseleave——遮罩不會擋住 mouseleave（實測）。park 後 tooltip 仍在就不是可接受狀態，依 §10〈提示框／hover 殘留〉判別成因，不凍結為標準圖，也不可用合成事件強清。提示訊息（toast）只停留數秒：等滑入定位後以縮短的初始等待截圖。反過來，**反應目標不是 toast 時（同一訊息另有行內紅字）要等 toast 消失再截**——toast 在不在畫面上取決於時序；原本「固定等 8 秒」恰好等過 toast，改成偵測式等待後文字一出現就截，會截到還沒消失的 toast（共用層 `waitAlertGone`）。**由游標（caret）而非滑鼠決定的 UI**（編輯器在游標所在區塊顯示的小工具列、依游標定位的提示區浮層）park 不掉，也不是壞畫面——那是使用者插入內容後真實看到的狀態，照實凍結並在 spec 註明；不可為了畫面乾淨改變狀態（如插入後再點別處移走焦點）。
 
 ### 8.2 動態內容：先讓資料確定性，再談遮罩
 
@@ -325,7 +323,7 @@ regen 與 mocha 的 browser 取得、per-case fresh、DB 重置、假時鐘、`s
 
 | 仍需遮罩的情境 | 機制 | why |
 |---|---|---|
-| `<img>` 內 SVG SMIL（spinner） | 偵測 bbox → 截圖後貼「去掉動畫元素（`<animate…>`、`<set>`）之同一 SVG」算繪之靜態影格（底色取區外像素）；舊作法填黑 | `<img>` 內 SVG 不暴露 DOM；輸入固定故輸出決定，且手冊看得到圖示（填黑使「連線中」畫面之主體成黑方塊） |
+| `<img>` 內 SVG SMIL（spinner） | 偵測 bbox → 截圖後貼「去掉動畫元素（`<animate…>`、`<set>`）之同一 SVG」算繪之靜態影格（底色取區外像素） | `<img>` 內 SVG 不暴露 DOM；輸入固定故輸出決定，且手冊看得到圖示（填黑使「連線中」畫面之主體成黑方塊） |
 | canvas 圖表 / 無法固定之統計區 | 貼圖覆蓋（REGEN 自舉 `_ref`，之後貼回同座標；兩端貼同一張） | 保留真實視覺、語系區仍 live 比對；**自舉前等完成訊號**（圖表 canvas 出現且無「載入中／等待數據」字樣），不用固定秒數——殷鑑：參考片凍結了圖表之載入轉圈；自舉後目視確認一次 |
 | 建置／打包時寫入之產製時間、版本戳；執行耗時（「耗時 N 秒」） | **比對端以標準圖同座標內容覆蓋**該值之矩形（與截圖同一畫面狀態下量、外擴數 px），產製端原樣寫出；被覆蓋之值另以語意斷言驗（等於產物 meta 之產製時間、訊息其餘文字逐字） | 假時鐘管不到（寫入在測試之外，或為兩時間點之差）；不覆蓋則每次重建、每次執行都改寫標準圖。標準圖保留真實版本供手冊——「手冊要看得到」不是「比對要計入」之理由 |
 | 右對齊且寬度隨位數浮動的值 | `{ sel, fixedWidth }` 錨右緣；或正規化（asset hash → `HASH`） | 依元素尺寸遮，邊界隨位數浮動 |
@@ -347,7 +345,7 @@ regen 與 mocha 的 browser 取得、per-case fresh、DB 重置、假時鐘、`s
 
 ### 8.4 確定性渲染：旗標組由單一 wrapper 供給
 
-headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶發散落差異，CJK 較穩故常只 eng 中招）。旗標組由共用套件 `w-package-tools-e2e` 之 `chromiumLaunchArgs` 供給，不各自手寫：共 8 項——光柵化 6 項 `--disable-gpu` `--force-color-profile=srgb` `--disable-lcd-text` `--disable-font-subpixel-positioning` `--disable-skia-runtime-opts` `--disable-partial-raster`，加語系 `--lang=zh-TW`（Chromium 159 起不再繼承主機語系，generic 字族隨之改變）與 `--disable-smooth-scrolling`（捲動即時到位，免動畫相位造成時序競賽）（已對 1.0.67 核對，2026-11-30；增減以套件為準）。須另加旗標者經 `launchBrowser` 之 `opt.args` 附加；各專案之偏離在映射表寫依據；`--font-render-hinting=none` ≠ `--disable-font-subpixel-positioning`；不假設旗標有效，用 CDP `SystemInfo.getInfo` 印 `featureStatus`。與 per-case fresh browser 綁定使用。
+headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶發散落差異，CJK 較穩故常只 eng 中招）。旗標組由共用套件 `w-package-tools-e2e` 之 `chromiumLaunchArgs` 供給，不各自手寫：共 8 項——光柵化 6 項 `--disable-gpu` `--force-color-profile=srgb` `--disable-lcd-text` `--disable-font-subpixel-positioning` `--disable-skia-runtime-opts` `--disable-partial-raster`，加語系 `--lang=zh-TW`（Chromium 159 起不再繼承主機語系，generic 字族隨之改變）與 `--disable-smooth-scrolling`（捲動即時到位，免動畫相位造成時序競賽）（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30；增減以套件為準）。須另加旗標者經 `launchBrowser` 之 `opt.args` 附加；各專案之偏離在映射表寫依據；`--font-render-hinting=none` ≠ `--disable-font-subpixel-positioning`；不假設旗標有效，用 CDP `SystemInfo.getInfo` 印 `featureStatus`。與 per-case fresh browser 綁定使用。
 
 ### 8.5 全頁截圖 vs 視窗截圖
 
@@ -384,16 +382,16 @@ headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶
 |---|---|
 | 高頻 API（rate limit / 封鎖） | `page.evaluate` 內 `Promise.allSettled` 並行 fetch（走 browser stack）；門檻可用 `genTempSettings` 暫調小；`>` vs `>=` 以 spec 為準 |
 | 模擬不同 client IP | `ctx.route('**/*')` 僅本機 URL 加 `X-Forwarded-For`（`newContext({extraHTTPHeaders})` 會套到 CDN → icon 缺圖）；絕不封 127.0.0.1；後端不信任 XFF 的專案改 fixture log |
-| in-memory 計數清除 | 僅本機 + token 放行的清除 API，`beforeEach` 打；fail-closed 情境下沉 unit |
+| in-memory 計數清除 | 僅本機 + token 放行的清除 API，`beforeEach` 打；fail-closed 情境依 skill[role-coder-for-test] §3 下沉 |
 | 瀏覽器 console 之斷言（純語意 e2e：只收 console、無標準圖） | `page.on('console')` 收集；判定以 `msg.args()[i].jsonValue()` 之結構化內容為準——`msg.text()` 對物件引數之表示隨 Playwright 版本而異（提案端：舊版為 `JSHandle@object`，較新版為預覽字串如 `{errType: string}`），只認其一之斷言換版即紅；字串引數已在 `msg.text()` 內，把 `text` 與各引數之 `jsonValue()` 串成一段時同一文字出現兩次，斷言之正規式須容許；等待以輪詢「某則 console 出現」為條件（§4.4），不用固定秒數。**「console 不含某資料」之否定斷言須另有正向證據**：被測路徑之那則 console（如 catch 內之摘要）確實出現，否則路徑沒執行時照綠。要走失敗路徑時**只讓目標請求失敗**：`page.route` 依請求本體判別目標函數（如 `postDataBuffer()` 含函數名）才 `abort`；全部中止共用之 API 端點會使連線閘後之同步不完成，目標函數根本不被呼叫（提案端：用戶端只印重試訊息） |
-| 以後端 serve 之建置產物（`dist/`）開頁之案例 | 被測物是已建置之 `dist/`，不是 `src/`：改 `src/` 後不重建即驗不到（提案端：只改 `src/` 之變異存活；全套因當時 `dist/` 為舊建置而綠，重建後才紅）。改前端後先重建；不動正式 `dist/` 者建至暫存夾、暫時覆蓋後跑並還原——覆蓋前備份逐檔 sha256 清單，還原後逐檔回驗**且無多餘檔**（後端啟動時可能改寫被 gitignore 之入口檔），專案特有之建置後處理（入口檔之路徑轉換等）照做。變異驗證亦同：變異改 `src/` 後須重建才進到被測物。覆蓋／還原用共用套件 `w-package-tools-e2e` 之 `createDistGuard`（備份、`useBuild`、還原與逐檔回驗、崩潰後自癒），起後端前以其 `warnDistStale` 告警 `dist/` 舊於 `src/`，不各自手寫（已對 1.0.67 核對，2026-11-30） |
+| 以後端 serve 之建置產物（`dist/`）開頁之案例 | 被測物是已建置之 `dist/`，不是 `src/`：改 `src/` 後不重建即驗不到（提案端：只改 `src/` 之變異存活；全套因當時 `dist/` 為舊建置而綠，重建後才紅）。改前端後先重建；不動正式 `dist/` 者建至暫存夾、暫時覆蓋後跑並還原——覆蓋前備份逐檔 sha256 清單，還原後逐檔回驗**且無多餘檔**（後端啟動時可能改寫被 gitignore 之入口檔），專案特有之建置後處理（入口檔之路徑轉換等）照做。變異驗證亦同：變異改 `src/` 後須重建才進到被測物。覆蓋／還原用共用套件 `w-package-tools-e2e` 之 `createDistGuard`（備份、`useBuild`、還原與逐檔回驗、崩潰後自癒），起後端前以其 `warnDistStale` 告警 `dist/` 舊於 `src/`，不各自手寫（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30） |
 | server 注入語系之初始畫面 | 打後端 serve 的 build 非 dev server；保留不可變模板或冪等還原佔位符；URL 不帶 `?lang=`；**最低覆蓋**：連線中畫面（`page.route` 攔截不回應使懸置；abort 會變斷線畫面）＋ 登入 / 主畫面；其他連線狀態以前端狀態 API 強制切換（setup 例外） |
 | email round-trip（重設密碼、變更通知、註冊驗證信） | 先三步探測（建收件匣→產品寄信→API 讀全文）再擴案例；一收信者一個 API 可讀之收件匣，收件匣不足時多帳號＋「收件匣→金鑰」對應；涉信案例才用真實 SMTP，其餘指向拒絕埠；假時鐘會讓 Date 標頭落在過去而送不到，後端殼補 `date: Date.now()`；輪詢取信（案例起始減 1 分鐘、同主旨多封以識別碼排除）；憑證缺 fail-fast 不 skip；信件標準圖用固定版式檢視器頁（無時間、密碼／識別碼黑條），不截儀表板；先盤點產品全部寄信點（grep 寄信呼叫與設定之信件鍵），每個寄信點至少一個收信案例，不只做最先想到的那種信；斷言以逐行純文字對 spec〈信件對照〉；模板或文案改版（版式、點名所屬系統、結果頁文案）時模板檔、spec〈信件對照〉、測試之期望文字三處同步並 grep 舊主旨，只重產含信件與結果頁之圖；只能由套件改的文案先寫建議檔、升版後再改三處。全文：[references/mail-roundtrip-verification.md](references/mail-roundtrip-verification.md) |
 | 統計 / 依時間漂移 | 後端確定性優先：假時鐘（§8.2）、mock 資料集（settings 開關）、fixture log（非 ISO 檔名繞過輪替清理）、合成 log 目錄 + `restartBackend`；仍漂移先查為何漂移（§8.2〈盤點寫入時鐘與讀取時鐘〉），查明不可固定才貼圖覆蓋 |
 | 成功訊息 | 停留 modal 不用 toast；既有 toast 者等滑入定位後縮短初始等待截圖 |
-| 按鈕視覺鎖 | 有副作用之按鈕鎖交給送出流程（`runSubmit`），於請求結束（`updateLoading(false)`）釋放、結果訊息框出現時按鈕已恢復——不是在 handler 第一行 `pm.resolve()`（2026-09-29 實測：第一行解鎖使鍵盤連按送出 2 次）；寫法見 skill[role-coder-for-vue-ui] §3。截到 loading 態表示該流程漏了「開訊息框前先 `updateLoading(false)`」 |
-| 雙擊 / 並發防護 | 前端：真瀏覽器對「焦點在按鈕／輸入框連按 Enter」量測（間隔 5ms；全頁 loading 只擋滑鼠、不搶焦點，只測滑鼠雙擊會漏），請求數以後端日誌計數；後端以 `api-` 測試 `Promise.allSettled` 並行 2 次，只斷言時序無關之不變式（至少 1 成功、被拒者只能是占位 key、資料終態），契約依專案（同一操作者 reject 不排隊／不同操作者序列化皆成功）；占位核心以受控 deferred 單元測試 |
-| 提示框／hover 殘留（游標下節點被移除） | 徵狀：點擊後 park、或關閉訊息框再移動，提示框或按鈕 hover 底色仍在。成因：點擊使游標正下方之節點被移除或替換（`v-if` 換成載入圖示、停用遮罩移除），其後第一次命中落在觸發區外（同一輪出現之全頁遮罩，或點擊後立即移開）時，未採「命中節點被移除後以最近仍在 DOM 之祖先為目標」之瀏覽器不對觸發區派發 mouseleave。Chrome 144 起預設採用（`BoundaryEventDispatchTracksNodeRemoval`），真 Chrome 使用者不會遇到；**Playwright ≤1.62 之預設啟動參數停用此功能**（1.63.0 起不再停用），故 e2e 重現而使用者畫面不會。判別：以同版 Chromium 解除停用重跑（`ignoreDefaultArgs` 移除預設之 `--disable-features=…` 整串、`args` 補回不含該項之清單；只加 `--enable-features` 無效），不殘留即屬環境差異。w-component-vue 已於 2026-09-29 修正 WButtonCircle（圖示容器與停用遮罩 `pointer-events:none`，命中恆為按鈕層，不依瀏覽器語意；WDialog 標題列儲存鈕隨之修正），以已安裝之 `WButtonCircle.vue` 圖示容器是否帶 `pointer-events:none` 判斷是否已含修正。處置：元件未升版前，截圖前（游標已移開）偵測**任何**仍可見之 hover 型提示框即拋 knownDefect 標 pending（§7.5），不限特定語系鍵；元件升版（w-component-vue 2.5.24，2026-09-29 發布）後恢復比對，已凍結殘留之既有標準圖以產製端 `--write-mode changed` 只重產超出容差者並逐張審（實例：曾有專案 11 案兩語系共 22 張，每案只有訊息框那一張、差異全落在提示框範圍），偵測保留為回歸守門並改為**直接判失敗**——已修正之缺陷再現是回歸，標 pending 會被當成略過而漏看。辨識 hover 型提示框依元件設定（WTooltip `mode='tooltip'`；`mode='popup'` 之 WPopup／下拉清單為刻意開啟），不以 `.WPopperFix` 或提示文字判斷：兩者同用 `.WPopperFix`，只認某語系鍵會漏掉對話框標題列 Save、刪除鈕等其他文字；WTooltip 未宣告 name，以結構辨識（`$refs` 含 `divTrigger` 與 `divContent`、`props.mode`、`data.valueTrans`），根實例取應用掛之全域實例，無則取 body 直屬元素之 `__vue__`。共用實作為 w-package-tools-e2e 之 `probeStuckTooltip(page, { rootSel, createError })`（1.0.3 起）：專案以 `captureStable` 之 `beforeShots` 掛上、只以 `createError` 注入專案訊息，不另寫頁內判斷；它依 WTooltip 內部欄位辨識，元件改名或改寫會找不到提示框而一律通過（靜默失效），升級 w-component-vue 時以真元件頁複驗（hover 中偵測得到、移開後為空、已開之 WPopup 不誤判）。升 Playwright 至 1.63+ 亦使徵狀消失，但同時換 Chromium 版本並改變全部邊界事件語意（如節點移除後不再重複 mouseenter），須全量重跑並審差異（實例 2026-10-01：四專案隨 w-package-tools-e2e 1.0.6 升 1.63，Chromium 151 → 153，e2e 全跑未見邊界事件或繪製造成之失敗，只有 textarea 原生拖拉把手之繪製每個差約 20px，逼近容差者重產）。自寫元件同理：游標下會被移除替換之內層（圖示、載入圖示、純視覺遮罩）設 `pointer-events:none`；勿改用 `v-show`——元件根元素 `:style` 含 display 者，元件一重繪就把 v-show 之 none 蓋掉 |
+| 按鈕視覺鎖 | 有副作用之按鈕之鎖不在 handler 第一行 `pm.resolve()` 解開，而交給送出流程於請求結束釋放，寫法與理由見 skill[role-coder-for-vue-ui] §3。截到 loading 態表示該流程漏了「開訊息框前先 `updateLoading(false)`」 |
+| 雙擊 / 並發防護 | 驗證方法與斷言依 skill[role-coder-for-vue-ui] §3 第 5 點（前端真瀏覽器連按 Enter 屬 e2e；後端並行屬 `api-` 測試、占位核心屬 `unit-` 測試） |
+| 提示框／hover 殘留（游標下節點被移除） | 徵狀：點擊後 park、或關閉訊息框再移動，提示框或按鈕 hover 底色仍在。成因：點擊使游標正下方之節點被移除或替換（`v-if` 換成載入圖示、停用遮罩移除），其後第一次命中落在觸發區外（同一輪出現之全頁遮罩，或點擊後立即移開）時，未採「命中節點被移除後以最近仍在 DOM 之祖先為目標」之瀏覽器不對觸發區派發 mouseleave（只出遮罩而未移除節點者不會）。Chrome 144 起預設採用（`BoundaryEventDispatchTracksNodeRemoval`），真 Chrome 使用者不會遇到；Playwright 1.63.0 起之預設啟動參數亦不再停用此功能。w-component-vue 之 WButtonCircle 已修正（≥ 2.5.24；圖示容器與停用遮罩 `pointer-events:none`，命中恆為按鈕層而非圖示 `path`（點擊前之命中節點由 `path` 變為按鈕層 `div`），不依瀏覽器語意；WDialog 標題列儲存鈕隨之修正），專案依賴一律 `^2.5.24` 以上；以已安裝之 `WButtonCircle.vue` 圖示容器是否帶 `pointer-events:none` 判斷是否已含修正。處置：截圖前（游標已移開）偵測**任何**仍可見之 hover 型提示框即**直接判失敗**（回歸守門：已修正之缺陷再現是回歸，標 pending 會被當成略過而漏看），不限特定語系鍵。辨識 hover 型提示框依元件設定（WTooltip `mode='tooltip'`；`mode='popup'` 之 WPopup／下拉清單為刻意開啟），不以 `.WPopperFix` 或提示文字判斷：兩者同用 `.WPopperFix`，只認某語系鍵會漏掉對話框標題列 Save、刪除鈕等其他文字；WTooltip 未宣告 name，以結構辨識（`$refs` 含 `divTrigger` 與 `divContent`、`props.mode`、`data.valueTrans`），根實例取應用掛之全域實例，無則取 body 直屬元素之 `__vue__`。共用實作為 w-package-tools-e2e 之 `probeStuckTooltip(page, { rootSel, createError })`：專案以 `captureStable` 之 `beforeShots` 掛上、只以 `createError` 注入專案訊息，不另寫頁內判斷；它依 WTooltip 內部欄位辨識，元件改名或改寫會找不到提示框而一律通過（靜默失效），升級 w-component-vue 時以真元件頁複驗（hover 中偵測得到、移開後為空、已開之 WPopup 不誤判）。自寫元件同理：游標下會被移除替換之內層（圖示、載入圖示、純視覺遮罩）設 `pointer-events:none`；勿改用 `v-show`——元件根元素 `:style` 含 display 者，元件一重繪就把 v-show 之 none 蓋掉。舊版（w-component-vue < 2.5.24、Playwright ≤ 1.62）之判別與處置、升版實例見 [references/test-e2e-check-history.md](references/test-e2e-check-history.md) |
 | 回應或畫面含 build hash / 產製日期 | 正規化或比對端覆蓋（§8.2）；不因其變動而重產標準圖（§7.9） |
 | 檔案上傳 | fixture 入版控；`filechooser` 事件接真檔；上傳模式選單等文字出現再點 |
 | 另開分頁 | `context.waitForEvent('page')` 先掛再點；新分頁以頁面內容斷言（網址常帶不透明 hash）；新分頁自動開的彈窗才是要框的東西 |
@@ -407,17 +405,17 @@ headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶
 
 ### 11.1 跑 mocha
 
-單獨跑某檔時指令自行編寫（如 `npx mocha test/e2e-<flow>.test.mjs --reporter list --timeout N`）；`--reporter list` 且不接 pipe；長跑 `run_in_background` + Read output，**`timeout` 一律明給**：背景指令沒給是 30 分鐘、最長 7200000（2 小時），到期即被終止（2026-10-01 觀察到約 30 分鐘中止，2026-10-03 實測確認那是未給 `timeout` 時的預設）；被終止後 runner 新開之 mocha／瀏覽器一律 exit 3221225794（0xC0000142）瞬間失敗、一案都沒跑卻像全部失敗。預估 ≤ 115 分鐘之鏈：`run_in_background` 並給大於預估時長之 `timeout`（≤ 7200000）。預估超過 115 分鐘之鏈：以 detached 執行——前景 Bash 下 `nohup bash -c '<鏈>; echo "EXIT $?"' > <本輪新 log> 2>&1 &`，立即返回，該行程不隨工具呼叫或 session 結束（`<鏈>` 內不可再含單引號，會截斷外層引號；複雜的鏈寫成腳本檔再呼叫）；再以背景等待迴圈分段盯（`timeout: 7200000`，每段至多 6900 秒）：`end=$(( $(date +%s) + 6900 )); until grep -q '^EXIT' <log> || [ "$(date +%s)" -ge "$end" ]; do sleep 30; done; grep '^EXIT' <log> || echo STILL-RUNNING`，`STILL-RUNNING` 時先查程序清單確認鏈還活著再重掛；結果以實際跑完之檔為準；`--timeout`（mocha 自己的逾時）依專案。`--grep` 與巢狀 `before` 之陷阱見 skill[role-coder-for-test] §5。標準圖尚未經使用者審圖認可前不跑比對（§7.6；全量執行之採用為事後檢視，§7.9 ②）。**全量執行**（為報告取全量數字、升版後全面回歸）不以一般 mocha 比對起手，依 §7.11 之單趟收集（`E2E_COLLECT=1`）→ 審差異 → 採用；次選重產趟 → 審差異 → 比對趟（標準圖不得變動之全套只跑比對趟，§7.9 ③）；要並行依 §1.5 建臨時實例。
+單獨跑某檔時指令自行編寫（如 `npx mocha test/e2e-<flow>.test.mjs --reporter list --timeout N`）；`--reporter list` 且不接 pipe；長跑 `run_in_background` + Read output，**`timeout` 一律明給**：背景指令沒給是 30 分鐘、最長 7200000（2 小時），到期即被終止；被終止後 runner 新開之 mocha／瀏覽器一律 exit 3221225794（0xC0000142）瞬間失敗、一案都沒跑卻像全部失敗。預估 ≤ 115 分鐘之鏈：`run_in_background` 並給大於預估時長之 `timeout`（≤ 7200000）。預估超過 115 分鐘之鏈：以 detached 執行——前景 Bash 下 `nohup bash -c '<鏈>; echo "EXIT $?"' > <本輪新 log> 2>&1 &`，立即返回，該行程不隨工具呼叫或 session 結束（`<鏈>` 內不可再含單引號，會截斷外層引號；複雜的鏈寫成腳本檔再呼叫）；再以背景等待迴圈分段盯（`timeout: 7200000`，每段至多 6900 秒）：`end=$(( $(date +%s) + 6900 )); until grep -q '^EXIT' <log> || [ "$(date +%s)" -ge "$end" ]; do sleep 30; done; grep '^EXIT' <log> || echo STILL-RUNNING`，`STILL-RUNNING` 時先查程序清單確認鏈還活著再重掛；結果以實際跑完之檔為準；`--timeout`（mocha 自己的逾時）依專案。`--grep` 與巢狀 `before` 之陷阱見 skill[role-coder-for-test] §5。標準圖尚未經使用者審圖認可前不跑比對（§7.6；全量執行之採用為事後檢視，§7.9 ②）。**全量執行**（為報告取全量數字、升版後全面回歸）不以一般 mocha 比對起手，依 §7.11 之單趟收集（`E2E_COLLECT=1`）→ 審差異 → 採用；次選重產趟 → 審差異 → 比對趟（標準圖不得變動之全套只跑比對趟，§7.9 ③）；要並行依 §1.5 建臨時實例。
 
 ### 11.2 Timing flake 自己修
 
 「給它無限時間會穩定通過嗎？」會 → timing flake 自己 iterate（加 wait → 具體 ready 訊號：元件狀態機優先，其次內容＋幾何簽章連續穩定（§8.1；不用雙重 rAF）→ 5s 仍 flake 才隔離）；不會 → 真問題才問使用者。不把 flake 包裝成「A 或 B」拋給使用者；不拿掉 pixel 層。超容差真差異照 references 七步。
 
-**負載下偶紅、而在允許之 CPU 壓力下重現不出時**（壓力行程 ≤ 邏輯核數 − 2、與測試同為低於標準之優先權；提案端：6 個壓力行程對單機單一 e2e 幾乎無影響，單案 20.0 → 20.4 秒）：以 Playwright 路由對本機請求注入延遲（在暫存副本上，不改專案測試檔），掃出舊碼之失敗閾值，於同一閾值驗新碼（提案端：舊碼注入 6.5 秒仍綠、9 秒全紅）；回報寫「已緩解、未證實根除」，不寫「已修復」。此即「非缺陷之時序變異」之 e2e 作法（skill[role-coder-for-test] 之 references/timer-tests.md §12 末段）。
+**負載下偶紅、而在允許之 CPU 壓力下重現不出時**（壓力行程 ≤ 邏輯核數 − 2、與測試同為低於標準之優先權）：以 Playwright 路由對本機請求注入延遲（在暫存副本上，不改專案測試檔），掃出舊碼之失敗閾值，於同一閾值驗新碼；回報寫「已緩解、未證實根除」，不寫「已修復」。此即「非缺陷之時序變異」之 e2e 作法（skill[role-coder-for-test] 之 references/timer-tests.md §12 末段）。
 
 ### 11.3 w-screenctl 探索
 
-測試本體永遠 Playwright；w-screenctl 只探索。①health → ②第一個動作 navigate + screenshot（JSON wrapper 先取出 `image` 再 `base64 -d`——`jq -r .image` 或下方 `sed` 寫法，Git Bash 預設無 jq；`file` 驗 magic number；偽圖檔 Read 進 API 會讓 session 永久 400）→ ③視覺確認後才 evaluate → ④試互動 → ⑤selector 寫回。連續 evaluate 三次沒截圖＝立刻截圖。不傳 `viewport`（傳了無法 resize 驗 RWD）。探索用之常駐 REPL 亦可（開一次登入頁、以 HTTP 接程式碼），但要掛 unhandledRejection 處理器。
+測試本體永遠 Playwright；w-screenctl 只探索。①health → ②第一個動作 navigate + screenshot（JSON wrapper 先取出 `image` 再 `base64 -d`——用下方 `sed` 或 node 寫法（本機未必有 `jq`，不依賴它）；解出後以 `file <圖檔>` 確認為合法圖片，全域設定 §8.1）→ ③視覺確認後才 evaluate → ④試互動 → ⑤selector 寫回。連續 evaluate 三次沒截圖＝立刻截圖。不傳 `viewport`（傳了無法 resize 驗 RWD）。探索用之常駐 REPL 亦可（開一次登入頁、以 HTTP 接程式碼），但要掛 unhandledRejection 處理器。
 
 **啟動與認證（w-screenctl 1.0.27 起）**：預設只綁 `127.0.0.1`，除 `/health` 外每個請求都要帶 `Authorization: Bearer <token>`（否則 401）；`/chrome/evaluate` 須以 `--evaluate` 啟動（否則 `403 EVALUATE_DISABLED`）；探索只用 Chrome，加 `--no-system` 關掉系統級滑鼠鍵盤與桌面截圖（`/chrome/*` 不受影響）。token 檔、操作紀錄與 Chrome 使用者資料夾（`CHROME_USER_DATA`；不設則建在工作目錄下之 `./user_data`，殘留於專案根）一律導到 `./tmp/`，結束一併清掉：
 
@@ -429,11 +427,13 @@ AUTH="Authorization: Bearer $(cat ./tmp/screenctl.token)"; H=http://127.0.0.1:$P
 curl -s -H "$AUTH" -X POST $H/chrome/open -H 'Content-Type: application/json' -d '{"url":"about:blank"}'
 curl -s -H "$AUTH" -X POST $H/chrome/navigate -H 'Content-Type: application/json' -d '{"url":"http://127.0.0.1:8080/"}'
 curl -s -H "$AUTH" -X POST $H/chrome/screenshot | sed -E 's/.*"image":"([^"]*)".*/\1/' | base64 -d > ./tmp/shot.png && file ./tmp/shot.png
+#不用 sed 時以 node 解開 JSON 取 image(二擇一,同樣以 file 驗圖):
+#curl -s -H "$AUTH" -X POST $H/chrome/screenshot | node -e "process.stdout.write(Buffer.from(JSON.parse(require('fs').readFileSync(0,'utf8')).image,'base64'))" > ./tmp/shot.png && file ./tmp/shot.png
 curl -s -H "$AUTH" -X POST $H/chrome/evaluate -H 'Content-Type: application/json' -d '{"script":"document.title"}'
 curl -s -H "$AUTH" -X DELETE $H/chrome
 ```
 
-token 檔不存在時由服務自動產生（啟動輸出不印全文）；一律用 `127.0.0.1`，不用 `localhost`；啟動輸出之 `[security] capabilities:` 一行可確認 evaluate／system／audit-log 之狀態。結束時以埠號取 PID 樹狀停止服務並回驗埠已釋放，再刪 `./tmp/screenctl.token`、紀錄檔與 `./tmp/screenctl-user-data/`（以上範例於 1.0.27 逐行實跑通過：capabilities 一行、open／navigate／screenshot 得 PNG／evaluate 回標題、系統級端點 403、無 token 401、停止後埠釋放）。1.0.26 以前無 token、對所有網卡開放之舊版已淘汰，專案若仍鎖舊版先升級（自有套件之安裝來源見全域設定 §5.1）。
+token 檔不存在時由服務自動產生（啟動輸出不印全文）；一律用 `127.0.0.1`，不用 `localhost`；啟動輸出之 `[security] capabilities:` 一行可確認 evaluate／system／audit-log 之狀態。結束時以埠號取 PID 樹狀停止服務並回驗埠已釋放，再刪 `./tmp/screenctl.token`、紀錄檔與 `./tmp/screenctl-user-data/`。1.0.26 以前無 token、對所有網卡開放之舊版已淘汰，專案若仍鎖舊版先升級（自有套件之安裝來源見全域設定 §5.1）。
 
 ### 11.4 探測腳本（Playwright 直跑）紀律
 
@@ -443,7 +443,7 @@ token 檔不存在時由服務自動產生（啟動輸出不印全文）；一�
 2. **等待條件以殼層寫入的行首標記為準**（`echo "EXIT $?" >> log`），不以腳本自己印的字樣為準；每次執行用沒用過的 log 名；等待迴圈要有上限（背景執行時 `timeout` 明給且大於該上限，見 §11.1），逾時就查程序清單（以命令列比對，只殺自己啟動的），不空等。
 3. **只做使用者做得到的動作**：探測與正式案例一樣走 L1–L3（§4.1），用畫面既有的過濾把目標帶進視野（§4.4）；探測用捷徑（程式捲動、`locator.click` 自動捲入、直接呼叫元件方法）製造的現象不能寫進計畫檔當事實，也不能當產品缺陷回報。
 4. **「像缺陷」的現象先在真瀏覽器重現**：用不帶確定性旗標的有頭瀏覽器（此步不走 wrapper，探測腳本直接呼叫 `w-playwright` 之 `launchChromium({ headless: false })`；完整 Chromium 缺檔時 `ensureChromium({ kind: 'chromium' })`）跑同一操作；只在 headless／旗標／全頁截圖（§8.5）之一才出現的是環境問題；此外先檢查語意（視野是否離開主體、資料本來就是空）再檢查渲染。
-5. 產物：腳本、log、截圖各自留在暫存區並由計畫檔引用；截圖用過即刪（Read 進 API 前先驗 magic number）。
+5. 產物：腳本、log、截圖各自留在暫存區並由計畫檔引用；截圖用過即刪（Read 進對話前先 `file <圖檔>` 確認為合法圖片，全域設定 §8.1）。
 
 ## 12. 完成前勾選
 

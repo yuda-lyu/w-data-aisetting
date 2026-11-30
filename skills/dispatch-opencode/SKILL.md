@@ -7,29 +7,14 @@ description: 當任務需要委派給 OpenCode，或需要使用 OpenCode 支援
 
 使用 `w-dispatch-ai` 的 `dispatchOpencode()` 執行自動化 OpenCode 任務。轉接器會呼叫 `opencode run`、選擇代理與模型、透過 stdin 傳入提示詞、視需要注入僅限當次程序的供應商設定與憑證，並以結果物件回報失敗。
 
-**本技能對照 1.0.127**（以下括號內各項所標版號為各項查核當時之版本；**1.0.127 之內建條目表為 43 條（1.0.112 為 36 條）：`oc:` 11 條、`ocgo:` 10 條、opencode 條目共 21 條**——`oc:opencode/*` 8 → 10（新增殿後之 `iceman-free`、`seaglass-alpha-free`，官方〈Privacy〉載明免費期間資料保留並用於改進模型，僅最小實測；`tidepool-alpha-free` 實跑回 `Model is unavailable` 而不收）、`ocgo:` 8 → 10（新增 `hungerg-free`、`hy4-flash-free`），其餘條目之 id、欄位與相對次序不變，另增 agy 2 條、codex 1 條，見「條目表」「OpenCode Go」與〈安裝檢查〉2026-11-30 對照；2026-11-30 以 opencode 1.19.6 經套件派工函數實跑；`dispatchOpencode()` 之固定參數與自用鍵之逐版核對止於 1.0.110，1.0.114 起有金鑰時輸出遮蔽〔見〈逾時分層〉〕；1.0.112 新增內建條目 `oc:opencode/hy4-flash-free`〔全表 35 → 36 條、`oc:` 8 → 9 條、`oc:opencode/*` 7 → 8 條；官方載明供應商零保留、不以資料訓練〕，並**當時未收** `tidepool-alpha-free` 與 `iceman-free`〔官方〈Privacy〉載明免費期間資料保留並用於改進模型；`pick` 指名者落入 `missing`；其後 `iceman-free` 已收錄、`tidepool-alpha-free` 仍不收，見上〕，`dispatchOpencode()` 本身自 1.0.110 起無改變、1.0.111 對本轉接器無使用端改變，見「條目表」與〈安裝檢查〉2026-11-24（1.0.112）對照；1.0.110 另再收嚴給了無效值之處置：影響計費之 `model`、`outputTokenMax`、`config` 與 `env` 各變數之值給了而無效即回 `params`（`attempts: 0`、不起子程序），條目展開之 `exes` 各值、`env` 值、`pick`、`patch`（含逐 id 之值）、`catalogue` 給了而無效即同步 throw，見〈展開後的後處理：`exes` 與 `patch`〉、〈轉接器契約〉與〈安裝檢查〉2026-11-23（1.0.110）對照；1.0.109 另改變給了無效值之處置〔`useStoredAuth`、`provider`、`exe`、`cwd`、`env`、`maxRetries` 等〕並新增 `ask` 被拒之專用判別 `errorType: 'denied'` 與選項 `continueLoopOnDeny`，見〈轉接器契約〉、〈`ask` 被自動拒絕…〉與〈安裝檢查〉2026-11-23 對照；opencode 條目表〔含 `ocgo:` Go 條目〕、`filterOpencodeFree`、`opencodeGoUsage` 與 Console 端點路徑／診斷對照 1.0.72；1.0.73 新增 spawn 前機器級守門 `spawnGate` 與 Go 用量略過 `quotaGate`，見〈逾時與等待〉選項表；1.0.77 新增放行最小間隔與 `database is locked` 重試，見〈逾時與等待〉；1.0.78 新增 `ocgo:opencode-go/crouton-alpha-free`〔條目 37 → 38、`ocgo:` 8 → 9；該模型 2026-11-10 自官方 Go 型錄下架，1.0.85 已移除，條目回到 37、`ocgo:` 8〕並把免費額度的說法更正為逐模型計，見「條目表」「OpenCode Go」與 429 診斷列；1.0.79 起 `quotaGate` 擴及訂閱類條目〔claude 無金鑰者、codex、antigravity〕，見〈逾時與等待〉選項表；1.0.80 只涉及 agy 的提示詞傳法，與本技能無關；1.0.102 移除 2026-11-18 自 opencode 下架之 `oc:opencode/glm-5.3-flash-free`（條目 38 → 37、`oc:` 10 → 9）；1.0.108 移除 Poolside 之 `oc:poolside/poolside/laguna-s-2.1` 與 REST `poolside:laguna-s-2.1`（2026-11-21 實測 `/models` 仍列而請求一律 HTTP 400「Model version … is deactivated」，至遲 11-01 起；條目 37 → 35、`oc:` 9 → 8；`POOLSIDE_KEYS` 已無內建條目使用）；其餘段落之實測多為 1.0.54 時所做。`dispatchOpencode()` 之固定參數自 1.0.17 起未變動；1.0.34 新增 `useStoredAuth` 選項，見「免費模型走匿名」；1.0.49 起 `validate` 改由套件自行判定，見〈轉接器契約〉）。但**條目會隨版本增刪改名，改動頻率遠高於轉接器本身**：1.0.40 到 1.0.54 之間，opencode 免費條目新增 `longcat-2.5-preview-free`、`beam-free`、`deepseek-v4.1-flash-free`、`glm-5.3-flash-free` 與三條 `nemotron-*`，`space-bunny-free` 恢復真名改為 `minimax-m3.1-flash-free`，移除 `muse-spark-1.2`／`1.3-contributor-free`（**1.3 曾是本技能的必要預設模型**）；1.0.60 再移除 `minimax-m3.1-flash-free`、`longcat-2.5-preview-free`、`nemotron-3-ultra-free`、新增 `flint-40b-free`，另有 `ling-3.1-flash-free`、`fledge-alpha-free`、`cat-jam-free`、`step-5-preview-free` 四條在 1.0.42 之後加入、幾週內又因自 CLI 型錄消失而移除。更早還有 1.0.25 把 `oc:agnes-ai/agnes-2.5-flash` 改名為 `oc:agnes-ai/agnes-3.0-flash`、1.0.34 把 opencode 自家條目全改為匿名取用；1.0.72 新增 8 條 `ocgo:` Go 條目（月費訂閱，**須金鑰、不匿名**）與 `opencodeGoUsage`，OpenCode Zen 並已改稱 Console（見「OpenCode Go」「Console 免費層閘門」）。**寫死 id 前先對安裝版核一次**，不要照抄本技能或別處的字面值；`pick` 打錯或用到已移除的 id 會靜默少一條（接法見「展開條目」）。實際安裝版一律讀 `<技能根>/node_modules/w-dispatch-ai/package.json` 的 `version`。
+**本技能對照 w-dispatch-ai 1.0.127**（內建條目表 43 條，其中 opencode 條目 21 條：`oc:` 11 條、`ocgo:` 10 條；2026-11-30 套件側以 opencode 1.19.6 經套件派工函數實跑，本技能未自行呼叫模型）；逐版變更見 [references/opencode-check-history.md](references/opencode-check-history.md)。`dispatchOpencode()` 之固定參數自 1.0.17 起未變動；`useStoredAuth`（1.0.34 起）見「免費模型走匿名」，`validate` 由套件自行判定（1.0.49 起）見〈轉接器契約〉，`ask` 被拒之專用判別 `errorType: 'denied'` 與選項 `continueLoopOnDeny`（1.0.109 起）見〈`ask` 被自動拒絕＝整個工作階段結束，離開碼仍是 0〉，有金鑰時輸出遮蔽（1.0.114 起）見〈逾時分層〉。但**條目會隨版本增刪改名，改動頻率遠高於轉接器本身**（曾有本技能之必要預設模型 `muse-spark-1.3-contributor-free` 被移除之例；逐版增刪見歷史檔）。**寫死 id 前先對安裝版核一次**，不要照抄本技能或別處的字面值；`pick` 打錯或用到已移除的 id 會靜默少一條（接法見「展開條目」）。實際安裝版一律讀 `<技能根>/node_modules/w-dispatch-ai/package.json` 的 `version`。
 
 需要變更模型、供應商、variant、認證或輸出旗標時，讀取 [references/opencode-flags.md](references/opencode-flags.md)。
 
 ## 套件裝在哪：技能目錄的上一層，不要自己另裝
 
-`w-dispatch-ai` 與其相依（`wsemi` 等）統一裝在**技能根目錄自己的 `node_modules`**——也就是**本技能目錄的上一層**（技能根有自己的 `package.json` 管這些相依），一般是 `~/.claude/skills/node_modules/`。
+`w-dispatch-ai` 與其相依（`wsemi` 等）統一裝在**技能根目錄自己的 `node_modules`**（本技能目錄的上一層，一般是 `~/.claude/skills/node_modules/`）；載入範例（`createRequire` 指向技能根；取回之預設匯出物件另可直接用 `wda.providers`）與前兩條鐵則（**不要在專案裡 `npm install w-dispatch-ai`**；**找不到就回報使用者**，請他到技能根 `npm i`）之理由見 [dispatch-common.md〈套件裝在哪〉](../dispatch-claude/references/dispatch-common.md)。**第三條鐵則**含本家補充，全文如下：
 
-```javascript
-import { createRequire } from 'module';
-import path from 'path';
-
-//技能根＝本技能目錄的上一層（本技能目錄之絕對路徑由載入本技能時取得）
-const skillsRoot = path.resolve('<本技能目錄之絕對路徑>', '..');
-const req = createRequire(import.meta.url);
-const wda = req(path.join(skillsRoot, 'node_modules', 'w-dispatch-ai'));
-//取回的就是預設匯出物件本身（不會再包一層 default）：wda.KINDS／wda.dispatchOpencode／wda.providers 直接可用
-```
-
-**三條鐵則**：
-
-- **不要在專案裡 `npm install w-dispatch-ai`**。專案若另有一份，`import 'w-dispatch-ai'` 會優先解析到專案那份（通常較舊），**使用者更新技能根的版本就永遠傳不到你這裡**——他以為在測新版，你實際跑的是另一份。
-- **找不到就回報使用者**（請他到技能根 `npm i`）。不要自己找地方安裝，也不要改用其他路徑硬湊。
 - **查版本要指名路徑**：直接下 `npm ls w-dispatch-ai` 或 `require.resolve('w-dispatch-ai')` 都是**從當前專案解析**，看到的可能是別份。要確認真正被載入的那一份，讀 `<技能根>/node_modules/w-dispatch-ai/package.json` 的 `version`。**深層引用 `w-dispatch-ai/src/providers.mjs` 時同理**——請以技能根的絕對路徑引用，不要靠套件名解析。
 
 深層引用是套件的既定路線：`package.json` **刻意不設 `exports` 欄位**，就是為了讓 `w-dispatch-ai/src/<檔名>.mjs` 這條路徑永遠可用（套件 README 之 Known design notes 明載，勿建議補上 `exports`）。頂層匯出物件則涵蓋全部常用項：`KINDS`、`NO_SIDE_EFFECT`、`dispatchAi`／`dispatchAiFallback`／`dispatchAiWkf`、各家 `dispatchXxx`、`providers`／`resolveProviders`／`readEnvFile`／`budgetFor`、`createFileStore`／`createUsageCounter`／`salvageTruncatedArray`、`filterOpencodeFree`，以及額度查詢函數（三支訂閱制 CLI 版，加 1.0.72 起的 Go 用量查詢 `opencodeGoUsage`；`WDispatchAi` 於 1.0.109 實計 39 個鍵〔1.0.80 時為 34〕，見「額度查詢：免費池沒有，Go 有」）。
@@ -152,7 +137,7 @@ await wda.dispatchOpencode(prompt, {
 
 **條目自帶的 variant 是 `high`，不是本技能必要預設值的 `max`**：套件 2026-09-30 起把各家條目的思考強度統一設為 `high`，opencode 側即 `extraArgs: ['--variant','high']`。但**只有實際有檔位的模型才帶**——`big-pickle`、`mimo`、`nemotron-3.5-lightning`、`iceman-free` 沒有檔位，第三方自訂 provider 亦無，那些條目就不帶（Go 條目中 `mimo-v2.6-flash`、`hungerg-free`、`iceman-contributor-free` 同理）。**opencode 條目中唯一不為 `high` 的是 `ocgo:opencode-go/qwen3.8-flash`，取 `xhigh`**（CLI 型錄該模型只有 low／medium／xhigh，沒有 `high`）。照抄條目只有 high；要本技能的 `max` 得自己覆寫，且**覆寫 `extraArgs` 時要把原本的 variant 一併帶回**。
 
-**條目換得很快，照抄舊 id 會落入 `missing`**：1.0.34 移除 `deepseek-v4-flash-free` 與 `union-alpha`、換上 `big-pickle` 與 `mimo-v2.6-flash-free`；1.0.40 加 `space-bunny-free`；1.0.42 至 1.0.54 之增刪見本技能開頭。已移除之 id 做 `pick` 時，`hints` 只是字串最接近者，**不保證是同模型的替代**：`space-bunny-free` 的 `oc:` 與 `zen:` 兩個 id 都已移除，其後繼 `oc:opencode/minimax-m3.1-flash-free` 亦已於 1.0.60 移除，現無替代模型；muse-spark-1.3、fledge、ling、cat-jam、step-5 亦無替代模型。全表由 20 條（1.0.26）縮到 15 條（1.0.34，zen REST 系大量退場，見免費層閘門），其後 17 條（1.0.40）、22 條（1.0.50）、21 條（1.0.53）、24 條（1.0.54）、29 條（1.0.60；opencode 條目由 12 減為 10：移除 `minimax-m3.1-flash-free`、`longcat-2.5-preview-free`、`nemotron-3-ultra-free`〔已自型錄消失、呼叫回 `UnknownError`〕，新增 `flint-40b-free`）、37 條（1.0.72；新增 8 條 `ocgo:`，既有 29 條逐欄不變，opencode 條目由 10 增為 18）、38 條（1.0.78；新增 `ocgo:opencode-go/crouton-alpha-free` 1 條，`oc:`／`zen:` 與既有 8 條 `ocgo:` 之內容與順序不變，opencode 條目由 18 增為 19；1.0.79、1.0.80 條目未動）、37 條（1.0.85；移除 2026-11-10 自官方 Go 型錄下架之 `ocgo:opencode-go/crouton-alpha-free`，其餘條目之內容與順序不變，opencode 條目由 19 減為 18）、35 條（1.0.108；移除 Poolside 之 `oc:` 與 REST 各一條，其餘條目之內容與順序不變）、36 條（1.0.112；新增 `oc:opencode/hy4-flash-free` 1 條，其餘 opencode 條目之 id、內容與順序零改動；另 5 個 agy 條目各增 `readOnly: true`，見 dispatch-antigravity 技能）、43 條（1.0.127；比 1.0.112 多 `oc:opencode/iceman-free`、`oc:opencode/seaglass-alpha-free`、`ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free`，opencode 條目由 17 增為 21，另增 agy 2 條與 codex 1 條，既有條目之 id、欄位與相對次序零改動）。`minimax-m3.1-flash-free`、Poolside laguna 下架後無替代模型。
+**條目換得很快，照抄舊 id 會落入 `missing`**：1.0.34 移除 `deepseek-v4-flash-free` 與 `union-alpha`、換上 `big-pickle` 與 `mimo-v2.6-flash-free`；1.0.40 加 `space-bunny-free`；1.0.42 至 1.0.54 之增刪見 [references/opencode-check-history.md](references/opencode-check-history.md)。已移除之 id 做 `pick` 時，`hints` 只是字串最接近者，**不保證是同模型的替代**：`space-bunny-free` 的 `oc:` 與 `zen:` 兩個 id 都已移除，其後繼 `oc:opencode/minimax-m3.1-flash-free` 亦已於 1.0.60 移除，現無替代模型；muse-spark-1.3、fledge、ling、cat-jam、step-5 亦無替代模型。（全表條數之逐版變遷〔1.0.26 之 20 條至 1.0.127 之 43 條〕見 [references/opencode-check-history.md](references/opencode-check-history.md)。）`minimax-m3.1-flash-free`、Poolside laguna 下架後無替代模型。
 
 **供應商之模型清單仍列，不等於可用**：Poolside 之 `/models` 在模型停用後仍列出兩個 laguna，實際請求卻一律 HTTP 400（w-dispatch-ai 1.0.108，帳本 R-PROVIDERS-1）。判斷某條目能不能用，一律以實際送一次請求為準，不看清單。
 
@@ -190,7 +175,7 @@ await wda.dispatchOpencode(prompt, {
 
 ### OpenCode Go（月費訂閱）：`ocgo:` 10 條，須金鑰、不匿名
 
-1.0.72 起套件收了 8 條 CLI 類 Go 條目、1.0.78 增為 9 條、1.0.85 減回 8 條（`ocgo:opencode-go/<id>`；`crouton-alpha-free` 於 2026-11-10 自官方 Go 型錄下架，依套件帳本 R-OCGO-1 自目錄移除——限時免費模型會下架之首例）、1.0.127 增為 10 條（新增免費期之 `hungerg-free` 與 `hy4-flash-free`，置於 `mimo-v2.6-flash` 之後、會訓練之 `iceman-contributor-free` 之前；2026-11-30 以已訂閱之金鑰對 Go 全數實測，見下表）。Go 是 OpenCode 的月費訂閱（Go／Go Plus／Go Teams 三種方案；以美元月額計，**每個模型的月額各異且隨方案而異**，5 小時視窗＝月額 20%、週 50%、月 100%），與免費池、按量餘額是**不同的額度池**。
+`ocgo:` 現為 10 條（`ocgo:opencode-go/<id>`；逐版條數變遷〔8 → 9 → 8 → 10〕見 [references/opencode-check-history.md](references/opencode-check-history.md)；限時免費之 Go 條目會下架，依套件帳本 R-OCGO-1 自目錄移除，`crouton-alpha-free` 於 2026-11-10 下架即首例）。Go 是 OpenCode 的月費訂閱（Go／Go Plus／Go Teams 三種方案；以美元月額計，**每個模型的月額各異且隨方案而異**，5 小時視窗＝月額 20%、週 50%、月 100%），與免費池、按量餘額是**不同的額度池**。
 
 - **provider 分流**：同一把工作區金鑰（前綴 `oc_sk_`）對應兩個 provider：model `opencode/<id>`（provider `opencode`）走免費池或按量餘額，model `opencode-go/<id>`（provider `opencode-go`）走 Go 額度。條目即 `provider: 'opencode-go'` ＋ `model: 'opencode-go/<id>'`，轉接器以 `provider` 為鍵注入 `OPENCODE_AUTH_CONTENT`，**轉接器本身不必改**；key／provider／model 仍須同一組。付費或 Go 專屬 id 誤用 `opencode/` 前綴會回 `Model access is disabled`（提出端自述）。
 - **金鑰變數是 `OPENCODE_GO_KEYS`，不沿用 `OPENCODE_KEYS`，且不匿名**：Go 訂閱綁工作區。本機同一份 `OPENCODE_KEYS` 的兩把金鑰，第 1 把已訂閱、第 2 把未訂閱；未訂閱的金鑰打 Go 模型（連免費期的 `beam-free` 也一樣）要 **77.2s** 後才以 `An active OpenCode Go subscription is required to use Go models.` 失敗（`errorType: 'exec'`，1 次實測），沿用會讓全取遞補對每把未訂閱的金鑰空耗約 77 秒。所以 `.env` 的 `OPENCODE_GO_KEYS` **只放已訂閱 Go 的金鑰**；缺變數時 10 條自動列入 `skipped`（opt-in，不影響既有使用端；未設 `OPENCODE_GO_KEYS` 者內建 providers 為 33 條），有設時全取遞補鏈多 10 條（建議仍以 `pick` 自選）。查某把金鑰是否已訂閱：`opencodeGoUsage({ key })`（見「額度查詢」）。
@@ -217,7 +202,7 @@ await wda.dispatchOpencode(prompt, {
 - **額度到頂的行為（2026-11-16 實例）**：週視窗打到 100% 時，進行中與其後新起之請求皆失敗，錯誤列為 `providerID=opencode-go … error.error="AI_APICallError: OpenCode Go usage limit reached (weekly, resets in 5h 3m). To keep going now, turn on Extra Usage or upgrade to Go Plus at https://opencode.ai/console/<工作區代號>/go."`；`opencode run` **不結束、不重試、不再輸出**（同免費池），用量端點同時回 `limited: true`。`w-dispatch-ai` 1.0.96 起 `dispatchOpencode` 讀到此列（主要請求）即樹狀終止，回 `errorType: 'quota'`、`failureKind: 'no-credit'` 並帶 `limitScope: 'key'`、`limitWindow`、`limitResetsInMs`、`limitUntil`；遞補層對有金鑰之 Go 條目改換組內下一把（每把皆到頂才整組沒額度），診斷文字之工作區代號遮為 `***`。**2026-11-30 另見月視窗到頂**：第 1 把金鑰之用量端點回 `status: 'rate-limited'`、`percent: 100`（`limited: true`、`limitedWindows: ['monthly']`、`available: false`），`quotaGate` 據以略過該把、未對它發模型請求，故月視窗到頂時之**錯誤列字樣仍無實例**；5 小時視窗到頂亦無實例，判準不以視窗名為準。1.0.73 起之 `quotaGate`（用量 ≥95% 時略過該把金鑰）仍是「到頂前即停」；1.0.95 以前到頂時只到逾時。
 - **`quotaGate` 擋的是整把金鑰，不分模型**（1.0.78 檔頭註明）：用量端點只回該把金鑰「整把」的三視窗百分比，沒有逐模型分項，而官方月額逐模型獨立；`quotaGate` 以單一百分比（任一視窗 ≥95）擋該把金鑰的**全部** `ocgo:` 條目，無從得知是哪個模型用掉額度。Unlimited 的免費期模型（`beam-free`、`iceman-contributor-free`；`crouton-alpha-free` 已於 1.0.85 移除；`hungerg-free`、`hy4-flash-free` 是否 Unlimited 未核實）不計額度，但該把金鑰因付費模型被擋時，它們也一併被略過；要單獨使用它們者以 `quotaGate: false` 或逐條覆寫處理。**2026-11-30 實證兩點（套件實跑，見其 README 第 106、108 條）**：①**換把**——兩把已訂閱之金鑰，第 1 把月視窗到頂（`rate-limited`、100%）：每次呼叫先發 `quota-skip`（keyIndex 0、`source: 'usage-api'`，只查用量端點）再於第 2 把 `try` 成交（套件事件序列 19 次皆為 `quota-skip` 第 1 把 → `try` 第 2 把）；全部金鑰到頂才回 `QUOTA_EXHAUSTED`／`errorType: 'quota'`；②**代價**——在到頂（月視窗 100%）之第 1 把金鑰上以 `quotaGate: false` 呼叫免費期之 `beam-free`，6.9 秒成功：免費期模型於到頂金鑰上仍可呼叫，而 `quotaGate` 預設連同略過（行為未改，是否讓免費期條目免門檻，套件列待裁示）。
 - **`Model access is disabled` 之三種成因**（同一字樣，成因與處置不同；皆非額度、非下架）：①**免費模型帶金鑰**——該金鑰所屬工作區之模型開關未開（見〈Console 免費層閘門〉表末列；實測第 1 把金鑰耗 76s）；②**付費或 Go 專屬 id 誤用 `opencode/` 前綴**（提出端自述）；③**（2026-11-30 新見）`ocgo:` 條目（provider `opencode-go`）、已訂閱且未到頂之金鑰，4～5 秒即 exit 1**，錯誤日誌為 `AI_APICallError: Model access is disabled. Change model access at https://opencode.ai/console/<工作區>/go.`——**該工作區 Go 頁之模型存取設定未開此模型**（本機 4 條：`minimax-m3.1-flash`、`qwen3.8-flash`、`mimo-v2.6-flash`、`muse-spark-1.3-contributor`；訊息指向工作區之 Go 頁，非隱私開關之 `trains on request data` 字樣）。第③種之結果為 `errorType: 'exec'`（`error` 帶 `[Model access is disabled]`），遞補層換下一把金鑰；**這不是額度、不是下架（公開型錄與 CLI 型錄仍列該模型），不要因此移除條目**——處置依訊息所指，到該工作區 Go 頁把模型存取開起來（推定，未驗）；套件對這 4 條之去留列待裁示（目前保留）。
-- **以 `pick`＋`patch` 指定特定條目（例：`ocgo:opencode-go/deepseek-v4.1-flash`）**：呼叫端之派工規範（如某專案之外審規範）指定特定 Go 條目或跨家遞補順序時，以 `pick` 依序列出條目 id（陣列順序即遞補序，可與他家條目混排；順序本身屬呼叫端，本技能不訂）：`resolveProviders(providers, { env: readEnvFile(<.env>), pick: ['ocgo:opencode-go/deepseek-v4.1-flash'] })` → `dispatchAiFallback`；`quotaGate` 預設開，金鑰（`OPENCODE_GO_KEYS` 逗號分隔多把）逐把輪替、到頂者略過、全部到頂才回 `errorType: 'quota'`。條目自帶唯讀鎖 `{ edit:'deny', bash:'ask' }`：**要把報告落檔者，以 `patch` 覆寫 `config.permission`**（見「展開後的後處理」，`config` 為整個取代）；並依〈`ask` 被自動拒絕…〉開 `detectTruncation`（本條目已開）。脈絡與輸出：型錄 1M／輸出 384,000，條目不帶 `outputTokenMax`（實效 128,000），**實際可用脈絡未測**。**計價：平日 UTC 01–04、06–10 時（UTC+8 09–12、14–18 時）×2**——型錄實查只有 `deepseek-v4.1-flash` 與 `deepseek-v4-pro`（未收）帶此倍率，其餘 Go 模型無；長任務避開。套件實跑（2026-11-30，離峰）：簡答 6.1 秒、推理 7.1 秒、read 12.2 秒、寫檔金絲雀被擋；另一次寫檔金絲雀之 `gateWaitedMs` 為 68.7 秒（spawnGate 等機器負載，不計入 `timeoutMs`）。
+- **以 `pick`＋`patch` 指定特定條目（例：`ocgo:opencode-go/deepseek-v4.1-flash`）**：呼叫端之派工規範（如某專案之外審規範）指定特定 Go 條目或跨家遞補順序時，以 `pick` 依序列出條目 id（陣列順序即遞補序，可與他家條目混排；順序本身屬呼叫端，本技能不訂）：`resolveProviders(providers, { env: readEnvFile(<.env>), pick: ['ocgo:opencode-go/deepseek-v4.1-flash'] })` → `dispatchAiFallback`；`quotaGate` 預設開，金鑰（`OPENCODE_GO_KEYS` 逗號分隔多把）逐把輪替、到頂者略過、全部到頂才回 `errorType: 'quota'`。條目自帶唯讀鎖 `{ edit:'deny', bash:'ask' }`：**要把報告落檔者，以 `patch` 覆寫 `config.permission`**（見「展開後的後處理」，`config` 為整個取代）；並依〈`ask` 被自動拒絕…〉開 `detectTruncation`（本條目已開）。脈絡與輸出：型錄 1M／輸出 384,000，條目不帶 `outputTokenMax`（實效 128,000），**實際可用脈絡未測**。**計價**同上表 `deepseek-v4.1-flash` 列（平日 UTC 01–04、06–10 時 ×2，長任務避開）。套件實跑（2026-11-30，離峰）：簡答 6.1 秒、推理 7.1 秒、read 12.2 秒、寫檔金絲雀被擋；另一次寫檔金絲雀之 `gateWaitedMs` 為 68.7 秒（spawnGate 等機器負載，不計入 `timeoutMs`）。
 - 其餘 27 個 Go 模型未收（2026-11-30 公開型錄 37 個＝已收 10＋未收 27〔對話類 21、決策類 3、嵌入類 3〕；相較 2026-11-10 型錄新增 `hungerg-free`、`hy4-flash-free`〔已收〕、`qwen4-max`、`longcat-2.5`〔付費；Regions 須 Global〕與決策／嵌入類共 6 個，下架 `glm-5.2`、`longcat-2.0`、`longcat-2.5-free`；清單與型錄漂移見 references/opencode-flags.md 與套件 `providers.mjs` 檔頭）；要用時以 `resolveCatalogue` 的 `extraProviders` 自帶條目，形狀比照上列（`kind: 'opencode'`、`provider: 'opencode-go'`、`model: 'opencode-go/<id>'`、`envVar: 'OPENCODE_GO_KEYS'`、`config: { permission: { edit: 'deny', bash: 'ask' } }`），檔位先以 `opencode models opencode-go --verbose` 實查。各模型的官方月額表（美元／月：Go／Go Plus／Go Teams）已抄入套件 `providers.mjs` 檔頭【OpenCode Go】段，2026-11-07 抄錄、**未實測**，依月額選模型時查它。
 
 ### 推理模型長提示詞回空字串或被截斷：單次輸出上限
@@ -391,11 +376,9 @@ opencode 起動時，除提示詞外還會把下列內容送入模型（2026-11-
 
 權限共有四層，前三層在你手上、第四層在套件手上：①CLI 旗標與代理規則（`--agent`／`--auto`）②轉接器選項（`config.permission`）③`providers.mjs` 條目自帶的唯讀鎖 ④**提示詞前綴**。
 
-`w-dispatch-ai` 的工作流層（`dispatchAiWkf` 之 `callAi`／`runFanout`／`runRolePipeline`／`runFanoutPipeline`）**預設會在提示詞前掛上 `NO_SIDE_EFFECT`**，其內文明寫「禁止建立、修改或刪除任何檔案…任何寫入磁碟的動作都不會被採用」（唯讀查閱不在此限）。
+`w-dispatch-ai` 的工作流層預設在提示詞前掛上 `NO_SIDE_EFFECT`（禁止寫檔）；**要落檔就必須顯式關閉：傳 `promptPrefix: ''`**（只有空字串才算關閉；直接呼叫 `dispatchOpencode()` 不受影響）。全文見 [dispatch-common.md〈第四層權限〉](../dispatch-claude/references/dispatch-common.md)。
 
 **後果**：`config.permission` 全開、`--dir` 也對，模型仍會照提示詞不寫檔——exit 0、回覆看似正常、報告與測試檔一個都沒有。**症狀與 `config.permission` 被鎖完全同型**，但照權限那條路排查永遠修不好。
-
-**要落檔就必須顯式關閉**：傳 `promptPrefix: ''`。注意**只有空字串才算關閉**，傳 `null`／`undefined`／省略都會回退成掛上。直接呼叫 `dispatchOpencode()` 不受影響——該前綴只在工作流層自動掛。
 
 **反過來說，前綴是「請求」不是「強制」**：它靠模型願意遵守，真正擋得住寫入的是第②③層的 `config.permission`。所以①要唯讀就照樣上鎖，別只靠前綴；②要落檔則兩邊都得放行，缺一即為空手而回。該前綴本身為單一來源、亦由頂層匯出（`NO_SIDE_EFFECT`），直接呼叫 `dispatchAiFallback` 而想要同一約束時自行前綴即可，不要另抄一份措辭——措辭含「唯讀查閱不在此限」的豁免，抄舊版會讓某些 CLI 連讀檔都被禁掉。
 
@@ -532,23 +515,15 @@ const probe = await wda.dispatchOpencode(
 
 ## 逾時與等待：正式派工一律 4 小時，以 detached 行程執行
 
-**轉接器預設 300000（5 分鐘）遠遠不夠**：審計要把模組讀完、複審要逐格核對、寫測試還得把測試跑起來；本供應商的免費模型實測快慢差距極大（同一句話有的數秒回、有的要數分鐘，名為 lightning 的那支實測反而最慢），單次派工超過 1 小時已是常態。被逾時砍掉時 token 早就燒完卻拿不到任何結果——**逾時砍掉的不是等待時間，是整批已經付過錢的工作**，重派還要再付一次。
-
-**正式派工一律 `timeoutMs: 14_400_000`（4 小時）。逾時是上限不是固定等待**——提早做完就提早回，給大不吃虧；給小才會兩頭空。適用於所有正式派工：審計、複審、調查、寫測試、跑測試、多檔重構、產長報告，以及任何要求逐項核對者。**唯一例外是能力探測與單問一句**：維持 1–3 分鐘、前景執行——探測本來就要快失敗。
+**正式派工一律 `timeoutMs: 14_400_000`（4 小時），以 detached 行程執行並分段等待**；轉接器預設 300000（5 分鐘）遠遠不夠，被逾時砍掉的是整批已付過錢的工作。**唯一例外是能力探測與單問一句**（1–3 分鐘、前景執行）。通則全文見 [dispatch-common.md〈逾時與等待〉](../dispatch-claude/references/dispatch-common.md)。**本家補充**：本供應商的免費模型實測快慢差距極大（同一句話有的數秒回、有的要數分鐘，名為 lightning 的那支實測反而最慢），單次派工超過 1 小時已是常態。
 
 ### 為何不能在工具呼叫裡直接等
 
-Claude Code 對每一種工具呼叫都有時限，到期即終止整個行程，`timeoutMs` 給多大都沒用：
-
-| 呼叫方式 | 預設 | 上限 |
-|---|---|---|
-| Bash 前景 | 120000（2 分鐘） | 600000（10 分鐘） |
-| Bash `run_in_background: true` | 1800000（30 分鐘） | 7200000（2 小時） |
-| `Monitor` | 300000（5 分鐘） | 1800000（30 分鐘） |
-
-2026-10-03 實測：`run_in_background` 設 `timeout: 60000` 的指令於 60 秒整被終止、沒給 `timeout` 的指令於 30 分鐘整被終止（通知皆為 stopped after reaching its background time limit）；同日以 `nohup … &` 自前景 Bash 啟動的 node 行程，在該次工具呼叫結束後照常跑完並寫出結果檔。所以 4 小時派工必須**脫離工具呼叫**：派工腳本以 detached 行程執行、過程與結果落檔，等待則用背景指令分段進行。
+Claude Code 對每一種工具呼叫都有時限（Bash 前景最長 10 分鐘、`run_in_background` 最長 2 小時、`Monitor` 最長 30 分鐘），到期即終止整個行程，`timeoutMs` 給多大都沒用；所以 4 小時派工必須**脫離工具呼叫**：派工腳本以 detached 行程執行、過程與結果落檔，等待用背景指令分段進行。時限表與 2026-10-03 實測見 [dispatch-common.md〈為何不能在工具呼叫裡直接等〉](../dispatch-claude/references/dispatch-common.md)。
 
 ### 執行步驟（正式派工一律照做）
+
+步驟 1～3 之通用機制（以 detached 啟動、啟動前刪舊 `result.json`／`node.pid`、分段等待、`DONE`／`STILL-RUNNING`／`CRASHED` 之處置、session 中斷後接手、中止）之單一來源為 skill[role-setup-scheduler-for-session]〈配方 E〉，派工特有者見 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；以下為本家**步驟 1 範本**。
 
 **步驟 1：寫派工腳本。** 提示詞先寫進 `./tmp/<案名>/prompt.md`，再寫 `./tmp/<案名>/dispatch.mjs`：
 
@@ -583,66 +558,26 @@ catch (err) {
 fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 ```
 
-走遞補鏈或工作流時，同樣用這支腳本包住整個呼叫（把 `dispatchOpencode` 換成 `dispatchAiFallback` 或工作流函數，`onEvent` 一併落檔，見下節「觀測點」），步驟 2、3 不變。
+**本家補充**：走遞補鏈或工作流時，`onEvent` 一併落檔（見下節「觀測點」）。
 
-**步驟 2：以 detached 啟動。** 用前景 Bash 執行，立即返回；**不要**用 `run_in_background` 跑派工本身，那會讓它受上表時限約束：
-
-```bash
-d=./tmp/<案名>; rm -f "$d/result.json" "$d/node.pid"; [ ! -e "$d/result.json" ] && [ ! -e "$d/node.pid" ] && nohup node "$d/dispatch.mjs" > "$d/run.log" 2>&1 &
-for i in $(seq 1 30); do [ -s ./tmp/<案名>/node.pid ] && break; sleep 1; done; cat ./tmp/<案名>/node.pid   # 印得出 PID 才算啟動成功；30 秒仍無先讀 run.log
-```
-
-**啟動前先刪上一輪之 `result.json`、`node.pid` 並回驗不存在**（上列第一行）：重派、續接或先試跑後正式跑而沿用同一 `./tmp/<案名>/` 時，舊 `result.json` 使步驟 3 立即回 `DONE`（讀到的是上一輪之結果），舊 `node.pid` 使存活判斷看到舊 PID（已結束則誤報 `CRASHED`，已被其他行程重用則誤判仍在跑）。刪除由 agent 於啟動前做，不放在 `dispatch.mjs` 開頭（等待若在 node 啟動完成前即掛上，仍會先看到舊檔）；要保留上一輪結果者先改名搬開（如 `result.prev.json`）。同一原則見 skill[role-setup-scheduler-for-session]〈配方 E〉（四個 dispatch-* 技能本段相同，改一處要四處同步）。
-
-**步驟 3：分段等待。** 用背景 Bash，`timeout` 必須明給 `7200000`（不給就是 30 分鐘）；迴圈在第 6900 秒自行結束，趕在上限之前回報：
-
-```text
-Bash({ run_in_background: true, timeout: 7200000,
-  description: '等待派工 <案名>（本段至多 115 分鐘）',
-  command: 'd=./tmp/<案名>; end=$(( $(date +%s) + 6900 )); while [ ! -f "$d/result.json" ] && node -e "process.kill(+process.argv[1],0)" "$(cat "$d/node.pid")" 2>/dev/null && [ "$(date +%s)" -lt "$end" ]; do sleep 30; done; if [ -f "$d/result.json" ]; then echo "DONE $(date +%H:%M:%S)"; elif [ "$(date +%s)" -ge "$end" ]; then echo "STILL-RUNNING $(date +%H:%M:%S)"; else echo "CRASHED $(date +%H:%M:%S)"; tail -20 "$d/run.log"; fi' })
-```
-
-通知回來後依輸出的第一個字處置：
-
-| 輸出 | 意義 | 處置 |
-|---|---|---|
-| `DONE` | `result.json` 已寫出 | 讀它，**再驗產物**——exit 0、非空輸出、轉錄裡的勾都不是成功判準（見〈權限〉） |
-| `STILL-RUNNING` | 本段到期，派工仍在跑 | 原指令重掛下一段。累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依下節公式）仍未結束，才視為異常回報 |
-| `CRASHED` | 行程已結束卻沒有 `result.json`（被外力終止、機器休眠、node 崩潰） | 讀 `run.log` 與 `stdout.log` 找原因；**找到原因前不要重派** |
-
-**session 中斷或重開後**：派工照跑，不受影響（2026-10-03 實測：由 `claude -p` 的 Bash 工具以 `nohup` 啟動的行程，在該 `claude` 行程結束後照常跑完）；只有機器重開會中斷它。接手時先看 `./tmp/<案名>/`：有 `result.json` → 直接驗收；沒有、但 `node.pid` 的行程仍存活 → 重掛步驟 3；兩者皆無才考慮重派。**不要因為換了 session 就重派**——那正是浪費 token 的主因。
-
-**中止**：Windows 用 `cmd //c "taskkill /F /T /PID <node.pid 之值>"`（`/T` 連同 opencode 子行程一起結束）；其他平台以 `kill` 終止該 PID 及其子行程。中止前先徵詢使用者。
+**步驟 2（以 detached 啟動）、步驟 3（分段等待）、通知後之處置、session 中斷後接手與中止**：依 skill[role-setup-scheduler-for-session]〈配方 E〉（該技能 §6.2）與 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；`<工作腳本>` 即步驟 1 範本之 `dispatch.mjs`。派工特有之處置：`DONE` 後**再驗產物**——exit 0、非空輸出、轉錄裡的勾都不是成功判準（見〈權限〉）；`STILL-RUNNING` 累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依〈逾時分層〉公式）才視為異常；`CRASHED` 找到原因前不要重派；**不要因為換了 session 就重派**。
 
 ### 逾時分層：五層都要放行
 
-**任一層先到就被截斷**（套件 README 之「Timeout 總覽」明訂②④⑤的數值須嚴格遞增）：
+五層（①呼叫端、②轉接器 `timeoutMs`、③CLI 自身內層逾時、④遞補鏈 `budgetMs`、⑤工作流總時長）**任一層先到就被截斷**，①②④⑤之完整表與設法見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)；下表只列本家第③層：
 
 | 層 | 誰在殺 | 預設 | 正式派工怎麼設 |
 |---|---|---|---|
-| ①呼叫端（Claude Code 的工具呼叫時限） | harness 終止整個行程 | 見上節表格，最長 2 小時 | 派工照〈執行步驟〉detached 執行，此層即不作用；只有等待受它約束，所以等待要分段 |
-| ②轉接器 `timeoutMs`（單次嘗試） | 逾時終止程序樹 | 300000 | `14_400_000`（須為 1～2147483647 之整數或其十進位數字字串；其餘〔0、負數、小數、超過 2147483647、`Infinity`、`'0x10'`、包裝物件〕視為未給而用預設 300000，不夾上限、不報錯，1.0.92 起；`14_400_000` 在範圍內） |
 | ③CLI 自身內層逾時 | — | `opencode run` **旗標表上沒有**此類旗標 | 不適用（只有 agy 有 `--print-timeout`） |
-| ④單一名額之遞補鏈 `budgetMs` | 預算用盡即停止遞補 | `null`（不限） | 要嘛不給，要嘛 ≥ `鏈組數 K × 14_400_000`；給小了會把第②層壓下去 |
-| ⑤工作流總時長 | 無獨立參數，由結構推導 | 無（刻意） | `runRolePipeline` 最壞 ≈ M×K×`timeoutMs`。K=4、M=3 配 4 小時就是 **48 小時**——先算再決定要不要拆階段 |
 
-**最常見的假象**：`timeoutMs` 明明給了 4 小時，派工卻在 2 分鐘、10 分鐘、30 分鐘或 2 小時整斷掉——全是第①層砍的：派工掛在前景，或掛在 `run_in_background` 上（沒給 `timeout` 是 30 分鐘，給滿也只有 2 小時）。**只改 `timeoutMs` 沒用，派工一定要照〈執行步驟〉detached 執行**。
+**單次派工還會乘上去的（opencode 補充）**：不重試、立即中止之確定性失敗中，`ENOENT` 之「npm shim 的入口檔缺失」即 opencode 經 npm 全域安裝、套件被部分移除時之情形。`timeoutMs` 為每次嘗試之上限、`maxRetries` 與 `TIMEOUT` 之重試、其餘確定性失敗等通則見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。
 
-**單次派工還會乘上去的**：`timeoutMs` 是**每次嘗試**的上限，不是總時長；自訂 `validate` 的等待也算在同一次嘗試內（`src/runExecCli.mjs`）。`maxRetries: N`（N 須為 0～4294967295 之整數或其十進位數字字串；`Infinity`、`'0x10'`、小數、負數、超過上限視為未給＝0，1.0.109 起，修前 `Infinity` 會令驗證不過者近乎無限重試）時總時長約 `timeoutMs × (1+N)`，再加重試間隔（`retryDelayMs` 預設 5000，實際間隔為 `retryDelayMs × 已嘗試次數`、單次上限 15000）；**`TIMEOUT` 會被重試，每次耗滿 `timeoutMs`**；1.0.86 起有 `budgetMs` 時，每次重試之逾時以剩餘預算封頂、剩餘不足 `minAttemptMs` 即不再重試（1.0.85 以前不受 `budgetMs` 約束）。不重試、立即中止的只有確定性失敗：`ENOENT`（命令不存在、不存在的 `.cmd`／`.bat`、npm shim 的入口檔缺失——opencode 經 npm 全域安裝，套件被部分移除時就是這種）、exit code 2（參數錯誤）、`cwd` 不存在，以及子進程根本起不來的同步錯誤（命令列過長、權限不足、非有效執行檔、參數含空字元；這類結果 `code` 為 `null`、`errorType` 為 `spawn`）。
-
-**走遞補鏈或工作流時，三個值必須成套設，缺一即壞**（以下皆為 `w-dispatch-ai/src/dispatchAiFallback.mjs` 之實際行為）：
-
-```javascript
-{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }  // K＝遞補鏈之組數
-```
+**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }`，K＝遞補鏈之組數）；`budgetMs`、`minAttemptMs`、`shouldStop` 三列選項說明見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。以下為本家特有之選項列：
 
 | 選項 | 預設 | 實際行為與陷阱 |
 |---|---|---|
-| `budgetMs` | `null`（不限） | 有給時**每次嘗試的逾時被壓成 `min(timeoutMs, 剩餘預算)`**；給得比 `timeoutMs` 小，4 小時等於白設；1.0.86 起 `0` 與負數為「已無時間」（不送出、回 `budget`），小數取整；被預算封頂而逾時之嘗試回 `budget`（事件 `budget-cut`），不記冷卻、不計連敗 |
-| `minAttemptMs` | 20000 | **只有給了 `budgetMs` 才作用**。與 `timeoutMs` 同值時，第一家跑完剩餘必然不足 → 第二家永遠不開工；若 `budgetMs` 又給小了，**連第一次嘗試都不會發生**，直接回 `budget exhausted`（`errorType: 'budget'`），極易被誤讀成「額度用完」。1.0.109 起：呼叫端另給 `spawnGate.minAttemptMs` 時，取兩來源有效（正整數）值之**較大者**，守門與暫時性重試之預算判斷同一規則（修前呼叫端之物件優先；小數如 `1500.5` 現視為無效） |
 | `cooldownMs` | `0`（關閉） | 內建觸發為 HTTP 429（REST 類）、逾時，以及結果之 `failureKind: 'rate-limit'`——`dispatchOpencode` 1.0.95 起把 CLI 之 429（`Rate limit exceeded`）回報為此值，故 `oc:` 條目之限流內建規則即抓得到、不必 `coolDetect`（見下列 `coolDetect`）；轉接器回報之額度用盡（`errorType: 'quota'`）另以冷卻理由 `quota` 處置（已對原始碼 1.0.128 核對，2026-11-30）。觸發後該條目**只被移到鏈尾不被移除**（前面全敗時仍會被試到，任一次成功立即解除），啟用期間「providers 順序即優先序」會被暫時重排。套件記載之實測：一次 107 秒請求中 72 秒耗在重複踩同一家，開冷卻後降至 15 秒。**只對有明給 `id` 的條目生效**；1.0.86 起可加長：`cooldownGrowth`（預設 1＝固定視窗）、`cooldownMaxMs`（預設 24 小時），視窗外再觸發即乘以 growth、成交歸零；另有持久連敗 `coolAfterFails`（整組皆敗連續 N 次即降序，給 `store` 才跨行程累計） |
 | `coolDetect` | 無 | 內建觸發（上列）未涵蓋之字樣的補充入口（依賴注入；只能增加觸發、不能否決內建觸發）。**須為同步函數**：回傳 Promise 或拋錯皆視同 `false`。以字樣判定時先排除驗證失敗——其 `stderr` 帶驗證函數自己的訊息，可能誤中字樣：`(r) => r.errorType !== 'validation' && /FreeUsageLimitError/i.test(r.stderr \|\| '')`。注意 opencode CLI 遇免費池用盡（`Free usage limit reached`）或 `-free` 模型之 429（`Rate limit exceeded`）時本身**不會結束**（1.18.32、1.19.5 實測）；`w-dispatch-ai` 1.0.95 起 `dispatchOpencode` 自動加 `--print-logs --log-level ERROR` 並於主要請求之錯誤列出現時數秒內樹狀終止，額度用盡回 `errorType: 'quota'`／`failureKind: 'no-credit'`、429 回 `failureKind: 'rate-limit'`，遞補層內建冷卻即涵蓋，不必再以 `coolDetect` 讀字樣（1.0.94 以前以 `TIMEOUT` 回報；`--print-logs` 時 opencode 不寫日誌檔，`errorDetail.upstream` 改取自 stderr）。**`FreeUsageLimitError`（`Free usage limit reached…subscribe to OpenCode Go`）代表該免費模型當日額度用盡**（額度逐模型計，同一模型的 CLI 與 REST 共用該模型之額度；其他免費條目可能仍可用），冷卻只是把該條移到鏈尾，**不會恢復額度**；`opencode-go/` 前綴（`ocgo:` 條目）不受影響。**Go 額度到頂之字樣與 `run` 行為已有實例**（2026-11-16：週視窗到頂，錯誤列 `OpenCode Go usage limit reached (weekly, resets in …)`，`run` 不結束；見「OpenCode Go」）：`w-dispatch-ai` 1.0.96 起 `dispatchOpencode` 讀到即終止並回 `errorType: 'quota'`＋`limitScope: 'key'`，不必為它預寫簽章（5 小時、月視窗到頂之字樣仍無實例） |
-| `shouldStop` | 無 | 4 小時派工中途要止損的唯一手段：於每次嘗試之間，**以及 `spawnGate` 守門等待中**檢查，回 `ABORTED`／`errorType: 'aborted'`。它不會中斷進行中的那一次嘗試（守門等待尚未 spawn，所以可中止）；同為**同步契約**，回傳 Promise 視同 `false`（等於從不止損）。1.0.109 起：呼叫端另給 `spawnGate.shouldStop` 時兩來源以「**或**」合併（任一回傳恰為 `true` 即中止；修前呼叫端給了則遞補層之中止請求不能中止守門等待） |
 | `spawnGate` | 未給＝預設啟用（1.0.73 起） | CLI 類（`oc:`／`ocgo:` 條目亦是）**每次 spawn 前**的機器級守門：機器上 `opencode.exe` 數 ≥ `max(1, 核心數−1)`、RAM 已用 >85%、全機 CPU >90% 任一成立即等，每 10 秒再查，累計等逾 10 分鐘即放行；計數或取樣本身失敗亦放行（fail-open，守門不會成為新的失敗來源）。**預設只對 opencode 啟用**——依據是套件在 8 核心 Windows 機之實測：`opencode.exe` 單次短呼叫約占 1.1 核心，而 claude／codex 等候回應時幾乎不占 CPU，故另三家預設不限（見其技能；`agy` 未測）。只守 `exe` 為真的 `opencode`（假 CLI、包裝腳本不守，明給 `true` 或物件才守）。`false` 關閉；物件逐鍵覆寫 `maxCli`／`ramUsedMax`／`cpuMax`（各可 `false` 關該項）、`pollMs`、`gateWaitMaxMs`，非預期之值改用預設而不報錯；放在遞補層頂層為各條目共用，條目自帶者**整個取代**、不逐鍵合併。等待在 spawn 之前，**不計入該次 `timeoutMs`**，有 `budgetMs` 時計入預算；1.0.109 起有期限（`budgetMs` 換算之期限與呼叫端 `spawnGate.deadlineAt` 取較早者）時，探針逾時亦不超過「期限 − `minAttemptMs` − 現在」、排互斥鎖之等候受同一期限約束，到點即 fail-open 放行（`onTrace` 之 `fail-open` 事件 `reason` 為 `'deadline'`／`'lock-timeout'`；因期限縮短而逾時者不算探針故障、不冷卻）。結果實際等過才帶 `gateWaitedMs`、逾時放行者另帶 `gateFailOpen: true`。成本（套件實測）：首次檢查或閒置逾 10 秒後約 +1.1 秒，之後約 +0.07 秒 |
 | `quotaGate` | 未給＝預設開（Go 條目 1.0.73 起；訂閱類條目 1.0.79 起） | **對 `ocgo:` Go 條目**（有金鑰者）：選到某把金鑰前先以 `opencodeGoUsage` 查**該金鑰所屬工作區**之用量，任一視窗（5 小時／週／月）`percent ≥ 95`（`rollingMax`／`weeklyMax`／`monthlyMax` 可調、`false` 關該視窗）或端點明說 `rate-limited` 即**略過該把金鑰**、不派，視同沒額度（事件 `quota-skip`、`tried[].outcome: 'quota-skip'`）；組內每把皆略過時，整條鏈最後一筆失敗若屬此類，`error` 為 `QUOTA_EXHAUSTED: …`、`errorType: 'quota'`。結果快取 60 秒（`cacheMs`）、到期重查，用量降回門檻即恢復，**不盲信 `resetsAt` 冷卻到該時刻**。端點是實測所得、官方未載，所以**端點失敗、欄位缺少、`percent` 非數字、未知狀態字一律不擋**（另發 `quota-gate-error` 事件）；`false` 關閉。這是「到頂前即停」；`rate-limited` 狀態字已於 2026-11-30 本機實見（第 1 把金鑰之月視窗 100%，`limited: true`、`limitedWindows: ['monthly']`），**到頂之金鑰被略過（事件 `quota-skip`、`source: 'usage-api'`）、改用下一把金鑰，全部到頂才回 `QUOTA_EXHAUSTED`／`errorType: 'quota'`**（換把已實證，見「OpenCode Go」〈`quotaGate` 擋的是整把金鑰〉）；**代價**：到頂金鑰上免費期模型（如 `beam-free`）以 `quotaGate: false` 呼叫仍成功，預設卻被連同略過，是否改由套件裁示、未改；到頂後 `run` 的行為另有 2026-11-16 實例（週視窗，見「OpenCode Go」：`dispatchOpencode` 1.0.96 起讀到錯誤列即終止並回 `errorType: 'quota'`）。**1.0.79 起同一個 `quotaGate` 鍵另作用於訂閱類條目**（`claude` 無金鑰者、`codex`、`antigravity`；預設只對真的 claude／codex／agy 執行檔）：先讀額度帳（`store.quota`）、再查用量，任一視窗 ≥95% 即略過整個條目，細節見 skill[dispatch-claude]、skill[dispatch-codex]、skill[dispatch-antigravity]；Go 條目的判定、快取與事件逐案不變，`quota-skip` 事件與 `tried` 項僅多一個 `source: 'usage-api'`。`quotaGate: false`（遞補層頂層或單一條目）一併關閉兩類 |
 
@@ -660,11 +595,7 @@ Bash({ run_in_background: true, timeout: 7200000,
 - 失敗訊息含 `database is locked`、非逾時、失敗 <15 秒且 stdout 尚無 `tool_use` 事件者，等 2 秒、再過守門後同家重試一次，不佔 `maxRetries`，無關閉開關。故 `attempts` 可能為 2；不要假設 `attempts ≤ maxRetries＋1`。事件 `transient-retry`（`opt.onTrace`）。
 - 這兩項之預設值與字樣未在真實競爭下重現驗證（套件帳本 R-SPAWNGATE-4、5）。仍見此字樣時保留完整 stderr、stdout 與同時啟動數再回報。
 
-**工作流層的覆寫順序**（細者覆蓋粗者）：`dispatchAiWkf` 的 `defaults` → 各工作流 `callOpt` → 階段／名額規格 → provider 條目。把 4 小時寫在 `defaults`、而某條目自帶較小的 `timeoutMs` 時，**條目會贏**。另外 1.0.49 起呼叫層的 `validate`（含寫在 `defaults` 者）會與工作流的 `parse`／`check` **取交集**，兩者皆過才算過——此前被靜默忽略，舊設定升版後可能開始擋下回覆而換家。
-
-**與套件內建規劃的關係**：`w-dispatch-ai/src/providers.mjs` 檔頭的 timeout 規劃以「單一 AI 工作約 15 分鐘」估出 `timeoutMs: 1_200_000`，那是一般複雜任務的估法；**正式派工以本節的 4 小時為準**，不要照抄 20 分鐘把它調回去。套件內部四層（②～⑤）的權威整合說明在套件 README 的「Timeout 總覽」一節；第①層是呼叫端的事，README 不涵蓋。
-
-**被砍時要保住已完成的部分**：失敗結果的 `stdout` 只會留 500 字元（`wsemi/src/execCli.mjs`；驗證失敗者同，見 `src/runExecCli.mjs`），所以正式派工一律掛 `onStdout` 邊跑邊落檔——〈執行步驟〉的範本已寫入 `stdout.log`，不要拿掉，否則被砍就真的什麼都不剩。**有注入金鑰時（`key`＋`provider`，或 `env` 自給／繼承之 `OPENCODE_AUTH_CONTENT` 所含之金鑰；1.0.114 起）`onStdout`／`onStderr` 收到的是已遮蔽之文字（`***`）且以列為單位**：一列要等換行才送出，呼叫端行程被外力終止時最後未滿一列不會落檔；逾時被終止者照常補送尾段。結果之 `stdout`／`stderr`／`error`／`failureDetail`／`deniedRule` 亦同字樣遮蔽；REST 條目（`api-*`）之錯誤路徑之 `stderr`／`error` 亦已遮蔽金鑰；**1.0.118 起成功路徑亦遮蔽**：`stdout`／`answers`／`usage`／`finishReason`（閘道回顯金鑰時由原樣變 `***`；`validate` 仍收原文）。副作用：呼叫端以 `headers` 自給之非白名單標頭值（如 `X-Env` 之值）之字樣若出現於合法模型輸出，亦被遮為 `***`，下游無失敗訊號——自給標頭之值勿與預期輸出之字樣相同。
+**被砍時要保住已完成的部分**：正式派工一律掛 `onStdout` 邊跑邊落檔（失敗結果之 `stdout` 只留 500 字元；〈執行步驟〉的範本已寫入 `stdout.log`，不要拿掉；理由見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)）。**有注入金鑰時（`key`＋`provider`，或 `env` 自給／繼承之 `OPENCODE_AUTH_CONTENT` 所含之金鑰；1.0.114 起）`onStdout`／`onStderr` 收到的是已遮蔽之文字（`***`）且以列為單位**：一列要等換行才送出，呼叫端行程被外力終止時最後未滿一列不會落檔；逾時被終止者照常補送尾段。結果之 `stdout`／`stderr`／`error`／`failureDetail`／`deniedRule` 亦同字樣遮蔽；REST 條目（`api-*`）之錯誤路徑之 `stderr`／`error` 亦已遮蔽金鑰；**1.0.118 起成功路徑亦遮蔽**：`stdout`／`answers`／`usage`／`finishReason`（閘道回顯金鑰時由原樣變 `***`；`validate` 仍收原文）。副作用：呼叫端以 `headers` 自給之非白名單標頭值（如 `X-Env` 之值）之字樣若出現於合法模型輸出，亦被遮為 `***`，下游無失敗訊號——自給標頭之值勿與預期輸出之字樣相同。
 
 **逾時與假成功是兩回事**：逾時被殺時 `errorType` 為 `timeout`；權限被擋而 `ask` 被自動拒絕者，1.0.109 起回 `ok: false`、`errorType: 'denied'`；但提示詞層被禁止寫檔（模型自行不寫）、或鎖擋下後模型照常作答者仍是 `ok: true`／exit 0，**不會產生 `errorType`**——除非掛了 `validate` 而回覆恰為空字串，才會轉成 `validation` 失敗（見〈權限不足是 exit 0 的假成功〉）。看到「沒有結果但也沒有錯誤」先分清是哪一種，別互相誤診。
 
@@ -714,7 +645,7 @@ Bash({ run_in_background: true, timeout: 7200000,
 
 上表只列常用鍵。**細部設定、權限、實際可用的模型與供應商、錯誤分類等只要不確定，就去讀當前安裝版的原始碼，不要憑記憶或猜測**——技能寫的是查核當日的狀態，套件、CLI 與型錄都會滾動。
 
-原始碼就在**技能根的 `node_modules/w-dispatch-ai/src/`**（見「套件裝在哪」一節）。**不要用 `npm ls` 或 `require.resolve` 查**——那兩者從當前專案解析，可能指到另一份。
+原始碼位置與查法（技能根的 `node_modules/w-dispatch-ai/src/`；不要用 `npm ls`／`require.resolve`）見 [dispatch-common.md〈表以外的細節一律查原始碼〉](../dispatch-claude/references/dispatch-common.md)。
 
 | 想知道 | 讀哪個檔 |
 |---|---|
@@ -771,14 +702,7 @@ opencode export <工作階段 id>               # 在輸出的 JSON 找 "modelID
 
 ## 派什麼、怎麼驗收：審計／複審／規劃審核類派工先審表，再審方案
 
-本技能只管「怎麼呼叫 OpenCode」與「給到任務所需的能力」；本節是把設計複審、架構審查、規劃審核派給任何對象時「派什麼、怎麼驗收」（四個 dispatch-* 技能本節內容相同，改一處要四處同步）。所稱「表」是輸入空間表：先列軸，每軸成員以 grep 自系統取得，軸與軸做笛卡兒積，每格填「現況／應然／處置」，建法見 skill[role-coder-for-validate]〈Step 1〉。
-
-- **被派對象必須能自行讀檔**：不能讀檔就不是獨立審查，先解決讀檔（見〈權限：先定能力下限，再往下收斂〉），不得改成把檔案內容貼進提示詞充數。派長任務前先以「讀某檔並原文引用第 N 行」做最小探測；`validate` 須要求回覆引用指定內容，不只驗非空。
-- **複審的價值在找出我漏掉的格**，不在評價我已列的方案——方案再好也補不了輸入空間的漏格。提示詞必依序要求：①挑戰表的完整性（缺軸、缺格、格內現況不屬實者，附 `file:line`）；②審對標（同類成熟產品之作法與本系統之差異）與對稱性（同型元素之規則是否一致）；③最後才審方案與步驟。
-- **讀到不可辨識之內容時要標明，不得臆測**：提示詞須要求被派對象遇到亂碼、替換字元（U+FFFD）或無法解碼之中文註解時，明寫「該處不可讀」，不補寫、不臆測引用；收回後把回覆中之引用與原文逐字比對，不符者先查該次工具輸出是否已失真（如 codex 之 `commands[].output`），再判斷是讀檔失真或模型引用出錯。
-- **表還沒建好就先建表，不派工**：沒有表就派人審方案，等於把漏格帶進實作。
-- **收回後逐格核對原始碼**（`file:line`）才採納，不整批接受，也不整批駁回；採納／駁回逐條附理由。
-- **自審的表一定有洞**：曾有一張自認完整的互動矩陣，交外部複審後仍被找出 30 格缺口，且全部屬實。所以派工不是「請你確認我對」，是「請你找我漏的格」；自己檢查過也不能跳過複審。
+本技能只管「怎麼呼叫 OpenCode」與「給到任務所需的能力」；「派什麼、怎麼驗收」（先審表再審方案、被派對象須自行讀檔、複審找漏格、不可辨識內容須標明、收回後逐格核對、自審必有洞）之單一來源見 [dispatch-common.md〈派什麼、怎麼驗收〉](../dispatch-claude/references/dispatch-common.md)；讀檔能力之權限見〈權限：先定能力下限，再往下收斂〉。
 
 ## 安裝檢查
 
@@ -788,58 +712,8 @@ opencode --version
 opencode run --help
 ```
 
-`w-dispatch-ai` 裝在技能根、由使用者統籌更新（見「套件裝在哪」），**不要在專案裡 `npm install w-dispatch-ai`**。
+`w-dispatch-ai` 由使用者統籌更新於技能根，**不要在專案裡 `npm install w-dispatch-ai`**（見 [dispatch-common.md〈安裝檢查〉](../dispatch-claude/references/dispatch-common.md)）。
 
 升版 opencode 後另查指示檔與技能之自動載入是否改變：`grep -a -c disableClaudeCodePrompt <opencode 執行檔>` 應非 0，`opencode debug skill` 與 `OPENCODE_DISABLE_CLAUDE_CODE=1 opencode debug skill` 之個數應有差（見〈指示檔與技能之自動載入〉；1.19.6 為 55 對 1）。
 
-2026-11-30 對照（1.0.127）：以 `w-dispatch-ai` 套件 README 行為變更紀錄第 101～108 條、套件 `src/providers.mjs` 實計與 2026-11-30 之四家 CLI 更新調研結論核對（套件側以 opencode **1.19.6** 經其派工函數實跑；**本技能本輪未重跑 opencode、未自行呼叫模型**）。`dispatchOpencode()` 之固定參數與自用鍵無改變，**變的是內建條目表與實測紀錄**：
-
-| 項目 | 2026-11-30 之結果 |
-|---|---|
-| 已驗證 CLI 版本 | opencode **1.19.6**（上次對照為 1.19.5）；`w-dispatch-ai` **1.0.127**；`run`、`--agent`、`-m`、`--variant`、`--format json`、`--print-logs`、`--log-level`、`--auto` 皆仍在；1.19.6 changelog：請求本體過大改為壓縮後重試、歷史圖片逾 25 MiB 以占位取代；`ask` 被自動拒絕之 stderr 簽章 `permission requested: … auto-rejecting` 與 `errorType: 'denied'` 照舊；OpenCode 2.0（v2.4.x）已發布，CLI 升 2.x 時須整批重驗（見〈指示檔與技能之自動載入〉） |
-| 內建條目數 | 全表 **43 條**（byKind：opencode 21、antigravity 7、claude 5、codex 4、api-anthropic 3、api-typesafe-systemone 2、api-openai-compat 1）；`oc:` **11 條**（`oc:opencode/*` 10＋`oc:agnes-ai/*` 1）、`ocgo:` **10 條**；21 條 opencode 條目權限皆為 `{ edit:'deny', bash:'ask' }`，`oc:` 條目皆未開 `detectTruncation`、`ocgo:` 10 條皆開（以套件 `providers.mjs` 實計） |
-| 新增 `oc:` | `oc:opencode/iceman-free`、`oc:opencode/seaglass-alpha-free`，置於 `nemotron-3.5-super-vl-free` 之後殿後；官方〈Privacy〉資料保留並用於改進模型；各補測推理題、read、寫檔金絲雀皆過（寫檔金絲雀回 `denied`）；`tidepool-alpha-free` 實跑回 `Model is unavailable` 不收 |
-| 新增 `ocgo:` | `ocgo:opencode-go/hungerg-free`（無檔位）、`ocgo:opencode-go/hy4-flash-free`（`--variant high`），置於 `mimo-v2.6-flash` 之後、`iceman-contributor-free` 之前；官方皆不以資料訓練；簡答、推理題、read、寫檔金絲雀皆過，脈絡未測 |
-| Go 全數實測 | 以兩把已訂閱金鑰實跑 20 次：`beam-free`、`deepseek-v4.1-flash`、`glm-5.3-flash`、`iceman-contributor-free` 與兩新條成交；`minimax-m3.1-flash`、`qwen3.8-flash`、`mimo-v2.6-flash`、`muse-spark-1.3-contributor` 4～5 秒即失敗，`Model access is disabled`（第③種成因，條目保留）；換把與用量端點 `rate-limited` 皆已實見 |
-| 計價與脈絡 | 公開 Go 型錄（37 個）：`deepseek-v4.1-flash` 脈絡 1,000,000、輸出 384,000（與條目註解相符，不帶 `outputTokenMax` 故實效 128,000）；**平日 UTC 01–04、06–10 時計價 ×2**，型錄實查只有 `deepseek-v4.1-flash` 與（未收之）`deepseek-v4-pro` 帶此倍率 |
-| 未驗 | `iceman-free`／`seaglass-alpha-free`／兩新 Go 條目之脈絡長度；Go 付費條目除 `deepseek-v4.1-flash` 外之推理、read、寫檔金絲雀；官方 Go 頁（已改址）本技能未自讀 |
-
-2026-11-24 對照（1.0.112）：以 `w-dispatch-ai` **1.0.112** 之原始碼（`src/providers.mjs`、`src/resolveProviders.mjs`、`src/dispatchOpencode.mjs`）與 README 行為變更紀錄第 89 條核對（**未重跑 opencode、未實際呼叫模型**；免費池盤點與 `hy4-flash-free` 之實測為套件側於 opencode 1.19.5 所做，本技能未重驗；1.0.111 對本轉接器無使用端改變）。`dispatchOpencode()` 之固定參數、自用鍵與選項自 1.0.110 起不變；**變的是內建條目表**——使用端若以 `pick` 寫死 id，或依賴全取鏈之長度與順序，須留意：
-
-| 項目 | 1.0.112 之行為（修前） |
-|---|---|
-| 內建條目數 | 全表 **36 條**（修前 35 條；byKind：opencode 17、antigravity 5、claude 5、codex 3、api-anthropic 3、api-typesafe-systemone 2、api-openai-compat 1）；`oc:` 9 條（`oc:opencode/*` 8 條＋`oc:agnes-ai/*` 1 條）、`ocgo:` 8 條；17 條 opencode 條目權限皆為 `{ edit:'deny', bash:'ask' }`，`oc:` 條目皆未開 `detectTruncation`、`ocgo:` 8 條開（以 1.0.112 `providers.mjs` 實計） |
-| 新增 `oc:opencode/hy4-flash-free` | 置於 `deepseek-v4.1-flash-free` 之後、`flint-40b-free` 之前（全取鏈多一條）；匿名（`useStoredAuth: false`）、`OC_READONLY`、`--variant high`；型錄 context 1M；官方載明供應商零保留、不以資料訓練；其餘條目之 id、內容與順序零改動（agy 條目另增 `readOnly`，見 dispatch-antigravity 技能） |
-| 未收 `tidepool-alpha-free`、`iceman-free` | 官方〈Privacy〉載明資料保留並用於改進模型；`pick` 指名者落入 `missing`（`hints` 僅字串最接近者，不保證同模型） |
-| 寫檔金絲雀 | hy4 之金絲雀回 `ok: false`、`errorType: 'denied'`；條目註解先前所記「`ok: true` 空字串」為 1.0.109 判別 `ask` 被拒之前之歷史實測 |
-| 免費池 | 2026-11-24 清單 10 個、單價皆 0；原有 7 個 `oc:opencode/*` 皆仍在；收錄免費模型前先讀官方〈Privacy〉，再決定可送之提示詞 |
-
-2026-11-23 對照（1.0.110）：以 `w-dispatch-ai` **1.0.110** 之原始碼（`src/readSafeOpt.mjs`、`src/dispatchOpencode.mjs`、`src/outputTokenMax.mjs`、`src/runExecCli.mjs`、`src/filterOpencodeFree.mjs`、`src/resolveProviders.mjs`、`src/resolveCatalogue.mjs`、`src/createAiCaller.mjs`、`src/dispatchAiFallback.mjs`）與 README 行為變更紀錄第 87、88 條核對（**未重跑 opencode、未實際呼叫模型**）。固定參數與自用鍵不變；**變的是給了無效值之處置再收嚴到影響計費之 opt 與 `env` 各變數之值**——使用端若依賴「無效即退回預設」「`config` 為數字或布林而沿用既有設定」或「`env` 值為 `null`／數字會被轉成字串」須改為不給該欄或給有效值（要移除 `env` 變數就給 `undefined`）：
-
-| 項目 | 1.0.110 之行為（修前） |
-|---|---|
-| `model` | 給了而非原始非空字串回 `params`、不起子程序（修前整段 `-m` 不出現、改用 CLI 預設模型）；未給與 `''` 照舊不帶旗標 |
-| `outputTokenMax` | 給了而非正整數（數字或數字字串）回 `params`（修前悄悄改用呼叫端環境之值或預設 128000）；未給才走「呼叫端環境已設之有效值 ＞ 預設 128000」，**環境內之無效值仍視為未給**（不報錯） |
-| `config` | 給了而非字串亦非一般物件回 `params`（修前被略過而沿用使用者既有設定檔）；未給、`''`、字串（含非 JSON，原樣注入）、一般物件照舊；不可序列化／不可讀者之訊息不變（`config is not JSON-serializable: …`）；`agent` 維持（無效退回 `build`） |
-| `env` 各變數之值（含 `filterOpencodeFree`） | 須為字串：`null`、數字、布林、物件、陣列、包裝物件、函數、`Symbol`、`BigInt` 回 `params`、起子程序之前判（修前被 Node 轉成字面字串，`Symbol` 使 spawn 拋錯）；**`undefined`（移除該變數）與 `''` 合法** |
-| `resolveProviders`／`resolveCatalogue`／`createAiCaller` | `exes` 各值須為非空字串、`env` 值須為字串（`undefined` 為缺值）、`pick` 須為陣列、`patch` 須為物件且逐 id 之值須為一般物件、`catalogue` 須為陣列，給了而無效同步 throw（修前分別為：略過、`String()` 轉成金鑰或停用條目、視同未給而全取含付費條目、略過、改用含付費條目之內建目錄）；未給與空陣列 `pick` 照舊 |
-| 遞補層之條目層 `params` 失敗 | 另涵蓋上列 `model`／`outputTokenMax`／`config` 與 `env` 資料屬性之值，於發 `try` 之前判，不發 `try`、`onUsage` 不入帳（`SAFE_SPEC` 新增之列） |
-| 仍維持現狀者 | `provider: ''` 而 `key` 有效（`key` 不注入，仍沿用既有登入）、`provider` 無效而未給 `key`；`agent`、`stopOnLimit`、`detectTruncation`、`continueLoopOnDeny`、`maxRetries`、`timeoutMs`、`extraArgs`、`spawnGate` 等不改變計費之 opt 給了無效仍視為未給 |
-
-2026-11-23 對照：以 `w-dispatch-ai` **1.0.109** 之原始碼（`src/dispatchOpencode.mjs`、`src/opencodeDeny.mjs`、`src/parseOpencodeEvents.mjs`、`src/readSafeOpt.mjs`、`src/resolveProviders.mjs`、`src/resolveCatalogue.mjs`、`src/castTimerMs.mjs`、`src/castCountOr.mjs`、`src/gateHints.mjs`、`src/runExecCli.mjs`、`src/cliSpawnGate.mjs`、`src/providers.mjs`）與 README 行為變更紀錄第 79、81、82、83、85、86 條核對（**未重跑 opencode、未實際呼叫模型**；opencode 行為與條目實測仍依先前各次查核，未重驗）。自用鍵由 13 個增為 18 個（含 `continueLoopOnDeny`）；**變的是給了無效值之處置與 `ask` 被拒之判別**——使用端若依賴「無效即退回預設」或「被拒仍 `ok: true`」須改：
-
-| 項目 | 1.0.109 之行為（修前） |
-|---|---|
-| `ask` 被自動拒絕而結束 | 回 `ok: false`、`errorType: 'denied'`（`PERMISSION_DENIED:`、`failureDetail`、`deniedTool`、`deniedRule`），遞補層整組跳過（修前多回 `ok: true` 或 `validation`）；選項 `continueLoopOnDeny: true` 併入 `experimental.continue_loop_on_deny`（預設不開、內建條目不帶）；預設格式已有文字才被拒、自給 `--format json` 而未開 `detectTruncation` 者不判，**被拒敏感之派工一律開 `detectTruncation`** |
-| `useStoredAuth` | 給了非布林回 `params`（修前視為 `true`，沿用 `auth.json` 登入） |
-| `key` 有效而 `provider` 無效 | 回 `params`（修前 `key` 被悄悄捨棄而改用既有登入）；`provider` 未給或 `''`、無 `key` 者維持現狀 |
-| `exe`、`cwd` | 給了而非非空字串（含 `''`）回 `params`（修前退回 PATH 上之 `opencode`／目前目錄） |
-| `env` | 給了而非一般物件回 `params`（修前視為未給、子程序繼承 `process.env`）；`resolveProviders`／`resolveCatalogue`／`createAiCaller` 之 `env`、`exes` 給了而非物件同步 throw（修前 `env` 改用 `process.env`／`envFile`、`exes` 略過） |
-| `maxRetries` | 0～4294967295 之整數或十進位數字字串才採用，其餘視為未給＝0 |
-| `timeoutMs` | 1.0.92 起：1～2147483647 之整數才採用，其餘用預設 300000，不夾上限 |
-| 遞補層 `shouldStop`／`minAttemptMs`／守門期限 | 與呼叫端 `spawnGate` 物件之同名鍵以「或」／「取較大者」合併；有期限時探針與排鎖等候受期限約束 |
-| 遞補層之條目層 `params` 失敗 | 於發 `try` 之前判，不發 `try`、`onUsage` 不入帳 |
-| `providers.mjs` | 全表 **35 條**（byKind：opencode 16、claude 5、antigravity 5、codex 3、api-anthropic 3、api-typesafe-systemone 2、api-openai-compat 1）；`oc:` 8 條、`ocgo:` 8 條，16 條 opencode 條目權限皆為 `{ edit:'deny', bash:'ask' }`，`oc:opencode/*` 與 `oc:agnes-ai/*` 不開 `detectTruncation`、`ocgo:` 8 條開（以 1.0.109 `providers.mjs` 實計） |
-| 匯出 | `WDispatchAi` 實計 39 個鍵（1.0.80 時為 34） |
-
-歷次查核（2026-11-13 及更早之對照表與實測紀錄，含 1.0.80 之條目數、Go 型錄漂移、免費額度逐模型計、`quotaGate` 擴及訂閱類條目、`filterOpencodeFree` 讀碼，以及 `ask` 被自動拒絕之 21 次實呼）已移至 [references/opencode-check-history.md](references/opencode-check-history.md)；其中之條目數等為查核當日之狀態，現況以上方 2026-11-23 對照與 `providers.mjs` 為準。
+歷次查核（2026-11-30 及更早之對照表與實測紀錄，含 1.0.80 之條目數、Go 型錄漂移、免費額度逐模型計、`quotaGate` 擴及訂閱類條目、`filterOpencodeFree` 讀碼，以及 `ask` 被自動拒絕之 21 次實呼）已移至 [references/opencode-check-history.md](references/opencode-check-history.md)；其中之條目數等為查核當日之狀態，現況以上方〈條目表〉與 `providers.mjs` 為準。本技能之版本錨點：`w-dispatch-ai` 1.0.127，套件側以 opencode 1.19.6 實跑（本技能本輪未重跑 opencode、未自行呼叫模型）。

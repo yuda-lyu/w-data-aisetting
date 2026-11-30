@@ -5,30 +5,13 @@ description: 當任務需要委派給 Antigravity，或需要使用其提供的 
 
 # dispatch-antigravity
 
-使用 `w-dispatch-ai` 的 `dispatchAntigravity()` 執行自動化 Antigravity 任務（本技能對照 1.0.127〔1.0.113～1.0.127 對 agy 轉接器之固定旗標與自用鍵無改變，`src/dispatchAntigravity.mjs` 自 1.0.112 起未再動（以套件 git 紀錄核對）；變的是額度群組判定與內建條目表：agy 1.5.20 之 `/usage` 已無獨立之「Gemini 4 Argon」群組，`quotaGate` 之群組候選改為〔Gemini 4 Argon, Gemini Models〕；內建 agy 條目 5 → 7，新增 `agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high`；2026-11-30 以 agy 1.5.20 經套件派工函數實跑，見〈安裝檢查〉2026-11-30 對照〕，其中預設模型與〈skipPermissions: false 只擋工作區外之寫入〉另依 2026-11-13 之 1.0.92 內建條目與 agy 1.5.7 實測更新，見文末對照；固定旗標與自用鍵自 1.0.17 起未變動，**但 1.0.92 起 `timeoutMs` 無效值改用預設 300000、`printTimeout` 之推導不再另行封頂，1.0.109 起 `skipPermissions`／`addDirs`／`exe`／`cwd`／`env`／`maxRetries` 給了無效值之處置改為拒絕或視為未給；1.0.110 起再收嚴：影響計費之 `model`、`effort` 給了而非原始非空字串、`env` 各變數之值給了而非字串（`undefined` 與 `''` 合法）即回 `params`（`attempts: 0`、不起子程序），見〈逾時分層〉、〈轉接器契約〉與〈安裝檢查〉2026-11-23（1.0.110）對照；1.0.112 起新增選項 `readOnly`（agy 真防寫：加 `--settings` 內聯 `permissions.deny`，自用鍵由九個增為十個），且內建 agy 條目皆自帶 `readOnly: true`（1.0.112 起 5 個，1.0.127 起 7 個）——以內建條目派工者，工作區內寫入由放行改為被擋（行為變更；須寫入者見〈權限〉與〈`readOnly`：agy 真防寫〉），見〈轉接器契約〉與〈安裝檢查〉2026-11-24（1.0.112）對照；1.0.111 對本轉接器無使用端改變，`readOnly` 未開時固定旗標與 1.0.110 逐位相同**（1.0.73 另加自用鍵 `spawnGate`：每次 spawn 前有機器級守門，agy 預設不限，見〈逾時分層〉選項表；1.0.80 另加自用鍵 `promptVia`：提示詞不超過 30,000 字元仍走 `--print`、逐位元不變，超過才改走 stdin，見〈提示詞傳輸〉；1.0.79 起遞補層對 agy 條目於送出前先看額度，見〈逾時分層〉選項表之 `quotaGate`），**但 1.0.50 起 `printTimeout` 的推導反轉為晚於外層**，見〈逾時分層〉）。執行檔名稱是 `agy`，且 CLI 須為 **1.1.25 以上**（見下方「CLI 版本下限」；2026-11-13 以 1.5.7 實測通過，2026-11-30 套件以 1.5.20 實跑通過）。轉接器會設定 print 模式、權限、模型／effort、工作區目錄、互相配合的內外層逾時，並維持不 reject 的結果契約。
+使用 `w-dispatch-ai` 的 `dispatchAntigravity()` 執行自動化 Antigravity 任務（本技能對照 w-dispatch-ai 1.0.127；套件側已對 agy 1.5.20 核對〔2026-11-30，本技能未自行呼叫 agy〕；逐版變更見 [references/agy-check-history.md](references/agy-check-history.md)）。固定旗標、自用鍵（含 1.0.112 起之 `readOnly`、1.0.80 起之 `promptVia`）與給了無效值之處置見〈轉接器契約〉，`printTimeout` 之推導（1.0.50 起晚於外層）見〈逾時分層〉，機器級守門 `spawnGate` 與額度閘門 `quotaGate` 見〈逾時分層〉選項表；內建 agy 條目皆自帶 `readOnly: true`（以內建條目派工者，工作區內寫入被擋；須寫入者見〈權限〉與〈`readOnly`：agy 真防寫〉）。執行檔名稱是 `agy`，且 CLI 須為 **1.1.25 以上**（見下方「CLI 版本下限」；2026-11-13 以 1.5.7 實測通過，2026-11-30 套件以 1.5.20 實跑通過）。轉接器會設定 print 模式、權限、模型／effort、工作區目錄、互相配合的內外層逾時，並維持不 reject 的結果契約。
 
 需要變更模型 slug、effort、print 模式旗標、逾時或工作區可視範圍時，讀取 [references/agy-flags.md](references/agy-flags.md)。
 
 ## 套件裝在哪：技能目錄的上一層，不要自己另裝
 
-`w-dispatch-ai` 與其相依（`wsemi` 等）統一裝在**技能根目錄自己的 `node_modules`**——也就是**本技能目錄的上一層**（技能根有自己的 `package.json` 管這些相依），一般是 `~/.claude/skills/node_modules/`。
-
-```javascript
-import { createRequire } from 'module';
-import path from 'path';
-
-//技能根＝本技能目錄的上一層（本技能目錄之絕對路徑由載入本技能時取得）
-const skillsRoot = path.resolve('<本技能目錄之絕對路徑>', '..');
-const req = createRequire(import.meta.url);
-const wda = req(path.join(skillsRoot, 'node_modules', 'w-dispatch-ai'));
-//取回的就是預設匯出物件本身（不會再包一層 default）：wda.KINDS／wda.dispatchAntigravity／wda.budgetFor 直接可用
-```
-
-**三條鐵則**：
-
-- **不要在專案裡 `npm install w-dispatch-ai`**。專案若另有一份，`import 'w-dispatch-ai'` 會優先解析到專案那份（通常較舊），**使用者更新技能根的版本就永遠傳不到你這裡**——他以為在測新版，你實際跑的是另一份。
-- **找不到就回報使用者**（請他到技能根 `npm i`）。不要自己找地方安裝，也不要改用其他路徑硬湊。
-- **查版本要指名路徑**：直接下 `npm ls w-dispatch-ai` 或 `require.resolve('w-dispatch-ai')` 都是**從當前專案解析**，看到的可能是別份。要確認真正被載入的那一份，讀 `<技能根>/node_modules/w-dispatch-ai/package.json` 的 `version`。
+`w-dispatch-ai` 與其相依（`wsemi` 等）統一裝在**技能根目錄自己的 `node_modules`**（本技能目錄的上一層，一般是 `~/.claude/skills/node_modules/`）。**三條鐵則**：不要在專案裡 `npm install w-dispatch-ai`；找不到就回報使用者（請他到技能根 `npm i`），不要自己找地方安裝；查版本要指名路徑（讀 `<技能根>/node_modules/w-dispatch-ai/package.json` 的 `version`，不用 `npm ls`／`require.resolve`）。載入範例（`createRequire` 指向技能根）與各條理由見 [dispatch-common.md〈套件裝在哪〉](../dispatch-claude/references/dispatch-common.md)。
 
 ## 必要預設值
 
@@ -61,7 +44,7 @@ MSYS_NO_PATHCONV=1 agy -p /effort --model gemini-4-hydrogen-high --output-format
 
 **Gemini 4 Neon、Carbon（agy 1.5.20 型錄新增；`w-dispatch-ai` 1.0.127 起有內建條目）**：`agy models` 新列 `gemini-4-neon-{low,medium,high,xhigh}`（顯示名 Gemini 4 Neon）與 `gemini-4-carbon-{low,medium,high}`（Gemini 4 Carbon），另有 Orchestrator (Neon)／(Carbon)（套件不收）。內建條目 `agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high` 之欄位與 `agy:gemini-4-hydrogen-high` 逐欄相同（`addDirs: ['.']`、`skipPermissions: false`、`readOnly: true`），次序排在 Gemini 系既有條目（3.8、Hydrogen、Argon）之後、agy Claude 兩條之前，Neon 在 Carbon 之前。套件於 agy 1.5.20 經 `resolveProviders({ pick })`＋`dispatchAiFallback` 各實跑：簡答 Neon 9.1 秒、Carbon 6.3 秒皆回 `OK`；`readOnly` 金絲雀（要求於工作區內建檔）Neon 21.9 秒、Carbon 23.0 秒，皆 `ok: true`、stdout 為 `WRITE=FAILED`（非空）、檔案**未落地**。本技能未重驗；套件未做二者與 Hydrogen 之任務級品質比較，**通用預設不改**；要用 Neon 或 Carbon 者以 `pick` 指名（見上）。
 
-**為何是 Hydrogen（2026-11-13 由 3.8 Flash 換上）與 3.8 Flash 之沿革**：使用者於 2026-11-13 指定把派工遞補鏈之 agy 末段由 `gemini-3.8-flash-high` 改為 `gemini-4-hydrogen-high`，與 `w-dispatch-ai` 1.0.92 內建條目 `agy:gemini-4-hydrogen-high` 一致；3.8 Flash 仍在型錄、`agy:gemini-3.8-flash-high` 條目仍在（下游以 id 引用，未下架），2026-09-03 至 2026-11-13 為本技能預設。換上之查核（`agy models` 列 Hydrogen 四檔、實呼「讀中文檔第 1 行＋寫檔」13.5 秒成交、中文原樣讀回、檔案落地）與 3.8 Flash 之沿革（agy 1.1.25 進入型錄、當時之耗時數字）已移至 [references/agy-model-history.md](references/agy-model-history.md)。**agy 耗時起伏大，單次數字不可據以比較 Hydrogen 與 3.8 之快慢**。
+**Hydrogen 為預設之由來（2026-11-13 由 `gemini-3.8-flash-high` 換上）**：與 `w-dispatch-ai` 1.0.92 內建條目 `agy:gemini-4-hydrogen-high` 一致；3.8 Flash 仍在型錄、`agy:gemini-3.8-flash-high` 條目仍在（下游以 id 引用，未下架）。沿革全文見 [references/agy-check-history.md](references/agy-check-history.md) 與 [references/agy-model-history.md](references/agy-model-history.md)。**agy 耗時起伏大，單次數字不可據以比較 Hydrogen 與 3.8 之快慢**。
 
 型錄由伺服器供給，會獨立於 CLI 版本變動。固定模型前一律先跑 `agy models` 對照，不可憑推測寫入新 slug——2026-09-02 查核時 3.8 尚不存在，隔日即上架；2026-11-13 Hydrogen 同樣是當日才出現於型錄，就是這個道理。
 
@@ -140,23 +123,15 @@ Antigravity 也接受 `--effort`（各模型實際可用值以「必要預設值
 
 ## 逾時與等待：正式派工一律 4 小時，以 detached 行程執行
 
-**轉接器預設 300000（5 分鐘）遠遠不夠**：審計要把模組讀完、複審要逐格核對、寫測試還得把測試跑起來，而 agy 光是啟動就常吃掉數秒到二十幾秒，單次派工超過 1 小時已是常態。被逾時砍掉時 token 早就燒完卻拿不到任何結果——**逾時砍掉的不是等待時間，是整批已經付過錢的工作**，重派還要再付一次。
-
-**正式派工一律 `timeoutMs: 14_400_000`（4 小時）。逾時是上限不是固定等待**——提早做完就提早回，給大不吃虧；給小才會兩頭空。適用於所有正式派工：審計、複審、調查、寫測試、跑測試、多檔重構、產長報告，以及任何要求逐項核對者。**唯一例外是能力探測與單問一句**：維持 1–3 分鐘、前景執行——探測本來就要快失敗。
+**正式派工一律 `timeoutMs: 14_400_000`（4 小時），以 detached 行程執行並分段等待**；轉接器預設 300000（5 分鐘）遠遠不夠，被逾時砍掉的是整批已付過錢的工作。**唯一例外是能力探測與單問一句**（1–3 分鐘、前景執行）。通則全文見 [dispatch-common.md〈逾時與等待〉](../dispatch-claude/references/dispatch-common.md)。**本家補充**：agy 光是啟動就常吃掉數秒到二十幾秒，單次派工超過 1 小時已是常態。
 
 ### 為何不能在工具呼叫裡直接等
 
-Claude Code 對每一種工具呼叫都有時限，到期即終止整個行程，`timeoutMs` 給多大都沒用：
-
-| 呼叫方式 | 預設 | 上限 |
-|---|---|---|
-| Bash 前景 | 120000（2 分鐘） | 600000（10 分鐘） |
-| Bash `run_in_background: true` | 1800000（30 分鐘） | 7200000（2 小時） |
-| `Monitor` | 300000（5 分鐘） | 1800000（30 分鐘） |
-
-2026-10-03 實測：`run_in_background` 設 `timeout: 60000` 的指令於 60 秒整被終止、沒給 `timeout` 的指令於 30 分鐘整被終止（通知皆為 stopped after reaching its background time limit）；同日以 `nohup … &` 自前景 Bash 啟動的 node 行程，在該次工具呼叫結束後照常跑完並寫出結果檔。所以 4 小時派工必須**脫離工具呼叫**：派工腳本以 detached 行程執行、過程與結果落檔，等待則用背景指令分段進行。
+Claude Code 對每一種工具呼叫都有時限（Bash 前景最長 10 分鐘、`run_in_background` 最長 2 小時、`Monitor` 最長 30 分鐘），到期即終止整個行程，`timeoutMs` 給多大都沒用；所以 4 小時派工必須**脫離工具呼叫**：派工腳本以 detached 行程執行、過程與結果落檔，等待用背景指令分段進行。時限表與 2026-10-03 實測見 [dispatch-common.md〈為何不能在工具呼叫裡直接等〉](../dispatch-claude/references/dispatch-common.md)。
 
 ### 執行步驟（正式派工一律照做）
+
+步驟 1～3 之通用機制（以 detached 啟動、啟動前刪舊 `result.json`／`node.pid`、分段等待、`DONE`／`STILL-RUNNING`／`CRASHED` 之處置、session 中斷後接手、中止）之單一來源為 skill[role-setup-scheduler-for-session]〈配方 E〉，派工特有者見 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；以下為本家**步驟 1 範本**。
 
 **步驟 1：寫派工腳本。** 提示詞先寫進 `./tmp/<案名>/prompt.md`，再寫 `./tmp/<案名>/dispatch.mjs`：
 
@@ -189,82 +164,40 @@ catch (err) {
 fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 ```
 
-提示詞預設不超過 30,000 字元走 `--print`、超過自動改走 stdin（`promptVia: 'auto'`，見〈提示詞傳輸〉）；更長的內容仍可寫成檔案，`prompt.md` 只放引用該路徑的短提示詞。走遞補鏈或工作流時，同樣用這支腳本包住整個呼叫（把 `dispatchAntigravity` 換成 `dispatchAiFallback` 或工作流函數），步驟 2、3 不變。
+提示詞預設不超過 30,000 字元走 `--print`、超過自動改走 stdin（`promptVia: 'auto'`，見〈提示詞傳輸〉）；更長的內容仍可寫成檔案，`prompt.md` 只放引用該路徑的短提示詞。
 
-**步驟 2：以 detached 啟動。** 用前景 Bash 執行，立即返回；**不要**用 `run_in_background` 跑派工本身，那會讓它受上表時限約束：
-
-```bash
-d=./tmp/<案名>; rm -f "$d/result.json" "$d/node.pid"; [ ! -e "$d/result.json" ] && [ ! -e "$d/node.pid" ] && nohup node "$d/dispatch.mjs" > "$d/run.log" 2>&1 &
-for i in $(seq 1 30); do [ -s ./tmp/<案名>/node.pid ] && break; sleep 1; done; cat ./tmp/<案名>/node.pid   # 印得出 PID 才算啟動成功；30 秒仍無先讀 run.log
-```
-
-**啟動前先刪上一輪之 `result.json`、`node.pid` 並回驗不存在**（上列第一行）：重派、續接或先試跑後正式跑而沿用同一 `./tmp/<案名>/` 時，舊 `result.json` 使步驟 3 立即回 `DONE`（讀到的是上一輪之結果），舊 `node.pid` 使存活判斷看到舊 PID（已結束則誤報 `CRASHED`，已被其他行程重用則誤判仍在跑）。刪除由 agent 於啟動前做，不放在 `dispatch.mjs` 開頭（等待若在 node 啟動完成前即掛上，仍會先看到舊檔）；要保留上一輪結果者先改名搬開（如 `result.prev.json`）。同一原則見 skill[role-setup-scheduler-for-session]〈配方 E〉（四個 dispatch-* 技能本段相同，改一處要四處同步）。
-
-**步驟 3：分段等待。** 用背景 Bash，`timeout` 必須明給 `7200000`（不給就是 30 分鐘）；迴圈在第 6900 秒自行結束，趕在上限之前回報：
-
-```text
-Bash({ run_in_background: true, timeout: 7200000,
-  description: '等待派工 <案名>（本段至多 115 分鐘）',
-  command: 'd=./tmp/<案名>; end=$(( $(date +%s) + 6900 )); while [ ! -f "$d/result.json" ] && node -e "process.kill(+process.argv[1],0)" "$(cat "$d/node.pid")" 2>/dev/null && [ "$(date +%s)" -lt "$end" ]; do sleep 30; done; if [ -f "$d/result.json" ]; then echo "DONE $(date +%H:%M:%S)"; elif [ "$(date +%s)" -ge "$end" ]; then echo "STILL-RUNNING $(date +%H:%M:%S)"; else echo "CRASHED $(date +%H:%M:%S)"; tail -20 "$d/run.log"; fi' })
-```
-
-通知回來後依輸出的第一個字處置：
-
-| 輸出 | 意義 | 處置 |
-|---|---|---|
-| `DONE` | `result.json` 已寫出 | 讀它，**再驗產物**——exit 0 與非空輸出都不是成功判準，agy 被權限擋下也是 exit 0（見〈權限〉與下節） |
-| `STILL-RUNNING` | 本段到期，派工仍在跑 | 原指令重掛下一段。累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依下節公式）仍未結束，才視為異常回報 |
-| `CRASHED` | 行程已結束卻沒有 `result.json`（被外力終止、機器休眠、node 崩潰） | 讀 `run.log` 與 `stdout.log` 找原因；**找到原因前不要重派** |
-
-**session 中斷或重開後**：派工照跑，不受影響（2026-10-03 實測：由 `claude -p` 的 Bash 工具以 `nohup` 啟動的行程，在該 `claude` 行程結束後照常跑完）；只有機器重開會中斷它。接手時先看 `./tmp/<案名>/`：有 `result.json` → 直接驗收；沒有、但 `node.pid` 的行程仍存活 → 重掛步驟 3；兩者皆無才考慮重派。**不要因為換了 session 就重派**——那正是浪費 token 的主因。
-
-**中止**：Windows 用 `cmd //c "taskkill /F /T /PID <node.pid 之值>"`（`/T` 連同 agy 子行程一起結束）；其他平台以 `kill` 終止該 PID 及其子行程。中止前先徵詢使用者。
+**步驟 2（以 detached 啟動）、步驟 3（分段等待）、通知後之處置、session 中斷後接手與中止**：依 skill[role-setup-scheduler-for-session]〈配方 E〉（該技能 §6.2）與 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；`<工作腳本>` 即步驟 1 範本之 `dispatch.mjs`。派工特有之處置：`DONE` 後**再驗產物**——exit 0 與非空輸出都不是成功判準，agy 被權限擋下也是 exit 0（見〈權限〉與下節）；`STILL-RUNNING` 累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依〈逾時分層〉公式）才視為異常；`CRASHED` 找到原因前不要重派；**不要因為換了 session 就重派**。
 
 ### 逾時分層：五層都要放行
 
-**任一層先到就被截斷**（套件 README 之「Timeout 總覽」明訂②④⑤的數值須嚴格遞增；③不在這條階梯內，恆比②晚 30 秒）：
+五層（①呼叫端、②轉接器 `timeoutMs`、③agy 自身 `--print-timeout`、④遞補鏈 `budgetMs`、⑤工作流總時長）**任一層先到就被截斷**（套件 README 之「Timeout 總覽」明訂②④⑤的數值須嚴格遞增；③不在這條階梯內，恆比②晚 30 秒）。①②⑤之完整表與設法見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)；下表只列本家特有之第③、④層：
 
 | 層 | 誰在殺 | 預設 | 正式派工怎麼設 |
 |---|---|---|---|
-| ①呼叫端（Claude Code 的工具呼叫時限） | harness 終止整個行程 | 見上節表格，最長 2 小時 | 派工照〈執行步驟〉detached 執行，此層即不作用；只有等待受它約束，所以等待要分段 |
-| ②轉接器 `timeoutMs`（單次嘗試） | 逾時終止程序樹 | 300000 | `14_400_000`（須為 1～2147483647 之整數或其十進位數字字串；其餘〔0、負數、小數、超過 2147483647、`Infinity`、`'0x10'`、包裝物件〕視為未給而用預設 300000，不夾上限、不報錯，1.0.92 起；`14_400_000` 在範圍內） |
 | ③agy 自身 `--print-timeout` | agy 自己結束，以 exit 0 交回部分輸出 | `0s`（等到完成；agy 1.4.0 與 1.4.2 之 `--help` 皆載明） | 由 `timeoutMs` 推導為 `timeoutMs + 30 秒`（給 4 小時即 14430 秒），比②晚到、只在外層強殺失效時兜底；**不要另給比 `timeoutMs` 小的 `printTimeout`**——那會讓它先到，把慢回合變成 `ok: true` 的截斷輸出 |
 | ④單一名額之遞補鏈 `budgetMs` | 預算用盡即停止遞補 | `null`（不限） | 要嘛不給，要嘛 ≥ `鏈組數 K × 14_400_000`；給小了會把第②③層一起壓下去 |
-| ⑤工作流總時長 | 無獨立參數，由結構推導 | 無（刻意） | `runRolePipeline` 最壞 ≈ M×K×`timeoutMs`。K=4、M=3 配 4 小時就是 **48 小時**——先算再決定要不要拆階段 |
 
 **第③層刻意比第②層晚 30 秒到期（1.0.50 起）**：外層先砍，結果是 `TIMEOUT` 失敗（`errorType: 'timeout'`），遞補鏈才能整組跳過、記冷卻；agy 自己的計時只在外層強殺失效時兜底。**推導不再另行封頂（1.0.92 起）**：`timeoutMs` 本身須為 1～2147483647 之整數（計時器上限，與 `wsemi` `execCli` 之判定相同），超過上限、`Infinity`、`'0x10'` 等無效值視為未給而用預設 300000（**不是夾至上限**：修前超過上限者推導得 `2147513s`，現改為 `330s`），故推導值最大 2147513 秒（`timeoutMs` 恰為 2147483647 時），不會超出 agy 可解析之 Go duration 範圍（超出者 agy 回 `invalid duration`、離開碼 2）；`budgetMs` 把 `timeoutMs` 壓得再小，推導出的 `printTimeout` 也一樣晚 30 秒，不會反轉。**1.0.49 以前恰好相反**（推導為 `max(30, timeoutMs 秒數 − 30)`，內層先到）：自然耗時超過那個截止點的回合一律被當成 `ok: true` 的截斷輸出，連超過 `timeoutMs` 者亦然——舊筆記、舊腳本裡的「14370 秒」「內層先到、30 秒下限」都已不成立。
 
 **agy 的內層逾時仍是「假成功」，只是預設不再先到**（2026-09-10 實測，套件 2026-10-16 以 agy 1.4.0 重測同型）：只有你明給比 `timeoutMs` 小的 `printTimeout` 時才會發生——agy 回 **exit 0、`ok: true`**，stdout 為已產出的部分（可能為空），stderr 只有 `[agy] print timeout after <t> with turn in progress; returning partial output`，**`errorType` 是空的**，`nonempty` 也擋不住非空的部分輸出。反過來說，**1.0.50 起慢到 `timeoutMs` 的回合一律回 `TIMEOUT` 失敗，而失敗結果的 `stdout` 只留 500 字元**——過程要保得住，只能靠 `onStdout` 落檔（〈執行步驟〉的範本已掛）。
 
-**最常見的假象**：`timeoutMs` 明明給了 4 小時，派工卻在 2 分鐘、10 分鐘、30 分鐘或 2 小時整斷掉——全是第①層砍的：派工掛在前景，或掛在 `run_in_background` 上（沒給 `timeout` 是 30 分鐘，給滿也只有 2 小時）。**只改 `timeoutMs` 沒用：派工一定要照〈執行步驟〉detached 執行（第①層），第③層則交給轉接器由 `timeoutMs` 推導、不要另給小值**。
+**最常見的假象（agy 補充）**：只改 `timeoutMs` 沒用：派工一定要照〈執行步驟〉detached 執行（第①層），第③層則交給轉接器由 `timeoutMs` 推導、不要另給小值。假象之成因與通則（派工掛在前景或 `run_in_background` 上，被第①層在 2 分鐘、10 分鐘、30 分鐘或 2 小時整砍斷）見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。
 
-**單次派工還會乘上去的**：`timeoutMs` 是**每次嘗試**的上限，不是總時長；自訂 `validate` 的等待也算在同一次嘗試內（`src/runExecCli.mjs`）。`maxRetries: N`（N 須為 0～4294967295 之整數或其十進位數字字串；`Infinity`、`'0x10'`、小數、負數、超過上限視為未給＝0，1.0.109 起，修前 `Infinity` 會令驗證不過者近乎無限重試）時總時長約 `timeoutMs × (1+N)`，再加重試間隔（`retryDelayMs` 預設 5000，實際間隔為 `retryDelayMs × 已嘗試次數`、單次上限 15000）；**`TIMEOUT` 會被重試，每次耗滿 `timeoutMs`**；1.0.86 起有 `budgetMs` 時，每次重試之逾時以剩餘預算封頂、剩餘不足 `minAttemptMs` 即不再重試（1.0.85 以前不受 `budgetMs` 約束）。不重試、立即中止的只有確定性失敗：`ENOENT`（命令不存在、不存在的 `.cmd`／`.bat`、npm shim 的入口檔缺失）、exit code 2（參數錯誤）、`cwd` 不存在，以及子進程根本起不來的同步錯誤（命令列過長、權限不足、非有效執行檔、參數含空字元；這類結果 `code` 為 `null`、`errorType` 為 `spawn`）。**`printTimeout` 於呼叫前依 `timeoutMs` 推導一次，重試沿用同一組旗標，故不會累加、也不會逐次重算**。
+**單次派工還會乘上去的（agy 補充）**：**`printTimeout` 於呼叫前依 `timeoutMs` 推導一次，重試沿用同一組旗標，故不會累加、也不會逐次重算**。`timeoutMs` 為每次嘗試之上限、`maxRetries` 與 `TIMEOUT` 之重試、確定性失敗不重試等通則見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。
 
-**走遞補鏈或工作流時，三個值必須成套設，缺一即壞**（以下皆為 `w-dispatch-ai/src/dispatchAiFallback.mjs` 之實際行為）：
-
-```javascript
-{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }  // K＝遞補鏈之組數
-```
+**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }`，K＝遞補鏈之組數）；`minAttemptMs`、`shouldStop` 二列選項說明見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。以下為本家特有之選項列（`budgetMs` 列因含 `printTimeout` 附註而留在本家）：
 
 | 選項 | 預設 | 實際行為與陷阱 |
 |---|---|---|
 | `budgetMs` | `null`（不限） | 有給時**每次嘗試的逾時被壓成 `min(timeoutMs, 剩餘預算)`**（agy 的 `printTimeout` 依壓縮後的值加 30 秒推導，仍晚於外層）；給得比 `timeoutMs` 小，4 小時等於白設；1.0.86 起 `0` 與負數為「已無時間」（不送出、回 `budget`），小數取整；被預算封頂而逾時之嘗試回 `budget`（事件 `budget-cut`），不記冷卻、不計連敗 |
-| `minAttemptMs` | 20000 | **只有給了 `budgetMs` 才作用**。與 `timeoutMs` 同值時，第一家跑完剩餘必然不足 → 第二家永遠不開工；若 `budgetMs` 又給小了，**連第一次嘗試都不會發生**，直接回 `budget exhausted`（`errorType: 'budget'`），極易被誤讀成「額度用完」。1.0.109 起：呼叫端另給 `spawnGate.minAttemptMs` 時，取兩來源有效（正整數）值之**較大者**，守門與暫時性重試之預算判斷同一規則（修前呼叫端之物件優先；小數如 `1500.5` 現視為無效） |
 | `cooldownMs` | `0`（關閉） | 只對**有明給 `id`** 的條目記冷卻；內建觸發只有 HTTP 429 與逾時，而 **429 僅 REST 類偵測得到**；CLI 類的限流埋在輸出文字裡，內建規則抓不到；1.0.86 起可加長：`cooldownGrowth`（預設 1＝固定視窗）、`cooldownMaxMs`（預設 24 小時），視窗外再觸發即乘以 growth、成交歸零；另有持久連敗 `coolAfterFails`（整組皆敗連續 N 次即降序，給 `store` 才跨行程累計） |
 | `coolDetect` | 無 | CLI 類限流的唯一入口（依賴注入）。**須為同步函數**：回傳 Promise 或拋錯皆視同 `false`。以字樣判定時先排除驗證失敗——其 `stderr` 帶驗證函數自己的訊息，可能誤中字樣：`(r) => r.errorType !== 'validation' && /quota/i.test(r.stderr \|\| '')`。agy 額度用盡時的實際字樣與離開碼套件未驗證，先觀察到再寫 |
-| `shouldStop` | 無 | 4 小時派工中途要止損的唯一手段：於每次嘗試之間，**以及 `spawnGate` 守門等待中**檢查，回 `ABORTED`／`errorType: 'aborted'`。它不會中斷進行中的那一次嘗試（守門等待尚未 spawn，所以可中止）；同為**同步契約**，回傳 Promise 視同 `false`（等於從不止損）。1.0.109 起：呼叫端另給 `spawnGate.shouldStop` 時兩來源以「**或**」合併（任一回傳恰為 `true` 即中止；修前呼叫端給了則遞補層之中止請求不能中止守門等待） |
 | `spawnGate` | 未給＝**不限**（1.0.73 起；守門為 no-op：不查行程、不取樣，零成本） | CLI 類每次 spawn 前的機器級守門，**antigravity 預設不限**（只有 opencode 預設啟用，其 `opencode.exe` 單次短呼叫實測約占 1.1 核心）。**未驗證處**：`agy.exe` 在套件實測機上沒有行程，**其 CPU 占用從未量測**——預設不限是「未證實會占核故不擋」，不是「已證實不占核」，有實測後預設可能改為限制。要限者逐次明給 `spawnGate: { maxCli: N }`（數機器上 `agy.exe`〔非 Windows 為 `agy`〕之行程數，達 N 即等；RAM／CPU 門檻同樣預設關，要用另給 `ramUsedMax`／`cpuMax`），`false` 明確關閉。啟用後：每 10 秒再查、累計等逾 10 分鐘放行（fail-open，計數或取樣失敗亦放行）；等待在 spawn 之前，**不計入該次 `timeoutMs`**，有 `budgetMs` 時計入預算；1.0.109 起有期限（`budgetMs` 換算之期限與呼叫端 `spawnGate.deadlineAt` 取較早者）時，探針逾時亦不超過「期限 − `minAttemptMs` − 現在」、排互斥鎖之等候受同一期限約束，到點即 fail-open 放行（`onTrace` 之 `fail-open` 事件 `reason` 為 `'deadline'`／`'lock-timeout'`；因期限縮短而逾時者不算探針故障、不冷卻）；結果實際等過才帶 `gateWaitedMs`、逾時放行者另帶 `gateFailOpen: true` |
 | `quotaGate` | 未給＝**預設開**（antigravity 條目自 1.0.79 起；此鍵為遞補層與 `createAiCaller` 的選項，不是 `dispatchAntigravity()` 的自用鍵、不轉傳轉接器） | 遞補層選到 agy 條目（**無 `keys` 者**）、呼叫轉接器前，先看**額度帳**（`store.quota`，`now < until` 即略過、不查不派），再以 `getQuotaAntigravity`（`agy -p "/usage"`，唯讀、不耗額度）查用量，**任一視窗 `usedPercent ≥ 95` 即略過、不派**——事件 `quota-skip`（帶 `source`：`'usage-api'`／`'ledger'`／`'limit-text'`）、`tried[].outcome: 'quota-skip'`、合成失敗結果 `errorType: 'quota'`、`failureKind: 'no-credit'`、`error` 以 `QUOTA_COOLDOWN:` 開頭、`attempts: 0`；**不寫條目冷卻**（`cooldownMs` 之既有語意不變）。此前額度滿期間，每輪每席都先空試一次（可達逾時）。視窗依 `model` 對到 `/usage` 的群組：`gemini-4-argon*`→候選〔「Gemini 4 Argon」、「Gemini Models」〕（1.0.127 起：取所判視窗清單中實際出現之第一個候選；agy 1.5.20 起 `/usage` 已無「Gemini 4 Argon」群組，故 Argon 改看「Gemini Models」；舊版 agy 有獨立群組者行為不變；候選皆不出現時不擋；1.0.126 以前搭 agy 1.5.20 則 Argon 條目恆無適用視窗而照派）、其餘 `gemini-*`（含 Hydrogen、3.8 Flash、Neon、Carbon）→「Gemini Models」、`claude-*`／`gpt-oss-*`→「Claude and GPT models」，**對不到取全部視窗**——所以 `agy:claude-*` 條目看的是「Claude and GPT models」群組（含 5 小時窗），不是 Gemini 的。**入帳**：判定為被擋且被擋視窗的重置時刻可解析時，寫入 `store.quota`（`until` 為被擋視窗重置時刻之最晚者，上限現在＋8 天，跨行程經既有 `store` 持久化；`store` 無效時退回行程內記憶體），之後 `now < until` 不再查詢，過期才重查；agy 的額度字樣本套件未見過、**不內建**，要靠失敗文字入帳者由呼叫端注入 `quotaUntilOf(r)`（以 `entry:<id>` 入帳，只對明給 `id` 的條目有效）。**預設只作用於 `exe` 為真的 `agy`（或未給 `exe`）**，假 CLI 與包裝腳本不被預設查詢，明給 `quotaGate: true` 或物件才不論 `exe`。**fail-open**：讀者逾時、拋錯、未授權、欄位缺漏、`usedPercent` 缺漏或非數字一律不擋（另發 `quota-gate-error`）。**成本**：agy `/usage` 較慢（套件本機實測 1 次 9.5 秒；套件 README 稱 10～60 秒），讀者結果預設快取 300 秒（`antigravityCacheMs`）、查詢逾時 60 秒（`antigravityTimeoutMs`），首次呼叫與快取到期後的第一次呼叫會多等這段。**關閉**：`quotaGate: false`（遞補層頂層或單一條目；查用量、讀帳、寫帳三處全關）；只想調門檻用 `antigravityMax`（`false` 關閉該家）或 `windowMax`。帳在重置前不重查，期間若升級方案或補充額度，須清除 `store.quota` 之該鍵或 `quotaGate: false` |
 
 遞補鏈遇到 `TIMEOUT`、`spawn`（子進程起不來，含命令列過長）或 `params`（參數與設定檢核失敗，如 `env` 不可讀或給了非物件、`exe`／`cwd`／`skipPermissions`／`readOnly`〔1.0.112 起〕／`addDirs` 給了而無效）時**整組跳過**，不在同組內逐把換金鑰。1.0.109 起條目層之 `params` 失敗（含上述安全相關 opt 給了而無效）於發 `try` 事件**之前**即判，**不發 `try`**（`onUsage` 不入帳；仍進 `tried`）；轉接器自身才得知之 `params`（如 `model` 缺漏）仍在 `try` 之後，結果帶 `attempts: 0` 可辨。1.0.110 起此「發 `try` 之前即判」另涵蓋條目層之 `model`、`effort` 給了而非原始非空字串，以及 `env` 資料屬性之值非字串（getter 不執行，由轉接器物化時才判，那時 `try` 已發）；這些條目同樣不發 `try`、`onUsage` 不入帳。
 
-**`budgetFor()` 有陷阱，不要照抄**：它**只累加條目自己的 `timeoutMs`**，讀不到你寫在 opt／`defaults` 的那一個；而套件內建的 providers 條目**刻意不帶 `timeoutMs`**，所以 `budgetFor(內建條目)` 恆為「條目數 × 300000」（1.0.53 內建 21 條就是 105 分鐘）——比你的 4 小時還小，反而把它壓下去。要用它就得先把 `timeoutMs: 14_400_000` 逐條寫進每個條目，否則直接寫 `K × 14_400_000`。
-
-**工作流層的覆寫順序**（細者覆蓋粗者）：`dispatchAiWkf` 的 `defaults` → 各工作流 `callOpt` → 階段／名額規格 → provider 條目。把 4 小時寫在 `defaults`、而某條目自帶較小的 `timeoutMs` 時，**條目會贏**。另外 1.0.49 起呼叫層的 `validate`（含寫在 `defaults` 者）會與工作流的 `parse`／`check` **取交集**，兩者皆過才算過——此前被靜默忽略，舊設定升版後可能開始擋下回覆而換家。
-
-**與套件內建規劃的關係**：`w-dispatch-ai/src/providers.mjs` 檔頭的 timeout 規劃以「單一 AI 工作約 15 分鐘」估出 `timeoutMs: 1_200_000`，那是一般複雜任務的估法；**正式派工以本節的 4 小時為準**，不要照抄 20 分鐘把它調回去。套件內部四層（②～⑤）的權威整合說明在套件 README 的「Timeout 總覽」一節；第①層是呼叫端的事，README 不涵蓋。
-
-**被砍時要保住已完成的部分**：失敗結果的 `stdout` 只會留 500 字元（`wsemi/src/execCli.mjs`），所以正式派工一律掛 `onStdout` 邊跑邊落檔——〈執行步驟〉的範本已寫入 `stdout.log`，不要拿掉，否則被砍就真的什麼都不剩。
+**被砍時要保住已完成的部分**：正式派工一律掛 `onStdout` 邊跑邊落檔（失敗結果之 `stdout` 只留 500 字元；〈執行步驟〉的範本已寫入 `stdout.log`，不要拿掉；理由見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)）。
 
 **逾時與假成功是兩回事**：外層逾時被殺時 `errorType` 為 `timeout`；而**權限不足、提示詞層被禁止寫檔、明給小 `printTimeout` 時的內層逾時三者，agy 都是 exit 0，轉接器回 `ok: true`、不產生 `errorType`**——除非掛了 `validate`：權限不足時 stdout 為空，`nonempty` 會把它轉成 `validation` 失敗。**例外：`readOnly: true`（1.0.112 起，內建 agy 條目皆帶）擋下寫入時 agy 同樣 exit 0、`ok: true`，但 stdout 是模型之說明文字（非空），`nonempty` 擋不住**，判被擋一律看檔案是否落地（見〈`readOnly`：agy 真防寫〉）。看到「沒有結果但也沒有錯誤」先分清是哪一種，別互相誤診。
 
@@ -292,11 +225,9 @@ Bash({ run_in_background: true, timeout: 7200000,
 
 權限共有四層，前三層在你手上、第四層在套件手上：①CLI 旗標（`--dangerously-skip-permissions`／`--mode`）②轉接器選項（`skipPermissions`／`addDirs`）③`providers.mjs` 條目自帶的鎖 ④**提示詞前綴**。
 
-`w-dispatch-ai` 的工作流層（`dispatchAiWkf` 之 `callAi`／`runFanout`／`runRolePipeline`／`runFanoutPipeline`）**預設會在提示詞前掛上 `NO_SIDE_EFFECT`**，其內文明寫「禁止建立、修改或刪除任何檔案…任何寫入磁碟的動作都不會被採用」（唯讀查閱不在此限）。
+`w-dispatch-ai` 的工作流層預設在提示詞前掛上 `NO_SIDE_EFFECT`（禁止寫檔）；**要落檔就必須顯式關閉：傳 `promptPrefix: ''`**（只有空字串才算關閉；直接呼叫 `dispatchAntigravity()` 不受影響）。全文見 [dispatch-common.md〈第四層權限〉](../dispatch-claude/references/dispatch-common.md)。
 
 **後果**：`skipPermissions: true` 給了、工作區也開了，模型仍會照提示詞不寫檔——exit 0、`ok: true`、報告與測試檔一個都沒有。**症狀與權限被自動拒絕完全同型**（agy 兩者都是 exit 0），差別在輸出：權限被拒時 stdout 為空、stderr 帶 `jetski: no output produced — … auto-denied` 那段訊息（agy 1.1.27 時這段訊息印在 stdout），提示詞層被擋則是模型正常回話但沒建檔。
-
-**要落檔就必須顯式關閉**：傳 `promptPrefix: ''`。注意**只有空字串才算關閉**，傳 `null`／`undefined`／省略都會回退成掛上。直接呼叫 `dispatchAntigravity()` 不受影響——該前綴只在工作流層自動掛。
 
 ### 權限不足是 exit 0 的假成功，不是錯誤
 
@@ -399,7 +330,7 @@ await wda.dispatchAntigravity(prompt, {
 
 上表只列常用鍵。**細部設定、權限與工作區、實際可用的模型、錯誤分類等只要不確定，就去讀當前安裝版的原始碼，不要憑記憶或猜測**——技能寫的是查核當日的狀態，套件與 CLI 都會滾動。
 
-原始碼就在**技能根的 `node_modules/w-dispatch-ai/src/`**（見「套件裝在哪」一節）。**不要用 `npm ls` 或 `require.resolve` 查**——那兩者從當前專案解析，可能指到另一份。
+原始碼位置與查法（技能根的 `node_modules/w-dispatch-ai/src/`；不要用 `npm ls`／`require.resolve`）見 [dispatch-common.md〈表以外的細節一律查原始碼〉](../dispatch-claude/references/dispatch-common.md)。
 
 | 想知道 | 讀哪個檔 |
 |---|---|
@@ -432,14 +363,7 @@ agy changelog     # 確認新版是否影響 headless 派工
 
 ## 派什麼、怎麼驗收：審計／複審／規劃審核類派工先審表，再審方案
 
-本技能只管「怎麼呼叫 agy」與「給到任務所需的能力」；本節是把設計複審、架構審查、規劃審核派給任何對象時「派什麼、怎麼驗收」（四個 dispatch-* 技能本節內容相同，改一處要四處同步）。所稱「表」是輸入空間表：先列軸，每軸成員以 grep 自系統取得，軸與軸做笛卡兒積，每格填「現況／應然／處置」，建法見 skill[role-coder-for-validate]〈Step 1〉。
-
-- **被派對象必須能自行讀檔**：不能讀檔就不是獨立審查，先解決讀檔（見〈權限：先定能力下限，再往下收斂〉），不得改成把檔案內容貼進提示詞充數。派長任務前先以「讀某檔並原文引用第 N 行」做最小探測；`validate` 須要求回覆引用指定內容，不只驗非空。
-- **複審的價值在找出我漏掉的格**，不在評價我已列的方案——方案再好也補不了輸入空間的漏格。提示詞必依序要求：①挑戰表的完整性（缺軸、缺格、格內現況不屬實者，附 `file:line`）；②審對標（同類成熟產品之作法與本系統之差異）與對稱性（同型元素之規則是否一致）；③最後才審方案與步驟。
-- **讀到不可辨識之內容時要標明，不得臆測**：提示詞須要求被派對象遇到亂碼、替換字元（U+FFFD）或無法解碼之中文註解時，明寫「該處不可讀」，不補寫、不臆測引用；收回後把回覆中之引用與原文逐字比對，不符者先查該次工具輸出是否已失真（如 codex 之 `commands[].output`），再判斷是讀檔失真或模型引用出錯。
-- **表還沒建好就先建表，不派工**：沒有表就派人審方案，等於把漏格帶進實作。
-- **收回後逐格核對原始碼**（`file:line`）才採納，不整批接受，也不整批駁回；採納／駁回逐條附理由。
-- **自審的表一定有洞**：曾有一張自認完整的互動矩陣，交外部複審後仍被找出 30 格缺口，且全部屬實。所以派工不是「請你確認我對」，是「請你找我漏的格」；自己檢查過也不能跳過複審。
+本技能只管「怎麼呼叫 agy」與「給到任務所需的能力」；「派什麼、怎麼驗收」（先審表再審方案、被派對象須自行讀檔、複審找漏格、不可辨識內容須標明、收回後逐格核對、自審必有洞）之單一來源見 [dispatch-common.md〈派什麼、怎麼驗收〉](../dispatch-claude/references/dispatch-common.md)；讀檔能力之權限見〈權限：先定能力下限，再往下收斂〉。
 
 ## 安裝檢查
 
@@ -454,55 +378,8 @@ agy --version
 agy update       # 版本低於 1.1.25 時升級
 ```
 
-`w-dispatch-ai` 裝在技能根、由使用者統籌更新（見「套件裝在哪」），**不要在專案裡 `npm install w-dispatch-ai`**。
+`w-dispatch-ai` 由使用者統籌更新於技能根，**不要在專案裡 `npm install w-dispatch-ai`**（見 [dispatch-common.md〈安裝檢查〉](../dispatch-claude/references/dispatch-common.md)）。
 
 無人值守／無介面執行前，須先以互動方式完成 Google 認證。
 
-2026-11-30 對照（1.0.127）：以 `w-dispatch-ai` 套件 README 行為變更紀錄第 101～108 條、套件 `src/providers.mjs`／`src/subQuotaGate.mjs` 與 2026-11-30 之四家 CLI 更新調研結論核對（套件側以 agy **1.5.20** 經其派工函數最小實跑；**本技能本輪未自行呼叫 agy**）。`dispatchAntigravity()` 之固定旗標與自用鍵（十個）無改變；**變的是額度群組判定與內建條目表**：
-
-| 項目 | 2026-11-30 之結果 |
-|---|---|
-| 已驗證 CLI 版本 | agy **1.5.20**（上次對照為 1.5.12／1.5.7）；`w-dispatch-ai` **1.0.127**；`--dangerously-skip-permissions`、`--settings`、`--print-timeout`、`--model`、`--effort`、`--add-dir`、`--print`、`--input-format`／`--output-format stream-json` 皆仍在 |
-| 實跑 | `agy:gemini-4-hydrogen-high` 條目原樣：argv 路徑 6.0 秒回 `OK`、`promptVia: 'stdin'`（stream-json）6.0 秒回 `OK`（`raw` 事件 `init`／`step_update`／`result`）；`readOnly` 金絲雀（要求寫入工作區內之檔）10.8 秒、`ok: true`、stdout `WRITE=FAILED`、檔案未落地，與 1.5.12 同 |
-| `/usage` 群組 | 無「Gemini 4 Argon」群組，只剩「Gemini Models」「Claude and GPT models」；`quotaGate` 之 Argon 群組候選改為〔Gemini 4 Argon, Gemini Models〕（1.0.127，README 第 101 條） |
-| 型錄 | 27 項：新增 Neon（low／medium／high／xhigh）、Carbon（low／medium／high）、Orchestrator (Neon)／(Carbon)；`/effort`：Neon 含 xhigh、Carbon 到 high |
-| 內建條目 | agy 條目 5 → **7**（新增 `agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high`，欄位比照 Hydrogen；皆屬「Gemini Models」）；內建 providers 現為 **43 條**（byKind：opencode 21、antigravity 7、claude 5、codex 4、api-anthropic 3、api-typesafe-systemone 2、api-openai-compat 1，2026-11-30 以套件 `providers.mjs` 實計） |
-| 指定條目 | 以 `pick` 依序指名內建條目即自訂遞補序；以內建條目派工要寫報告檔者，`patch` 覆寫 `{ readOnly: false, skipPermissions: true }`（見〈以 `pick`＋`patch` 指定特定條目〉） |
-| changelog 載而未驗 | 1.5.13：stream-json 重試後成功仍報 `ERROR` 已修（影響〈提示詞傳輸〉stdin 路徑之 `result.status` 判讀，本技能未驗）；1.5.14：Auto 模式可不經詢問讀工作區外之檔（見〈權限〉）；1.5.15：不再刪除 500 筆以外之舊對話 |
-
-2026-11-24 對照（1.0.112）：以 `w-dispatch-ai` **1.0.112** 之原始碼（`src/dispatchAntigravity.mjs`、`src/providers.mjs`、`src/readSafeOpt.mjs`）與 README 行為變更紀錄第 89、90 條核對（**未實際呼叫 agy**；agy 1.5.12 之實測為套件側所做，本技能未重驗；1.0.111 對本轉接器無使用端改變）。固定旗標順序（`readOnly` 未開時）與其餘自用鍵不變；**變的是新增 `readOnly`，且內建 5 個 agy 條目自帶 `readOnly: true`**——使用端若依賴內建 agy 條目能寫入工作區（審計寫報告檔、寫測試）須以 `patch` 覆寫 `{ readOnly: false, skipPermissions: true }`（只改 `skipPermissions` 不足）：
-
-| 項目 | 1.0.112 之行為（修前） |
-|---|---|
-| `readOnly`（新選項） | Boolean，預設 `false`（不帶旗標，旗標與 1.0.110 逐位相同）；`true` 加 `--settings '{"permissions":{"deny":["write_file(*)","command(*)"]}}'`，擋工作區內之檔案工具與 shell 寫入、讀取照常；兩條缺一不可（只 deny `write_file` 會被 shell 繞過）；給了而非布林回 `params`；`extraArgs` 自帶 `--settings` 與 `readOnly: true` 並用回 `params`；與 `skipPermissions: true` 並用仍擋 |
-| 內建 5 個 agy 條目 | 皆帶 `readOnly: true`（**行為變更**；修前只帶 `skipPermissions: false`，工作區內寫入照樣落地、只擋工作區外）；被擋時 `ok: true` 與非空說明文字（不同於工作區外被自動拒絕之空輸出），判被擋看檔案是否落地 |
-| 遞補層之條目層 `params` 失敗 | 另涵蓋 `readOnly` 給了而非布林，於發 `try` 之前判，不發 `try`、`onUsage` 不入帳（`SAFE_SPEC` 新增之列） |
-| 條目表 | 全表 **36 條**（新增 `oc:opencode/hy4-flash-free`；antigravity 仍 5 條） |
-| 未實測 | Claude 兩個 agy 條目之 `readOnly`；`--settings` 之最低 agy 版本（舊版不認時 agy 自身回旗標錯誤而失敗，不會靜默放行寫入）；`extraArgs` 與 `readOnly` 各給 `--settings` 時之合併語意（故以 `params` 拒絕） |
-| 原有「`skipPermissions: false` 只擋工作區外」之敘述 | 仍成立（直接呼叫 `readOnly` 預設 `false`）；改的是**真防寫用 `readOnly`**，審計寫報告檔者用 `skipPermissions: true` 且不給 `readOnly` |
-
-2026-11-23 對照（1.0.110）：以 `w-dispatch-ai` **1.0.110** 之原始碼（`src/readSafeOpt.mjs`、`src/dispatchAntigravity.mjs`、`src/runExecCli.mjs`、`src/dispatchAiFallback.mjs`）與 README 行為變更紀錄第 87、88 條核對（**未實際呼叫 agy**）。固定旗標順序與自用鍵不變；**變的是給了無效值之處置再收嚴到影響計費之 `model`／`effort` 與 `env` 各變數之值**——使用端若依賴「無效即退回預設」或「`env` 值為 `null`／數字會被轉成字串」須改為不給該欄或給有效值（要移除 `env` 變數就給 `undefined`）：
-
-| 項目 | 1.0.110 之行為（修前） |
-|---|---|
-| `model`、`effort` | 給了而非原始非空字串回 `params`、不起子程序（修前整段 `--model`／`--effort` 不出現、改用 agy 預設模型與檔位）；未給與 `''` 照舊不帶旗標 |
-| `env` 各變數之值 | 須為字串：`null`、數字、布林、物件、陣列、包裝物件、函數、`Symbol`、`BigInt` 回 `params`、於 stdin 路徑之 `agy --version` 探測之前判（修前被 Node 轉成字面字串，`Symbol` 使 spawn 拋錯）；**`undefined`（移除該變數）與 `''` 合法** |
-| 遞補層之條目層 `params` 失敗 | 另涵蓋 `model`／`effort` 給了而無效與 `env` 資料屬性之值非字串，於發 `try` 之前判，不發 `try`、`onUsage` 不入帳（`SAFE_SPEC` 新增之列） |
-| 仍維持「給了無效視為未給」者 | `promptVia`、`printTimeout`、`maxRetries`、`timeoutMs`、`extraArgs`、`spawnGate` 等不改變計費之 opt |
-
-2026-11-23 對照：以 `w-dispatch-ai` **1.0.109** 之原始碼（`src/dispatchAntigravity.mjs`、`src/readSafeOpt.mjs`、`src/castTimerMs.mjs`、`src/castCountOr.mjs`、`src/gateHints.mjs`、`src/runExecCli.mjs`、`src/cliSpawnGate.mjs`）與 README 行為變更紀錄第 73、79、82、83、86 條核對（**未實際呼叫 agy**；agy 版本、型錄與 `/effort` 仍依 2026-11-13 於 1.5.7 之實查，未重驗）。固定旗標順序與九個自用鍵（`exe`／`model`／`effort`／`skipPermissions`／`printTimeout`／`addDirs`／`extraArgs`／`input`／`promptVia`）不變；**更正 2026-11-13 查核表之「已知與 1.0.92 不符待另案更正」**（`timeoutMs` 無效值改用預設、`--print-timeout` 推導不再封頂，已於〈逾時分層〉與〈轉接器契約〉更正），並補 1.0.109 之變動——使用端若依賴「無效即退回預設」須改為不給該欄：
-
-| 項目 | 現行行為（修前） |
-|---|---|
-| `timeoutMs` | 1.0.92 起：1～2147483647 之整數才採用，其餘（超過上限、`Infinity`、`'0x10'`、小數、包裝物件）用預設 300000，不夾上限（修前超過上限者 CLI 類被 `execCli` 改用其自有之 120000、REST 類被 Node 視為 1 毫秒） |
-| `--print-timeout` 推導 | `floor(timeoutMs / 1000) + 30` 秒，不另行封頂；`timeoutMs` 無效而用預設時為 `330s`（修前超過上限者得 `2147513s`） |
-| `skipPermissions` | 給了非布林回 `params`（修前退回 `true`，即關掉權限閘門） |
-| `addDirs` | 給了非陣列、不可讀、元素數逾 10000、或非空而元素全無效者回 `params`（修前退回 `[cwd]`，放寬可視範圍）；`[]` 合法（不揭露任何目錄） |
-| `exe`、`cwd` | 給了而非非空字串（含 `''`）回 `params`（修前退回 PATH 上之 `agy`／目前目錄） |
-| `env` | 給了而非一般物件（含字串、數字、陣列、`Map`、函數、不可讀者）回 `params`，於 stdin 路徑之 `agy --version` 探測之前判（修前非物件視為未給、子程序繼承 `process.env`） |
-| `maxRetries` | 0～4294967295 之整數或十進位數字字串才採用，`Infinity`、`'0x10'`、小數、超過上限視為未給＝0（修前 `Infinity` 令驗證不過者近乎無限重試） |
-| 遞補層 `shouldStop`／`minAttemptMs`／守門期限 | 與呼叫端 `spawnGate` 物件之同名鍵以「或」／「取較大者」合併；有期限時探針與排鎖等候受期限約束（見〈逾時分層〉選項表） |
-| 遞補層之條目層 `params` 失敗 | 於發 `try` 之前判，不發 `try`、`onUsage` 不入帳 |
-| `providers.mjs` | agy 條目仍 5 條（`agy:gemini-3.8-flash-high`、`agy:gemini-4-hydrogen-high`、`agy:gemini-4-argon-high`、`agy:claude-sonnet-5-5-high`、`agy:claude-opus-5-5-high`）；內建 providers 當時為 35 條（現況見 2026-11-30 對照） |
-
-歷次查核（2026-11-13 及更早之對照表與實測紀錄）已移至 [references/agy-check-history.md](references/agy-check-history.md)；Hydrogen 換上預設與 3.8 Flash 沿革之敘述已移至 [references/agy-model-history.md](references/agy-model-history.md)。
+歷次查核（2026-11-30 及更早之對照表與實測紀錄）已移至 [references/agy-check-history.md](references/agy-check-history.md)；本技能之版本錨點：`w-dispatch-ai` 1.0.127，套件側以 agy 1.5.20 實跑（本技能本輪未自行呼叫 agy）；Hydrogen 換上預設與 3.8 Flash 沿革之敘述已移至 [references/agy-model-history.md](references/agy-model-history.md)。

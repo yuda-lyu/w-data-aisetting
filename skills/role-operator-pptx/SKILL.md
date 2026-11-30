@@ -7,6 +7,7 @@ description: 凡涉及 .pptx 檔案之任務皆須使用本技能——不論該
 
 ## 安裝與呼叫
 
+<!-- sync-block:officecli-install -->
 `officecli` 由 npm 套件 `@officecli/officecli` 提供,安裝在**技能根**——本技能目錄的上一層(本技能目錄之絕對路徑由載入本技能時取得).版本只由技能根之 `package.json` 管理:使用者在技能根執行 `npm i` 即完成安裝,升降版由使用者改 `package.json` 後再 `npm i`.
 
 **每個 shell 指令區塊的第一行先定義 `officecli` 函式**,之後本技能所有 `officecli ...` 範例照原樣執行.工具呼叫之間 shell 狀態不保留,所以每個區塊都要重新定義.`<技能根>` 換成實際絕對路徑,Windows 寫成 `C:/Users/...` 之正斜線形式.
@@ -26,13 +27,14 @@ function officecli { $env:OFFICECLI_SKIP_UPDATE = '1'; $env:OFFICECLI_NO_AUTO_IN
 - `OFFICECLI_SKIP_UPDATE=1`:關閉自動升版.officecli 每次執行都會在背景檢查新版,並把**正在執行的那個執行檔**就地換成最新版——npm 安裝的這份也會被換,實際版本便悄悄脫離 `package.json`.
 - `OFFICECLI_NO_AUTO_INSTALL=1`:關閉自我安裝.不帶任何參數執行 `officecli` 時,它會把自己複製成全域版,寫入 PATH,並把官方技能裝進 `~/.claude/skills` 等各 agent 之技能目錄.
 
-兩者之依據見文末〈CLI 機制〉之〈版本鎖定〉.
+兩者之依據見 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md) 之〈版本鎖定〉.
 
 **不要做的事:**
 
 - 不要在未定義函式時打裸指令 `officecli`:它走 PATH,可能命中另行安裝的全域版(版本不同,且每天自動升版),或根本找不到.
 - 不要用官方安裝腳本(`install.sh` / `install.ps1`)或 `officecli install` 安裝,升級或修復:那會多出第二個版本來源.
 - 找不到 `<技能根>/node_modules/@officecli/officecli/officecli.js` 時,回報使用者到技能根執行 `npm i`,不要自己另找地方安裝.
+- 背景起 `watch`(含 Bash 工具之背景執行),或以 `timeout` 等外層指令包住 officecli 時,一樣要經函式,不得以 `node <技能根>/node_modules/@officecli/officecli/officecli.js …` 直呼繞過函式:直呼不帶兩個旗標,即觸發自動升版檢查.背景執行之指令內第一行照樣先定義函式;`timeout` 是外部程式、呼叫不到 shell 函式,改包 `bash -c` 並在其中定義函式:`timeout 120 bash -c 'officecli() { OFFICECLI_SKIP_UPDATE=1 OFFICECLI_NO_AUTO_INSTALL=1 node "<技能根>/node_modules/@officecli/officecli/officecli.js" "$@"; }; officecli view "$1" outline' _ "$FILE"`.
 
 **每個工作階段第一次使用前驗證一次:**
 
@@ -43,6 +45,7 @@ node -p "require('<技能根>/node_modules/@officecli/officecli/package.json').v
 ```
 
 兩行輸出之版本號須相同.首次執行會自動下載與套件版本相符的執行檔(數十 MB,需網路,自動比對 SHA256),之後離線可用;技能根 `npm i` 時出現 `install scripts blocked`(allowScripts)屬正常,不影響.版本號不同表示執行檔曾被未帶旗標的呼叫自動升版:停止並回報使用者兩個版本號;修復方式(經使用者同意後執行)是刪除 `<技能根>/node_modules/@officecli/officecli/vendor/` 再執行一次 `officecli --version`,即重新下載鎖定的版本.
+<!-- /sync-block:officecli-install -->
 
 ## ⚠️ Help 優先鐵則
 
@@ -74,7 +77,7 @@ help 反映已安裝之 CLI 版本.**技能與 help 衝突時, 以 help 為準**
    | xlsx 儲存格之 `value=` | 儲存格內真正換行(配 `wrapText=true` 才顯示) | 報錯退出(XML 不允許之控制字元) |
 
    要產生字面的反斜線 n 須寫兩次(`\\n`);這極少是你要的.
-3. **JSON 層(batch heredoc).** 下方食譜以 `cat <<EOF | officecli batch` **未加引號**方式輸入, 使 `$SLIDE` / `$FILE` 可於內文展開.但同一個未加引號之 heredoc 也會展開值內之字面 `$`:`"$1.42"` 會無聲變成 `.42`, `"$2.4B"` 變成 `.4B`(`$1` / `$2` 是空的 shell 參數).**貨幣符號須跳脫為 `\$`**——`"text":"\$1.42"`——這樣 `$SLIDE` 仍可展開.batch **不**解讀兩字元跳脫:JSON 解碼後是真正換行(JSON 寫 `"\n"`)或 U+000B 者, 依上表 `\n` / `\v` 之欄生效;解碼後仍是反斜線加 n 者原樣寫入成字面 `\n`(未加引號之 heredoc 另會先吃掉一層反斜線, 寫入後以 `view text` 核對).完全加引號之 `<<'EOF'` 會保護每個 `$`, 但 `$SLIDE` 就不會展開, 故僅在內文無 shell 變數時使用.寫入金額後, 以 `view text` 確認 `$` 有存活.
+3. **JSON 層(batch).** 下方食譜之項目陣列以 Write 工具建成 JSON 檔, 再以 `officecli batch "$FILE" --input <JSON 檔>` 送出.JSON 檔不經 shell, 故值內之字面 `$`(`"$1.42"`, `"$2.4B"`)與 `!` 原樣寫入, 不必跳脫, 也不會被當成 shell 變數吞掉(已對 1.0.161 實測, 2026-11-30:`"$1.42 and $2.4B"` 原樣寫入);要指向剛加入之那頁, `parent` 寫 `/slide[last()]`(實測 batch 之 `parent` 接受)或直接寫實際頁碼.batch **不**解讀兩字元跳脫:JSON 解碼後是真正換行(JSON 寫 `"\n"`)或 U+000B 者, 依上表 `\n` / `\v` 之欄生效;解碼後仍是反斜線加 n(JSON 寫 `"\\n"`)者原樣寫入成字面 `\n`.寫入金額後, 以 `view text` 確認 `$` 有存活.
 
 有疑慮時, 寫入後以 `view text` 逐字元比對.
 
@@ -626,19 +629,22 @@ officecli add "$FILE" "/slide[last()]" --type shape --prop text="EMEA launch + N
 
 格線算術(4 個方塊, 33.87cm 頁寬, 1.5cm 邊界):`間距 = (33.87 − 3 − 24) / 3 = 2.29cm`.x 座標:`1.5, 9.79, 18.08, 26.37`.
 
-每個方塊以 `valign=middle` 自帶標籤(不需另外疊圖形).用 `batch` heredoc 做可攜的座標算術——不需 `bc`, 不需 bash 陣列.
+每個方塊以 `valign=middle` 自帶標籤(不需另外疊圖形).用 `batch` 做可攜的座標算術——不需 `bc`, 不需 bash 陣列.下列 JSON 以 Write 工具建成 `./tmp/<案名>/steps.json`(不經 shell, `$` 與 `!` 原樣保留), `parent` 寫 `/slide[last()]` 指剛加入之那頁(新增該頁後, 送出前不要再加別頁), 再以 `--input` 送出:
+
+```json
+[
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"name":"Step1","preset":"roundRect","fill":"1E2761","line":"none","x":"1.5cm","y":"8cm","width":"6cm","height":"3cm","text":"Step 1","font":"Georgia","size":"20","bold":"true","color":"FFFFFF","align":"center","valign":"middle"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"name":"Step2","preset":"roundRect","fill":"CADCFC","line":"none","x":"9.79cm","y":"8cm","width":"6cm","height":"3cm","text":"Step 2","font":"Georgia","size":"20","bold":"true","color":"1E2761","align":"center","valign":"middle"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"name":"Step3","preset":"roundRect","fill":"1E2761","line":"none","x":"18.08cm","y":"8cm","width":"6cm","height":"3cm","text":"Step 3","font":"Georgia","size":"20","bold":"true","color":"FFFFFF","align":"center","valign":"middle"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"name":"Step4","preset":"roundRect","fill":"CADCFC","line":"none","x":"26.37cm","y":"8cm","width":"6cm","height":"3cm","text":"Step 4","font":"Georgia","size":"20","bold":"true","color":"1E2761","align":"center","valign":"middle"}}
+]
+```
 
 ```bash
-cat <<EOF | officecli batch "$FILE"
-[
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"name":"Step1","preset":"roundRect","fill":"1E2761","line":"none","x":"1.5cm","y":"8cm","width":"6cm","height":"3cm","text":"Step 1","font":"Georgia","size":"20","bold":"true","color":"FFFFFF","align":"center","valign":"middle"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"name":"Step2","preset":"roundRect","fill":"CADCFC","line":"none","x":"9.79cm","y":"8cm","width":"6cm","height":"3cm","text":"Step 2","font":"Georgia","size":"20","bold":"true","color":"1E2761","align":"center","valign":"middle"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"name":"Step3","preset":"roundRect","fill":"1E2761","line":"none","x":"18.08cm","y":"8cm","width":"6cm","height":"3cm","text":"Step 3","font":"Georgia","size":"20","bold":"true","color":"FFFFFF","align":"center","valign":"middle"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"name":"Step4","preset":"roundRect","fill":"CADCFC","line":"none","x":"26.37cm","y":"8cm","width":"6cm","height":"3cm","text":"Step 4","font":"Georgia","size":"20","bold":"true","color":"1E2761","align":"center","valign":"middle"}}
-]
-EOF
+officecli batch "$FILE" --input ./tmp/<案名>/steps.json
 
-# 連接線模式 — 任何方塊對方塊的圖都可重用.
+# 連接線模式 — 任何方塊對方塊的圖都可重用.`from` / `to` 須寫具體頁碼(1.0.161 實測不接受 `last()`):先設 SLIDE 為該頁頁碼(新增該頁時回傳 `Added slide at /slide[N]`).
+SLIDE=3
 for pair in "Step1 Step2" "Step2 Step3" "Step3 Step4"; do
   A=${pair% *}; B=${pair#* }
   officecli add "$FILE" "/slide[$SLIDE]" --type connector \
@@ -667,35 +673,34 @@ done
 
 格線算術(3 張卡, 1.5cm 邊界, 0.76cm 間距):`欄寬 = (33.87 − 3 − 1.52) / 3 = 9.78cm`.x 座標:`1.5, 12.04, 22.58`.在單一[需注意]卡片上使用強調色, 使風險一秒可辨.
 
-```bash
-# 兩張卡片: 深藍標準 + 赤陶色警示. 每張 = 背景 + 大數字 + 副標 + 標籤.
-cat <<EOF | officecli batch "$FILE"
+兩張卡片: 深藍標準 + 赤陶色警示, 每張 = 背景 + 大數字 + 副標 + 標籤.JSON 以 Write 工具建成 `./tmp/<案名>/kpi.json`(金額 `$1.42` 直接寫, 不必跳脫), 再 `officecli batch "$FILE" --input ./tmp/<案名>/kpi.json`:
+
+```json
 [
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"preset":"roundRect","fill":"1E2761","line":"none","x":"1.5cm","y":"4cm","width":"9.78cm","height":"7cm"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"text":"84.2","x":"1.5cm","y":"4.8cm","width":"9.78cm","height":"2.8cm","font":"Cambria","size":"60","bold":"true","color":"FFFFFF","align":"center"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"text":"USD millions · ARR","x":"1.5cm","y":"8cm","width":"9.78cm","height":"0.8cm","font":"Calibri","size":"14","color":"CADCFC","align":"center"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"text":"+24% YoY","x":"1.5cm","y":"9cm","width":"9.78cm","height":"0.8cm","font":"Calibri","size":"14","bold":"true","color":"CADCFC","align":"center"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"preset":"roundRect","fill":"B85042","line":"none","x":"22.58cm","y":"4cm","width":"9.78cm","height":"7cm"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"text":"\$1.42","x":"22.58cm","y":"4.8cm","width":"9.78cm","height":"2.8cm","font":"Cambria","size":"60","bold":"true","color":"FFFFFF","align":"center"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"text":"CAC payback (yrs)","x":"22.58cm","y":"8cm","width":"9.78cm","height":"0.8cm","font":"Calibri","size":"14","color":"FFFFFF","align":"center"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"text":"+8% — watch","x":"22.58cm","y":"9cm","width":"9.78cm","height":"0.8cm","font":"Calibri","size":"14","bold":"true","color":"FFFFFF","align":"center"}}
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"preset":"roundRect","fill":"1E2761","line":"none","x":"1.5cm","y":"4cm","width":"9.78cm","height":"7cm"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"text":"84.2","x":"1.5cm","y":"4.8cm","width":"9.78cm","height":"2.8cm","font":"Cambria","size":"60","bold":"true","color":"FFFFFF","align":"center"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"text":"USD millions · ARR","x":"1.5cm","y":"8cm","width":"9.78cm","height":"0.8cm","font":"Calibri","size":"14","color":"CADCFC","align":"center"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"text":"+24% YoY","x":"1.5cm","y":"9cm","width":"9.78cm","height":"0.8cm","font":"Calibri","size":"14","bold":"true","color":"CADCFC","align":"center"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"preset":"roundRect","fill":"B85042","line":"none","x":"22.58cm","y":"4cm","width":"9.78cm","height":"7cm"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"text":"$1.42","x":"22.58cm","y":"4.8cm","width":"9.78cm","height":"2.8cm","font":"Cambria","size":"60","bold":"true","color":"FFFFFF","align":"center"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"text":"CAC payback (yrs)","x":"22.58cm","y":"8cm","width":"9.78cm","height":"0.8cm","font":"Calibri","size":"14","color":"FFFFFF","align":"center"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"text":"+8% — watch","x":"22.58cm","y":"9cm","width":"9.78cm","height":"0.8cm","font":"Calibri","size":"14","bold":"true","color":"FFFFFF","align":"center"}}
 ]
-EOF
 ```
 
 #### (f) 決策樹——YES/NO 分支
 
 **視覺結果.** 菱形置於上方中央;YES/NO 子方塊左右分歧;兩者匯入共同的終點方塊.版面:菱形 `x=13.94, y=2cm, 6×3cm`;YES 於 `3cm, 7.5cm`;NO 於 `22.87cm, 7.5cm`;終點於 `13.94cm, 13cm`.慣例:紅 = 停止/升級, 藍 = 標準, 綠 = 安全終點.**每條連接線都要有箭頭**——否則讀者會誤判方向.
 
-```bash
-cat <<EOF | officecli batch "$FILE"
+JSON 以 Write 工具建成 `./tmp/<案名>/decision.json`, 再 `officecli batch "$FILE" --input ./tmp/<案名>/decision.json`:
+
+```json
 [
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"name":"Decide","preset":"diamond","fill":"1E2761","line":"none","x":"13.94cm","y":"2cm","width":"6cm","height":"3cm","text":"Hazardous energy present?","font":"Calibri","size":"14","bold":"true","color":"FFFFFF","align":"center","valign":"middle"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"name":"YesBox","preset":"roundRect","fill":"B85042","line":"none","x":"3cm","y":"7.5cm","width":"8cm","height":"3cm","text":"Lockout + Tagout + Verify","font":"Calibri","size":"16","bold":"true","color":"FFFFFF","align":"center","valign":"middle"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"name":"NoBox","preset":"roundRect","fill":"CADCFC","line":"none","x":"22.87cm","y":"7.5cm","width":"8cm","height":"3cm","text":"Proceed with standard PPE","font":"Calibri","size":"16","bold":"true","color":"1E2761","align":"center","valign":"middle"}},
-  {"command":"add","parent":"/slide[$SLIDE]","type":"shape","props":{"name":"Done","preset":"roundRect","fill":"2C5F2D","line":"none","x":"13.94cm","y":"13cm","width":"6cm","height":"2.5cm","text":"Begin service","font":"Calibri","size":"16","bold":"true","color":"FFFFFF","align":"center","valign":"middle"}}
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"name":"Decide","preset":"diamond","fill":"1E2761","line":"none","x":"13.94cm","y":"2cm","width":"6cm","height":"3cm","text":"Hazardous energy present?","font":"Calibri","size":"14","bold":"true","color":"FFFFFF","align":"center","valign":"middle"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"name":"YesBox","preset":"roundRect","fill":"B85042","line":"none","x":"3cm","y":"7.5cm","width":"8cm","height":"3cm","text":"Lockout + Tagout + Verify","font":"Calibri","size":"16","bold":"true","color":"FFFFFF","align":"center","valign":"middle"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"name":"NoBox","preset":"roundRect","fill":"CADCFC","line":"none","x":"22.87cm","y":"7.5cm","width":"8cm","height":"3cm","text":"Proceed with standard PPE","font":"Calibri","size":"16","bold":"true","color":"1E2761","align":"center","valign":"middle"}},
+  {"command":"add","parent":"/slide[last()]","type":"shape","props":{"name":"Done","preset":"roundRect","fill":"2C5F2D","line":"none","x":"13.94cm","y":"13cm","width":"6cm","height":"2.5cm","text":"Begin service","font":"Calibri","size":"16","bold":"true","color":"FFFFFF","align":"center","valign":"middle"}}
 ]
-EOF
 ```
 
 接著用 (c) 的連接線迴圈模式加 4 條連接線(`Decide→YesBox`, `Decide→NoBox`, `YesBox→Done`, `NoBox→Done`).
@@ -718,7 +723,7 @@ EOF
 
 擇**一**執行:
 
-**截圖(預設)**——適用具視覺能力之代理.逐頁截圖——`officecli view "<file>" screenshot --page 1 -o ./tmp/<案名>/slide1.png`, 接著 `--page 2`, …——直到頁碼超出簡報範圍(一張截圖 = 一頁).每張讀進對話前先以 `file` 確認是 PNG(`PNG image data`)——內容不是合法圖片時讀進來會讓整個 session 永久壞掉.若第 1 頁就報錯, 改用下方退路.
+**截圖(預設)**——適用具視覺能力之代理.逐頁截圖——`officecli view "<file>" screenshot --page 1 -o ./tmp/<案名>/slide1.png`, 接著 `--page 2`, …——直到頁碼超出簡報範圍(一張截圖 = 一頁).每張讀進對話前先以 `file` 確認是 PNG(`PNG image data`;全域設定 §8.1).若第 1 頁就報錯, 改用下方退路.
 
 **以檢查清單對每張 PNG 做對抗式判讀**——[預設問題存在;找不到代表你看得不夠仔細].每個問題回報一行 `slide N: <issue>`, 全數通過則回報 `PASS`.不論用何種方式執行, 此步驟皆為必要.**若**你的執行環境可派生子代理, 請把判讀工作委派給一個*全新且獨立*的子代理——建置該簡報的代理會偏向[看起來還好], 另一雙眼睛更嚴格——把截圖 + 本檢查清單 + 同樣的對抗式框架交給它.沒有子代理?那就自己照做一遍.
 
@@ -788,130 +793,24 @@ node -e "const L=h=>{const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map
 
 ## CLI 機制(引擎層, 三種格式共用)
 
-自原通用 `officecli` 技能併入, 使本技能自足.以上皆為簡報工藝, 本節則是 CLI 本身的行為.
+以上皆為簡報工藝, 本節則是 CLI 本身的行為.三種格式共用之引擎層參考集中於一份檔案, 本節只留指標, 必記要點與 pptx 特有之子節.
 
-### 版本鎖定:自動升版,技能同步與自我安裝
+<!-- sync-block:officecli-engine -->
+引擎層之共用參考(三種格式相同, 只此一份)在 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md), 分節為:版本鎖定(自動升版, 技能同步與自我安裝之機制), 常駐模式與 flush, 穩定 ID 定址, view 模式完整表, watch 與互動選取, Marks, batch 原子性與 dump／refresh, 複製／移動／交換, 文字錨定插入, 格式別名與 MCP, 索引基準;各節末之〈各格式補充〉列只適用某一格式者.用到該主題前先讀該節;本技能與 `officecli help`／`<子命令> --help` 衝突時以 help 為準.
 
-官方執行檔內建三個會改動本機的機制,都只看執行檔自己的位置,不分安裝方式.〈安裝與呼叫〉函式裡的兩個旗標就是用來關閉它們(2026-10-02 依官方 1.0.153 原始碼查核):
+主檔必記兩點:
 
-| 機制 | 觸發 | 動作 | 關閉方式 |
-|---|---|---|---|
-| 自動升版 | 幾乎每次執行(`config` / `skills` / `load_skill` / `mcp` / `install` 除外);使用者層設定 `autoUpdate` 預設為開 | 每 24 小時於背景查一次新版並下載;下一次執行時把正在執行的執行檔換成新版(Windows 會留下 `.old`) | `OFFICECLI_SKIP_UPDATE=1`;另有使用者層設定 `officecli config autoUpdate false`(存於 `~/.officecli/config.json`,本機所有 officecli 共用,是否更改由使用者決定) |
-| 官方技能同步 | 執行檔版本變動後之第一次執行 | 把內建之官方技能覆寫到各 agent 技能目錄中**已存在**的官方技能(不新增) | 只有 `OFFICECLI_SKIP_UPDATE=1`(`autoUpdate false` 擋不住此項) |
-| 自我安裝 | 不帶任何參數執行,且執行檔所在目錄不在 PATH 上 | 全域版不存在:複製自己為全域版(Windows `%LOCALAPPDATA%\OfficeCli`,其他 `~/.local/bin`),寫入使用者 PATH,把官方 `officecli` 技能裝進所有偵測到的 agent 技能目錄(含 `~/.claude/skills`);全域版較舊:以自己覆蓋 | `OFFICECLI_NO_AUTO_INSTALL=1` |
+- 未先 `open` 而直接 `view`／`get`／`set` 時, 仍會自動起常駐並持有該檔(已對 1.0.161 實測:閒置約 1 分鐘後才釋放):要以其他程式刪除, 改名, 覆寫或複製回同一路徑, 或交給 Office 軟體, python 函式庫與渲染器讀取之前, 先 `officecli close "$FILE"`.
+- `batch` 預設為原子操作:任一項失敗即整批回滾.要[成功的就套用]用 `--best-effort`;`--force` 已棄用, 不要用於 `batch`.批次之 JSON 以 Write 工具建成檔案, 再以 `officecli batch "$FILE" --input <JSON 檔>` 送出(含 `$`, `!` 之值不必跳脫), 不用 heredoc.
+<!-- /sync-block:officecli-engine -->
 
-自動升版只豁免 Homebrew 與 Scoop 管理的路徑,npm 的 `node_modules` 不在豁免之列;而 npm 套件只在執行檔不存在時才下載,`npm i` 不會把被換掉的版本換回來——所以版本鎖定只能靠旗標,不能靠 npm.officecli 自行啟動之常駐行程會繼承這兩個旗標.
+### batch 與 dump 重播(pptx 補充)
 
-### 常駐模式與 flush
-
-**每個指令於首次存取時會自動啟動常駐**(閒置 60 秒逾時)——自動避免檔案鎖衝突.明確 `open`/`close` 可把閒置窗口延長至 12 分鐘:
-
-```bash
-officecli open "$FILE"      # 保留於記憶體
-officecli set "$FILE" ...   # 無檔案 I/O 負擔
-officecli close "$FILE"     # 存檔並釋放
-```
-
-以 `OFFICECLI_NO_AUTO_RESIDENT=1` 停用自動啟動.**只在非 officecli 邊界才 flush**——officecli 自己的讀取(`get`/`query`/`view`/`dump`)一律看得到你的編輯, 故只有在 python-pptx, PowerPoint, 渲染器或交付要讀該檔前才需 `save`/`close`.閒置階段會於數秒內自動 flush;`OFFICECLI_RESIDENT_FLUSH=each` 可強制每次變更都 flush.
-
-### 穩定 ID 定址
-
-具穩定 ID 之元素會回傳 `@attr=value` 路徑而非位置索引.**多步驟流程優先用它**——位置索引會因插入/刪除而位移, 穩定 ID 不會.
-
-```
-/slide[1]/shape[@id=550950021]                 # 圖形
-/slide[1]/table[@id=1388430425]/tr[1]/tc[2]    # 表格
-/slide[1]/shape[@name=Title 1]                 # 依名稱(僅 pptx)
-```
-
-PPT 亦接受 `@name=`, 並能辨識 morph 之 `!!` 前綴.投影片, run 與表格列/儲存格沒有穩定 ID, 退回位置索引.
-
-### view 模式——完整表
-
-| 模式 | 說明 | 常用旗標 |
-|------|-------------|-------------|
-| `outline` | 簡報結構 | |
-| `stats` | 統計(頁數, 圖形數) | |
-| `issues` | 格式/內容/結構問題 | `--type format\|content\|structure`, `--limit N` |
-| `text` | 純文字擷取 | `--start N --end N`, `--max-lines N` |
-| `annotated` | 文字加格式標註 | |
-| `html` | 靜態 HTML 快照——與 `watch` 同一渲染器, 免起服務 | `--browser`, `--start N --end N` |
-| `screenshot` / `svg` / `pdf` | 無頭瀏覽器 PNG / 逐頁 SVG / 匯出外掛 PDF | `-o`, `--screenshot-width/-height`, `--grid N` |
-
-一次性快照(CI 產物, 封存, 差異比對)用 `view html`;需要即時刷新或瀏覽器點選時用 `watch`.
-
-### watch 與互動選取
-
-```bash
-officecli watch "$FILE" [--port N]        # 即時預覽服務(預設埠 26315)
-officecli unwatch "$FILE"
-officecli goto "$FILE" <path>             # 讓監看中的瀏覽器捲動至該元素
-officecli get "$FILE" selected [--json]   # 讀取使用者點選了什麼
-```
-
-點擊選取, shift/cmd/ctrl+click 多選, 自空白處拖曳框選.`get selected` 回傳目前瀏覽器選取之 DocumentNodes(未選取則為空;無 watch 執行中則 exit != 0)——這是[使用者指, 代理做]的標準流程:
-
-```bash
-# 使用者於瀏覽器點選圖形後說[把這些變紅色]
-PATHS=$(officecli get "$FILE" selected --json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).data.results.map(r => r.path).join('\n')")
-for p in $PATHS; do officecli set "$FILE" "$p" --prop fill=FF0000; done
-```
-
-選取狀態可跨檔案編輯保留(路徑用穩定 `@id=` 形式);所有連線之瀏覽器共用同一份選取;每個檔案只能有一個 watch.**pptx 之涵蓋範圍是三種格式中最廣的**——圖形, 圖片, 表格, 圖表, 連接線, 群組.繼承自版面配置/母片之裝飾不可定址, 且**群組圖形以整體選取**(v1 不支援深入其子元素).
-
-### Marks——等待審查之編輯提案
-
-當變更需要人工審查**才能**落到檔案時用 `mark`;marks 只存在於 watch 行程內.一次性變更直接用 `set`.
-
-```bash
-officecli mark "$FILE" <path> [--prop find=... color=... note=... tofix=... regex=true]
-officecli unmark "$FILE" [--path <p> | --all]
-officecli get-marks "$FILE" [--json]
-```
-
-`color` 接受十六進位 / `rgb(...)` / 22 種具名值.**路徑必須是 watch HTML 之 `data-path` 格式.**
-
-### batch 原子性, dump, refresh
-
-**預設為原子操作(v1.0.137+):** 每個項目都會執行並回報, 但只要*任一*項目失敗, 整批回滾——檔案保持位元組完全相同.`--best-effort` 可還原[成功的就套用]之舊行為(**對 pptx 而言這常是正確選擇**——`dump→batch` 重播對特殊部件是有損的, 為了一個不支援的項目而賠掉整份簡報, 比拿到部分結果更糟).`--stop-on-error` 只改變停止的早晚, 不影響已完成的工作是否保留.`--force` 與此無關(僅為 docx 保護之繞過).回滾之批次其 JSON 會帶 `"atomicRolledBack": true`.
-
-```bash
-officecli dump "$FILE" [<path>]      # 可重播之 batch JSON
-officecli plugins list               # 擴充支援 .pdf 匯出
-```
-
-**pptx 之 `dump` 涵蓋範圍:** 文字 / 表格 / 圖片 / 圖表 / 備忘稿 / 佈景主題為原生支援;OLE, 3D 模型, 視訊/音訊, SmartArt, morph 與 p15 轉場則透過 `raw-set` 直通往返.
-
-### 複製, 移動, 交換
-
-```bash
-officecli add "$FILE" / --from "/slide[1]"   # 連同所有跨部件關聯複製整頁
-officecli move "$FILE" <path> [--to <parent>] [--index N] [--after <path>] [--before <path>]
-officecli swap "$FILE" <path1> <path2>
-```
-
-使用 `--after`/`--before` 時可省略 `--to`——容器由錨點推導.複製投影片是維持整份簡報視覺一致最快的方法.
-
-### 文字錨定插入(`--after find:X` / `--before find:X`)
-
-以文字比對定位插入點.**PPT 僅支援行內類型**(run, picture, hyperlink)——區塊層級之自動切分是 docx 專屬.
-
-```bash
-officecli add "$FILE" "/slide[1]/shape[2]" --type run --after find:Revenue --prop text=" (preliminary)"
-```
+`--best-effort`(成功的就套用)**對 pptx 而言這常是正確選擇**——`dump→batch` 重播對特殊部件是有損的, 為了一個不支援的項目而賠掉整份簡報, 比拿到部分結果更糟.
 
 ### pptx 元素類型(完整清單)
 
 slide(含隱藏頁), shape(font.latin/ea/cs, direction=rtl, underline.color, highlight=COLOR, effective.X + effective.X.src;`arrow` 為 rightArrow 之別名;slideMaster/slideLayout 具名 add/set/remove), picture(SVG, brightness/contrast/glow/shadow, rotation, link, tooltip), chart(direction=rtl, pieOfPie, barOfPie, axisLine/gridline 逐屬性設定, animation + chartBuild=byCategory|bySeries, line 之 dropLines/hiLowLines/upDownBars, anchor=x,y,w,h 捷徑), table(儲存格 direction=rtl, fill/background, 內建 PowerPoint 樣式目錄, `/col[C]` get + swap/copyFrom, row/col Move/CopyFrom), row(tr), connector(from/to 需完整路徑之 `@name=`/`@id=` 形式——裸 `@name=Foo` 會被拒絕, 必須是 `/slide[N]/shape[@name=Foo]`;預設為邊到邊錨定, 以 fromSide/toSide 強制指定邊, fromIdx/toIdx 為原始 cxn 索引), group(link, tooltip, get/query/add/remove 可深入走訪, `ungroup=true` 可解散回投影片絕對座標), align/distribute(targets= 接受 `shape[@id=N]` 路徑), video/audio(loop, autoStart 別名), equation, notes(direction=rtl, lang), comment(舊版 + 現代 p188 討論串往返), animation(15 種強調 + 16 種退場預設, 多效果串接, 移動路徑預設, repeat/restart/autoReverse, 圖表動畫), transition(12 種 p15 預設 + morph/p14), paragraph(para), run, zoom, ole(preview=, 透過 add-part + raw-set 完整 dump 往返), placeholder(phType=...), model3d(rotation=ax,ay,az), smartart(透過 add-part 之 dump 往返), diagram(僅 add, mermaid → 原生圖形或渲染影像, `--type diagram`/`flowchart`).
-
-### 格式別名與 MCP
-
-格式別名:`ppt`/`powerpoint`→`pptx`, `word`→`docx`, `excel`→`xlsx`.動詞:`add`, `set`, `get`, `query`, `remove`.MCP 透過單一 `command` 字串參數暴露相同綱要——`{"command":"help pptx shape"}`, 原樣傳給 CLI(不是結構化物件).
-
-### 索引基準
-
-- 路徑為 **1 起算**(XPath 慣例):`/slide[3]` = 第三頁
-- `--index` 為 **0 起算**(陣列慣例):`--index 0` = 第一個位置
 
 ### 更專門之技能
 

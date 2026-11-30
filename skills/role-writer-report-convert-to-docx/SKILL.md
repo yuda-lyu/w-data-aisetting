@@ -10,7 +10,7 @@ description: |
 
 **定位**：報告之 md 由各報告類技能之產線產出，本技能只管「md → docx」這一段：md 端為轉檔所寫之語法、轉檔呼叫、範本、執行紀律、驗證與產物管理。專案已有轉檔模組與範本者沿用，不自造；專案未安裝轉檔套件、無範本，或既無 Word 也無可連線之轉檔服務者，不自行加裝，先問裁定者，或改依 skill[role-operator-docx] 另建 docx。
 
-**版本前提**：本技能所述選項、預設值與檔案位置依 w-md2docx 1.0.29（第 5 節改指向之 README 各節已對 1.0.71 核對，2026-11-30）；專案安裝版本以 `node_modules/w-md2docx/package.json` 為準，版本不同時以該版套件說明（README、`docs`）為準，並把差異記入專案要點。
+**版本前提**：本技能第 4～6 節所述 w-md2docx 之選項、預設值、行為與檔案位置已對 1.0.71 之 README 與原始碼核對（2026-11-30；含 `cvMdToDocx` 之回傳欄位、`toc`／`keepCaption`、內附 `temp.docx`、`rmApiServer`／`rmApiClient` 之預設與環境變數、PowerShell 驅動 Word；文中「1.0.29」「1.0.24」「≤1.0.23」為功能起訖版，已對版本庫之提交與該版 `package.json` 核對）；md 端語法（references/md-syntax.md）所依之 w-md2html 版本另列於該檔；專案安裝版本以 `node_modules/w-md2docx/package.json` 為準，版本不同時以該版套件說明（README、`docs`）為準，並把差異記入專案要點。
 
 **名詞**：「轉檔套件」指 w-md2docx（其 md→html 階段為 w-md2html，docx 寫出階段為 w-html2docx，各依套件說明）；「轉檔服務」指轉檔套件之 `rmApiServer`，其用戶端為 `rmApiClient`；「範本」指轉檔時 `fpInTemp` 所指之 docx；「產線樣式」指轉檔時寫進產出 docx 之自訂樣式（目錄標題、章節標題等）；「專案前綴」指專案為自家樣式訂定之樣式名稱或 styleId 前綴（本技能以 `<前綴>` 表示），讓人一眼認出是產線所用；「裁定者」指向 agent 下指示、審稿與裁定之人；「業主字樣」指他案委託單位之名稱、簡稱與其樣式前綴（本案委託單位之名稱只應出現在正文與封面，不應出現在範本、樣式名稱與文件屬性）。
 

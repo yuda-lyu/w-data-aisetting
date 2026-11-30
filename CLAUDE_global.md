@@ -84,12 +84,9 @@
 
 ## 7. 實作規範:路徑與檔案 I/O
 
-**觸發**:任何組裝路徑,寫檔,跨 shell/程式傳遞路徑的操作.細節與殷鑑見 skill[role-command-windows];以檔案或資料夾為階段中介之專案(排程管線)之刪除、列舉、寫入與失敗政策,另調用 skill[role-coder-for-file-pipeline].
+**觸發**:任何組裝路徑,寫檔,跨 shell/程式傳遞路徑的操作.細節與殷鑑見 skill[role-command-windows] §2;以檔案或資料夾為階段中介之專案(排程管線)之刪除、列舉、寫入與失敗政策,另調用 skill[role-coder-for-file-pipeline].
 
-- **出檔場景**:輸出落在使用者工作路徑(測試暫存,報告,腳本產物)→ cwd-relative(`./tmp/foo.json`),絕不用 `import.meta.url`(套件被 install 後輸出會落到 `node_modules/<pkg>/`);輸出落在腳本/模組所在資料夾(套件自帶 user_data)→ `fileURLToPath(import.meta.url)` + `dirname` + `join`.
-- **永遠不要用 `new URL(import.meta.url).pathname` 取路徑**:它回 URL-encoded 字串(`%20`、中文、Windows 多 leading `/D:/`),fs 會把這些字面字元當實體資料夾名建立;URL → 實體路徑只用 `fileURLToPath()`.
-- **git-bash 的 POSIX 路徑(`/d/...`,`/c/...`)絕不可交給 Windows 原生程式或 node**:開頭 `/` 被當[當前磁碟根](`/c/Users/x` → `D:\c\Users\x`);判別看路徑字串最後是誰解析,交出去時改用 `D:/tmp/x` 或由 `fileURLToPath` 衍生.
-- **寫入前驗收**:組裝後先印 `path.resolve(...)` 之絕對路徑,寫入後 `ls` 確認落點;發現孤兒資料夾立刻徵求允許後刪除.工作目錄含空格、非 ASCII、`D:\...` 任一符合就雙倍仔細.
+- **原則**:路徑以最後解析它之程式看得懂之形式交出——使用者工作路徑之輸出用 cwd-relative(不用 `import.meta.url`),URL 轉路徑只用 `fileURLToPath()`(不用 `new URL(import.meta.url).pathname`),git-bash 之 `/c/...` 不交給 Windows 原生程式或 node;組裝後先印絕對路徑、寫入後確認落點.
 
 ## 8. 實作規範:Shell,工具與環境
 
@@ -107,7 +104,7 @@
 | 意圖 | 禁用 | 改用 |
 |---|---|---|
 | 建立檔案(含 `./tmp/` 暫存腳本) | `cat > f << 'EOF'`,`echo ... > f`,`printf ... > f` | **Write 工具** |
-| 讀取檔案內容 | `cat f`,`head -n f`,`tail -n f`,`sed -n 'a,bp' f` | **Read 工具**(可帶 offset/limit) |
+| 讀取檔案內容 | `cat f`,`head -n f`,`tail -n f`,`sed -n 'a,bp' f` | **Read 工具**(可帶 offset/limit);讀圖前先以 `file <圖檔>` 確認是合法圖片(如 `PNG image data`)——工具之 JSON 包裝、存成 `.png` 之錯誤頁讀進來會使 session 永久壞掉 |
 | 修改檔案局部 | `sed -i`,`awk` 覆寫 | **Edit 工具** |
 | 找檔名 / 搜內容 | `find`,`ls -R`,`grep -r` | **Glob / Grep 工具**(§8.2) |
 
@@ -126,12 +123,12 @@
 
 **觸發**:Windows 上殺程序、取 PID 或查行程之命令列/父行程;以 node 起 chrome/chromium(含一次性之截圖、繪圖、自檢;playwright、puppeteer、w-html2png 系)或清 chrome 殘留;刪除、複製數萬以上檔案或量其目錄大小、刪除可能含目錄連結之目錄、以 robocopy 部署或覆蓋目錄、判讀 Windows 指令之離開碼;撰寫或修改會以背景方式(detached、`nohup`、排程、常駐服務)執行且會再起子行程之腳本;node 之 `spawn`／`exec` 起外部程式失敗(如 `spawn UNKNOWN`);使用者剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 `EPERM`／`EBUSY`;Git Bash 之 `tar` 帶磁碟機代號;寫 `.bat`;須用 PowerShell 時(Windows 內建為 5.1).命中即先調用 skill[role-command-windows].
 
-- 先記住四句:①背景行程再起之子行程,**每一處** `child_process` 呼叫(`spawn`/`spawnSync`/`exec`/`execSync`/`execFile`/`execFileSync`/`fork`)皆設 `windowsHide: true`;②Git Bash 內殺程序寫 `cmd //c "taskkill /F /PID <pid> /T"`,取 PID 勿依賴 wmic(Windows 11 已移除);何時可主動 taskkill:專案 `CLAUDE.md` 明確授權或使用者明確要求,否則先回報;③不用檔案總管或 `Remove-Item -Recurse` 刪大量檔案,含目錄連結之目錄先拆連結再刪;④離開碼非 0 不代表失敗(robocopy 0~7 皆正常、≥8 才是錯誤).
+- **原則**:照該技能之寫法並回驗——背景行程再起之每個子行程皆 `windowsHide: true`,未經專案 `CLAUDE.md` 或使用者授權不主動 taskkill(先回報),大量檔案不以檔案總管或 `Remove-Item -Recurse` 刪,離開碼依指令語意判讀(robocopy 0~7 皆正常、≥8 才是錯誤).
 - 以程式經 COM 驅動 Word／Excel／PowerPoint(轉檔器等)或寫其測試時,另先調用 skill[role-coder-for-office-com](`DispatchEx` 不用 `Dispatch`、只關自己之文件、隱藏實例仍會跳對話框、成敗不看離開碼).
 
 ### 8.4 刪除 / 殺程序 / 重啟後必「回驗」成功(勿假設)
 
-kill 與 rm 皆**不保證成功**,執行後必回頭驗證:殺程序後以 `netstat`/`tasklist` 確認該 PID **已消失、埠已釋放**;刪除後以 `[ -d 夾 ]`/`ls` 確認**真的沒了**;重啟服務時健康檢查**無法分辨新舊實例**,須確認監聽該埠之 PID 等於本次啟動之行程 PID(或舊 PID 已消失且出現新監聽 PID),並檢查新行程輸出無綁定失敗(`EADDRINUSE`/`address already in use` 類).各情境之陷阱(只殺到在監聽者、memory-mapped 檔之舊映射、新實例啟動即失敗而舊實例續服務)見 skill[role-command-windows].
+**觸發**:刪除、殺程序、重啟服務之後.**原則**:kill 與 rm 皆不保證成功,執行後必回頭驗證(PID 已消失、埠已釋放、目錄真的沒了、監聽該埠者為本次啟動之行程),健康檢查分不出新舊實例.各情境之驗法與陷阱見 skill[role-command-windows] §4.
 
 ### 8.5 長任務:背景指令與 `Monitor` 皆有時限,逾 115 分鐘之工作一律 detached＋分段等待
 

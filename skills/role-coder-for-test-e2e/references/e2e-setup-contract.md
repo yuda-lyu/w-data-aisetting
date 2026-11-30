@@ -2,9 +2,9 @@
 
 對應 SKILL.md §3。**函式名可依專案慣例改，行為不可少**。以下片段中的 `$vo` / `csLogin` / WDrawer / ag-grid / eng-cht 為姊妹專案（Vue 2 + w-component-vue）**範例**；換框架時只替換「登入就緒條件」「settle 訊號」「表格 editor」三處 adapter。
 
-## 0. 最小可執行骨架（clean-room 驗證過，2026-09-01；改經 `w-playwright` 取得與啟動後於 2026-11-28 重跑）
+## 0. 最小可執行骨架（clean-room 驗證過，2026-09-01；改經 `w-playwright` 取得與啟動後於 2026-11-28 重跑；旗標組改取自 `w-package-tools-e2e` 後，僅核對該匯入路徑可解析〔2026-11-30〕，骨架本身未重跑）
 
-[minimal-skeleton/](minimal-skeleton/) 內為一個不依賴任何業務專案的完整範例：靜態頁 + 靜態 server + 契約實作 + 一個雙語 case。瀏覽器經自有套件 `w-playwright` 啟動（不直接依賴 `playwright`／`playwright-core`，也不用 `npx playwright install`；理由見 skill[role-command-windows] §5〈啟動〉，測試中取得瀏覽器之時機依本檔 C1）。在任何已安裝 `w-playwright`、`sharp`、`pixelmatch`、`pngjs`、`mocha` 的 Node 專案內：
+[minimal-skeleton/](minimal-skeleton/) 內為一個不依賴任何業務專案的完整範例：靜態頁 + 靜態 server + 契約實作 + 一個雙語 case。瀏覽器經自有套件 `w-playwright` 啟動（不直接依賴 `playwright`／`playwright-core`，也不用 `npx playwright install`；理由見 skill[role-command-windows] §5〈啟動〉，測試中取得瀏覽器之時機依本檔 C1）。在任何已安裝 `w-playwright`、`w-package-tools-e2e`（只取其 `chromiumLaunchArgs` 旗標組）、`sharp`、`pixelmatch`、`pngjs`、`mocha` 的 Node 專案內：
 
 ```
 minimal-skeleton/
@@ -15,7 +15,7 @@ minimal-skeleton/
 ```
 
 ```bash
-npm i -D w-playwright sharp pixelmatch pngjs mocha   # 安裝來源依全域設定 §5.1
+npm i -D w-playwright w-package-tools-e2e sharp pixelmatch pngjs mocha   # 安裝來源依全域設定 §5.1
 # 不必另行安裝瀏覽器: 受管 headless shell 缺檔時由測試檔之 before 經 ensureBrowser() 下載 (C1)
 npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000 --baseline   # regen → test/pics/hello/hello-{eng,cht}-E2E-001-greet.png
 npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000              # 比對 → 2 passing；cleanup 後 netstat 無 18090
@@ -29,7 +29,7 @@ npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000              #
 
 | 契約 | 套件模組（皆 default export） | 專案組態點 |
 |---|---|---|
-| C1 | `launchBrowser`、`chromiumLaunchArgs`（六旗標；1.0.60 另含 `--lang=zh-TW`、`--disable-smooth-scrolling` 共八項；經 `w-playwright` 啟動） | 瀏覽器之取得掛 `before`；`launchBrowser` 之 `autoInstall`、`installDeps` 預設皆 `true`，專案 wrapper 固定傳 `false`（C1） |
+| C1 | `launchBrowser`、`chromiumLaunchArgs`（確定性渲染旗標組，項目以套件原始碼為準：已對 w-package-tools-e2e 1.0.67 核對〔2026-11-30〕為八項，列於 SKILL.md §8.4；經 `w-playwright` 啟動） | 瀏覽器之取得掛 `before`；`launchBrowser` 之 `autoInstall`、`installDeps` 預設皆 `true`，專案 wrapper 固定傳 `false`（C1） |
 | C2 / C3 | `createServiceManager`（1.0.11 起 `services[].port` 為基準埠，探測、`spawn({ port })`、`killListeners`、`portOf(name)` 皆用 `E2E_PORT_OFFSET` 位移後之實際埠；reuse 政策；`failureMode:'once'｜'sticky'`；`restart` 殺自建後等 port 釋放、殺後仍被佔或無自建而被佔時 `killForeignOnRestart` 才殺監聽者；服務之 `beforeSpawn({phase,hookArg})` 做「spawn 前必須完成」之前置如 build、重建資料庫）、`resolveE2ePort(基準埠)`（1.0.11 起；基準埠＋環境變數 `E2E_PORT_OFFSET`，未設、空或 `0` 原樣；專案組 `baseUrl`、設定檔內之埠與 `killPortListeners` 之對象一律經此）、`registerCleanupHooks`（root after＋exit／訊號備援，可給 `teardown` 與自訂訊號）、`createTempSettings`（`forbiddenKeys`）、`probeHttp`（`accept`、`identify`）、`killPortListeners`／`listenerPids`／`parseListenerPids`（port 政策原語，只可用於映射表登錄之專屬 port）、`killOwnTree`／`isChildAlive`／`waitChildExit`／`pidExists`／`sleepSync`（所有權原語） | 服務清單、探測判準、是否殺外部監聽者；own 政策（只用自建、port 被佔即拋錯、跨行程互斥）未入套件 v1，沿用專案自建 harness |
 | C5 | `openCasePage(browser, { contextOptions, onDialog })` | viewport 等確定性參數 |
 | C6 | `captureStable`（`settle[]`、`beforeShots[]`、`strict`／`strictDefault`、`maskImgSmil`、`imgSmilFill:'static'｜'black'`（`<img>` 內 SVG 動畫區貼去動畫之靜態影格，預設 static；black 僅供等價對照）、`smilRectBasis`、`shotOpts`）、`waitColResizeOverlay`、`waitDrawerReady`、`resetAgGridScroll`、`probeStuckTooltip(page, { rootSel, createError })`（1.0.3 起；`beforeShots` 掛鉤：游標已移開後仍顯示之 hover 型提示框（w-component-vue WTooltip `mode='tooltip'`）即拋錯，SKILL §10〈提示框／hover 殘留〉） | settle 組合、strict 來源、殘留時之錯誤訊息 |
@@ -48,18 +48,15 @@ npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000              #
 
 ```js
 import wpw from 'w-playwright'
-const chromiumLaunchArgs = [
-    '--disable-gpu', '--force-color-profile=srgb', '--disable-lcd-text',
-    '--disable-font-subpixel-positioning', '--disable-skia-runtime-opts', '--disable-partial-raster',
-]
+import chromiumLaunchArgs from 'w-package-tools-e2e/src/chromiumLaunchArgs.mjs'   //旗標組取自套件，不手寫（項目與增減以套件為準，見 SKILL.md §8.4）；正式專案經 test/tools/e2eLib.mjs 橋接匯入，此處為說明而直接匯入
 export const BROWSER_HOOK_TIMEOUT_MS = wpw.LAUNCH_HOOK_TIMEOUT_MS
 export async function ensureBrowser() { await wpw.ensureChromium() }   //測試檔之 before 呼叫
-export async function launchBrowser() { return await wpw.launchChromium({ headless: true, autoInstall: false, args: chromiumLaunchArgs }) }
+export async function launchBrowser() { return await wpw.launchChromium({ headless: true, autoInstall: false, args: [...chromiumLaunchArgs] }) }
 ```
 
 **瀏覽器之取得集中於 `ensureBrowser()`**（skill[role-coder-for-test] §5.3）：各測試檔於 `before` 先 `this.timeout(BROWSER_HOOK_TIMEOUT_MS)` 再 `await ensureBrowser()`（可能遇首次下載，不沿用 `--timeout`），直跑之產製入口與探查腳本於啟動前呼叫；**案內啟動不自動安裝**：`w-playwright` 之 `autoInstall`、`installDeps` 預設即 `false`；`w-package-tools-e2e` 之 `launchBrowser` 兩者預設皆 `true`，而 `runBaselineCase` 以不帶引數之方式呼叫 `launch`，故專案以自己的 wrapper 固定關閉——`export const launchBrowser = (o) => lib.launchBrowser({ ...o, autoInstall: false, installDeps: false })`（`lib` 為經橋接檔取得之套件函數；Linux 之系統相依於 `before` 以 `ensureChromium` 之 `installDeps` 取得）。瀏覽器尚未安裝時，漏接取得點者即以 `E_BROWSER_MISSING` 失敗；取不到即失敗，不 `skip`。多行程同時首次下載只靠 Playwright 之安裝目錄鎖：後到者最久等約 7.8 分鐘，先到者屆時仍在下載則後到者以 `E_INSTALL` 失敗（依 `w-playwright` README）。
 
-測試端、regen 端、探查腳本全部走 wrapper。旗標組改動＝全量重產，先授權（範圍為全部之定點重產，不是全量執行之全量趟，SKILL §7.9 ①）。啟動一律經 `w-playwright`（`launchChromium`；持久設定檔用 `launchChromiumPersistent`），不直接用 `playwright`／`playwright-core`。**呼叫端未給 `--lang` 時 `w-playwright` 補主機系統語系**（影響 `sans-serif` 等 generic 字族之選字，截圖因而隨主機而變；依該套件 README，本技能未重現）：需跨機器一致者在 wrapper 明給 `lang`（或 `args` 之 `--lang=…`；w-package-tools-e2e 1.0.60 之 `launchBrowser` 預設已帶 `--lang=zh-TW`，本節片段與骨架未帶）。既有專案由直接啟動改經 `w-playwright` 會使啟動命令列改變（多了 `--lang` 與守門停用之功能；`playwright-core` 版次亦可能不同），依上列旗標組改動辦理（先授權）。
+測試端、regen 端、探查腳本全部走 wrapper。旗標組改動＝全量重產，先授權（範圍為全部之定點重產，不是全量執行之全量趟，SKILL §7.9 ①）。啟動一律經 `w-playwright`（`launchChromium`；持久設定檔用 `launchChromiumPersistent`），不直接用 `playwright`／`playwright-core`。**呼叫端未給 `--lang` 時 `w-playwright` 補主機系統語系**（影響 `sans-serif` 等 generic 字族之選字，截圖因而隨主機而變；依該套件 README，本技能未重現）：需跨機器一致者在 wrapper 明給 `lang`（或 `args` 之 `--lang=…`）；w-package-tools-e2e 之 `chromiumLaunchArgs` 已含 `--lang=zh-TW`，本節片段與骨架經其帶入（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30）。既有專案由直接啟動改經 `w-playwright` 會使啟動命令列改變（多了 `--lang` 與守門停用之功能；`playwright-core` 版次亦可能不同），依上列旗標組改動辦理（先授權）。
 
 ## C2 startServersOnce / cleanup
 
@@ -432,19 +429,27 @@ export const testDir = join(projRoot, 'test')                                   
 
 ## Audit 指令（改一檔就掃全部 `test/e2e-*.test.mjs` 與 `test/tools/*.mjs`）
 
+以 Grep 工具逐式搜尋（`output_mode: content` 顯示行號，只列檔名者用 `files_with_matches`；無 Grep 工具時用 `git grep -nE`）。範圍預設為 `test/e2e-*.test.mjs` 與 `test/tools/*.mjs`，另有指定者從其指定：
+
+1. 範圍 `test/`：下式——應為空：啟動一律經 w-playwright，不直接依賴 playwright。
+
+```text
+chromium\.launch|(from |require\(|import\()['"](@playwright/test|playwright(-core)?)(/[^'"]*)?['"]
+```
+
+2. 範圍 `test/`：`launchChromium`（只列檔名）——自寫 wrapper 者只列 wrapper 所在檔；wrapper 取自 w-package-tools-e2e 者應為空。
+3. 範圍 `test/e2e-*.test.mjs`：`process\.argv\.includes\('--baseline'\)`（只列檔名），對列出之各檔再搜 `cleanup\(\)`——缺者為缺口（直跑入口須顯式 cleanup）。
+4. 範圍 `test/e2e-*.test.mjs`：`spawn\(`（只列檔名）——個別檔不得自行 spawn server。
+5. 範圍 `test/e2e-*.test.mjs`：`\.fill\(|vm\.|\$store\.commit`——act 階段不得出現（setup 例外須註解）。
+6. 範圍 `test/e2e-*.test.mjs`：`async function typeInto|async function waitUntilExist|async function resetDb`——應只在 test/tools/e2e-setup.mjs。
+7. `__e2e_box__|createElement\('div'\)`——紅框不得注入 DOM（含測試檔內自訂 capture helper）。
+8. `localhost`——端點應為 127.0.0.1。
+9. 範圍 `test/e2e-*.test.mjs`：`function writeBaseline|function argList|function nameMatch|baselineNamesFilter|function shouldGen`——手寫篩選／寫檔應為空（改 createBaselineGate＋runBaselineCase）。
+10. 範圍 `test/e2e-*.test.mjs`：`writeFileSync`——只容參考片段自舉（_ref 類）；標準圖寫檔一律經管線。
+11. `requestAnimationFrame\(\(\) => requestAnimationFrame`——雙重 rAF 為無效 settle，改 waitGridIdle 類內容＋幾何簽章。
+12. 範圍 `test/`：`waitForFunction\(\s*async`——應為空：async 判斷會被當 truthy 立即放行；需 await 者改 waitUntilExist（套件版自行輪詢）。
+13. 範圍 `test/e2e-*.test.mjs` 與 `test/tools/e2e-setup.mjs`：`from 'w-package-tools-e2e/src/`——應為空：一律經 test/tools/e2eLib.mjs 單一橋接（最小骨架無橋接檔，直接匯入，不適用）。
+
 ```bash
-grep -rnE "chromium\.launch|(from |require\(|import\()['\"](@playwright/test|playwright(-core)?)(/[^'\"]*)?['\"]" test/   # 應為空：啟動一律經 w-playwright，不直接依賴 playwright
-grep -rlE "launchChromium" test/                                                                 # 自寫 wrapper 者只列 wrapper 所在檔；wrapper 取自 w-package-tools-e2e 者應為空
-grep -lE "process\.argv\.includes\('--baseline'\)" test/e2e-*.test.mjs | while read f; do grep -q "cleanup()" "$f" || echo "MISSING cleanup(): $f"; done
-grep -rln "spawn(" test/e2e-*.test.mjs                                                           # 個別檔不得自行 spawn server
-grep -rn "\.fill(\|vm\.\|\$store\.commit" test/e2e-*.test.mjs                                   # act 階段不得出現（setup 例外須註解）
-grep -rn "async function typeInto\|async function waitUntilExist\|async function resetDb" test/e2e-*.test.mjs   # 應只在 test/tools/e2e-setup.mjs
-grep -rn "__e2e_box__\|createElement('div')" test/e2e-*.test.mjs test/tools/*.mjs               # 紅框不得注入 DOM（含測試檔內自訂 capture helper）
-grep -rn "localhost" test/e2e-*.test.mjs test/tools/*.mjs                                        # 端點應為 127.0.0.1
-grep -rn "function writeBaseline\|function argList\|function nameMatch\|baselineNamesFilter\|function shouldGen" test/e2e-*.test.mjs   # 手寫篩選／寫檔應為空（改 createBaselineGate＋runBaselineCase）
-grep -rn "writeFileSync" test/e2e-*.test.mjs                                                     # 只容參考片段自舉（_ref 類）；標準圖寫檔一律經管線
-grep -rn "requestAnimationFrame(() => requestAnimationFrame" test/e2e-*.test.mjs test/tools/*.mjs   # 雙重 rAF 為無效 settle，改 waitGridIdle 類內容＋幾何簽章
-grep -rnE "waitForFunction\((\s)*async" test/                                                    # 應為空：async 判斷會被當 truthy 立即放行；需 await 者改 waitUntilExist（套件版自行輪詢）
-grep -rn "from 'w-package-tools-e2e/src/" test/e2e-*.test.mjs test/tools/e2e-setup.mjs            # 應為空：一律經 test/tools/e2eLib.mjs 單一橋接
 node node_modules/w-package-tools-e2e/tools/auditWaits.mjs --only C,E,R .                                                # 固定等待候選：逐一判讀有無非同步來源（SKILL §4.4），有則改偵測／pollUntil
 ```

@@ -9,6 +9,7 @@ description: 凡涉及 .docx 檔案之任務皆須使用本技能——不論該
 
 ## 安裝與呼叫
 
+<!-- sync-block:officecli-install -->
 `officecli` 由 npm 套件 `@officecli/officecli` 提供,安裝在**技能根**——本技能目錄的上一層(本技能目錄之絕對路徑由載入本技能時取得).版本只由技能根之 `package.json` 管理:使用者在技能根執行 `npm i` 即完成安裝,升降版由使用者改 `package.json` 後再 `npm i`.
 
 **每個 shell 指令區塊的第一行先定義 `officecli` 函式**,之後本技能所有 `officecli ...` 範例照原樣執行.工具呼叫之間 shell 狀態不保留,所以每個區塊都要重新定義.`<技能根>` 換成實際絕對路徑,Windows 寫成 `C:/Users/...` 之正斜線形式.
@@ -28,13 +29,14 @@ function officecli { $env:OFFICECLI_SKIP_UPDATE = '1'; $env:OFFICECLI_NO_AUTO_IN
 - `OFFICECLI_SKIP_UPDATE=1`:關閉自動升版.officecli 每次執行都會在背景檢查新版,並把**正在執行的那個執行檔**就地換成最新版——npm 安裝的這份也會被換,實際版本便悄悄脫離 `package.json`.
 - `OFFICECLI_NO_AUTO_INSTALL=1`:關閉自我安裝.不帶任何參數執行 `officecli` 時,它會把自己複製成全域版,寫入 PATH,並把官方技能裝進 `~/.claude/skills` 等各 agent 之技能目錄.
 
-兩者之依據見文末〈CLI 機制〉之〈版本鎖定〉.
+兩者之依據見 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md) 之〈版本鎖定〉.
 
 **不要做的事:**
 
 - 不要在未定義函式時打裸指令 `officecli`:它走 PATH,可能命中另行安裝的全域版(版本不同,且每天自動升版),或根本找不到.
 - 不要用官方安裝腳本(`install.sh` / `install.ps1`)或 `officecli install` 安裝,升級或修復:那會多出第二個版本來源.
 - 找不到 `<技能根>/node_modules/@officecli/officecli/officecli.js` 時,回報使用者到技能根執行 `npm i`,不要自己另找地方安裝.
+- 背景起 `watch`(含 Bash 工具之背景執行),或以 `timeout` 等外層指令包住 officecli 時,一樣要經函式,不得以 `node <技能根>/node_modules/@officecli/officecli/officecli.js …` 直呼繞過函式:直呼不帶兩個旗標,即觸發自動升版檢查.背景執行之指令內第一行照樣先定義函式;`timeout` 是外部程式、呼叫不到 shell 函式,改包 `bash -c` 並在其中定義函式:`timeout 120 bash -c 'officecli() { OFFICECLI_SKIP_UPDATE=1 OFFICECLI_NO_AUTO_INSTALL=1 node "<技能根>/node_modules/@officecli/officecli/officecli.js" "$@"; }; officecli view "$1" outline' _ "$FILE"`.
 
 **每個工作階段第一次使用前驗證一次:**
 
@@ -45,6 +47,7 @@ node -p "require('<技能根>/node_modules/@officecli/officecli/package.json').v
 ```
 
 兩行輸出之版本號須相同.首次執行會自動下載與套件版本相符的執行檔(數十 MB,需網路,自動比對 SHA256),之後離線可用;技能根 `npm i` 時出現 `install scripts blocked`(allowScripts)屬正常,不影響.版本號不同表示執行檔曾被未帶旗標的呼叫自動升版:停止並回報使用者兩個版本號;修復方式(經使用者同意後執行)是刪除 `<技能根>/node_modules/@officecli/officecli/vendor/` 再執行一次 `officecli --version`,即重新下載鎖定的版本.
+<!-- /sync-block:officecli-install -->
 
 ## ⚠️ Help 優先鐵則
 
@@ -266,7 +269,7 @@ officecli add "$FILE" "/body/p[1]" --type tab --prop pos=6in --prop val=right --
 | `mergefield` | 模板合併標記 | `--prop fieldType=mergefield --prop name=CustomerName` |
 | `ref` | 交叉參照至書籤 | `--prop fieldType=ref --prop name=bookmarkName` |
 
-完整 `fieldType` 列舉(30+ 種, 含 `pageref`, `seq`, `styleref`, `docproperty`, `createdate` …)見 `help docx field`.**沒有 `fieldInstr` 這個 fieldType**——具名捷徑不足時, 用 `instruction` 屬性傳原始欄位指令文字.圖片開關(`MERGEFIELD Amount \# "#,##0.00"`, `DATE \@ "yyyy年MM月"`)走 `--prop instruction='…'`(mergefield 的 `format` 屬性會被忽略並發出警告——請用 `instruction`).
+完整 `fieldType` 列舉(32 種, 含 `pageref`, `seq`, `styleref`, `docproperty`, `createdate` …;已對 1.0.161 之 `help docx field` 核對, 2026-11-30)見 `help docx field`.**沒有 `fieldInstr` 這個 fieldType**——具名捷徑不足時, 用 `instruction` 屬性傳原始欄位指令文字.圖片開關(`MERGEFIELD Amount \# "#,##0.00"`, `DATE \@ "yyyy年MM月"`)走 `--prop instruction='…'`(mergefield 的 `format` 屬性會被忽略並發出警告——請用 `instruction`).
 
 ```bash
 officecli add "$FILE" "/body/p[3]" --type field --prop fieldType=mergefield --prop name=customer_name
@@ -448,7 +451,7 @@ HR / 法務 / 供應商模板帶有僅供內部之指引([替換 `{{CompanyName}
 
 ### 於既有文件內插入與改寫(沿用格式, 固定列高, 頭尾空白)
 
-於他人產製之文件內只改一小段時, 其餘內容須維持原樣.以下各點皆以 officecli 1.0.159 實測.
+於他人產製之文件內只改一小段時, 其餘內容須維持原樣.以下各點皆以 officecli 1.0.159 實測(其中 `add --from` 複製段落與 `set --prop height=<值>` 把固定列高改為最小列高二點, 已對 1.0.161 核對, 2026-11-30;含圖之複本共用影像部件, 儲存格內加圖被裁, 頭尾空白遺失三點未於 1.0.161 重驗).
 
 **沿用既有段落之格式新增段落——用 `add --from` 複製再改, 不要手寫 raw-set 重造.** 複製帶走段落屬性與各 run 之格式, 新段落取得新的 `w14:paraId`(段數 +1, paraId 仍皆唯一), `leftChars` 等屬性原樣保留;指令回傳新段落之路徑(`Copied to /body/p[N]`), 之後以該路徑改文字:
 
@@ -516,12 +519,12 @@ officecli add "$FILE" "/body/p[3]" --type footnote --prop text="See Appendix A f
 2. `officecli view "$FILE" outline`——標題層級(不可 H1 → H3 跳級), 目錄是否存在, 節數.
 3. `officecli view "$FILE" text --max-lines 400`——錯字, 殘留的 `\$`/`\t`/`\n` 字面, 佔位符標記.
 4. `officecli validate "$FILE"`——綱要檢查(交付關卡會對已關閉, 落地之檔案再跑一次).
-5. **視覺檢查——整份文件當成一張聯絡表**(僅限具視覺能力之代理——若你無法解讀影像請跳過此步:步驟 1–4 就是你的上限, 且交付時須註明[未經視覺驗證]).`officecli view "$FILE" screenshot --grid auto -o ./tmp/<案名>/sheet.png`, 先以 `file ./tmp/<案名>/sheet.png` 確認是 PNG(`PNG image data`)再讀取它——內容不是合法圖片時讀進來會讓整個 session 永久壞掉.`--grid auto` 把**每一頁**拼成一張圖(自動決定欄數;`--grid 4` 可強制)——你會*看見*分頁, 空白頁, 標題節奏, 左右失衡的邊界, 以及目錄/封面的落點, 而不只是 DOM.Windows+Word 環境會用真正的 Word 逐頁渲染, 其他環境用 HTML.截圖失敗時退回 `view html`, 並註明跨頁分頁 / 對齊 / 節奏[未經視覺驗證].縮圖只用來**定位**:任何細判(欄位對齊, 行距, 縮排, 深色疊深色, 圖說位置)須以 `screenshot --page N` 對該頁確認(不加 `--grid`;Windows 上為真正的 Word, 但輸出固定 794 × 1123 約 96 dpi, `--screenshot-width/-height` 不生效, 只供定位與判大差異;裁切, 細線, 小字在此解析度下不易判讀, 改以 Word 另存 PDF 再轉圖, 見〈以 Word 另存 PDF 作細判〉).[validate 通過]不等於可交付;[看起來像一份真實文件]才是.
+5. **視覺檢查——整份文件當成一張聯絡表**(僅限具視覺能力之代理——若你無法解讀影像請跳過此步:步驟 1–4 就是你的上限, 且交付時須註明[未經視覺驗證]).`officecli view "$FILE" screenshot --grid auto -o ./tmp/<案名>/sheet.png`, 先以 `file ./tmp/<案名>/sheet.png` 確認是 PNG(`PNG image data`)再讀取它(全域設定 §8.1).`--grid auto` 把**每一頁**拼成一張圖(自動決定欄數;`--grid 4` 可強制)——你會*看見*分頁, 空白頁, 標題節奏, 左右失衡的邊界, 以及目錄/封面的落點, 而不只是 DOM.Windows+Word 環境會用真正的 Word 逐頁渲染, 其他環境用 HTML.截圖失敗時退回 `view html`, 並註明跨頁分頁 / 對齊 / 節奏[未經視覺驗證].縮圖只用來**定位**:任何細判(欄位對齊, 行距, 縮排, 深色疊深色, 圖說位置)須以 `screenshot --page N` 對該頁確認(不加 `--grid`;Windows 上為真正的 Word, 但輸出固定 794 × 1123 約 96 dpi, `--screenshot-width/-height` 不生效, 只供定位與判大差異;裁切, 細線, 小字在此解析度下不易判讀, 改以 Word 另存 PDF 再轉圖, 見〈以 Word 另存 PDF 作細判〉).[validate 通過]不等於可交付;[看起來像一份真實文件]才是.
 6. 若任一項失敗, 修正後**重跑整個循環**——一個修正常會引發另一個問題.
 
 ### 以 Word 另存 PDF 作細判(Windows + Word)
 
-`view screenshot` 之原生輸出固定 794 × 1123(`--screenshot-width/-height` 只作用於 `--render html`, 預設 1600 × 1200);`--range <元素路徑>` 走 HTML 渲染, 本機無無頭瀏覽器時回 `No headless browser available … clip_target_not_found`;`view pdf` 在未裝匯出外掛時回 `No exporter plugin found for .docx → .pdf`(後兩者視本機而定).要看清裁切, 固定列高, 細線或小字時, 改由 Word 另存 PDF, 再依 skill[role-operator-pdf] §4.9 以 mupdf 轉圖(scale 1.3～2), 以 `file` 確認是 PNG 後才讀取.
+`view screenshot` 之原生輸出固定 794 × 1123(`--screenshot-width/-height` 只作用於 `--render html`, 預設 1600 × 1200);`--range <元素路徑>` 走 HTML 渲染, 本機無無頭瀏覽器時回 `No headless browser available … clip_target_not_found`;`view pdf` 在未裝匯出外掛時回 `No exporter plugin found for .docx → .pdf`(後兩者視本機而定).要看清裁切, 固定列高, 細線或小字時, 改由 Word 另存 PDF, 再依 skill[role-operator-pdf] §4.9 以 mupdf 轉圖(scale 1.3～2), 以 `file` 確認是 PNG 後才讀取(全域設定 §8.1).
 
 驅動 Word 依 skill[role-coder-for-office-com]:新起實例, 唯讀開啟, 隱藏, `DisplayAlerts = 0`, 只關自己之文件, 實例內有他人之文件或無法判定時不 `Quit`(下列範本已照此寫), 不結束任何非本組新起之 Word 行程;多個 agent 同機時, Word 為全機單一資源, 同機一次只讓一組驅動 Office(以互斥鎖實作;無此設施時先確認無他人之自動化實例在跑, 作法見該技能 §7).步驟:
 
@@ -634,10 +637,10 @@ echo "Delivery Gate PASS"
 | 複製含圖之段落後, 對複本 `set …/r[k] --prop src=` 換圖, 原段之圖失效 | 先 `remove` 複本之圖 run, 再 `add --type picture` |
 | 於固定列高(`get` 回 `height.rule: exact`)之表格列內加圖或段落, 新內容被裁而 `validate` 無錯 | 加內容前先 `get` 該列, 以 `set --prop height=<原值>` 改為最小列高 |
 | `set --prop text=` 使 run 頭尾為空白或整個為空白, Word 不顯示該空白 | 令空白位於 run 內部(與鄰字併為同一 run), 或以 `add --type run` 新建 |
-| 未先 `open` 即 `view`/`get`/`set`, 之後以其他程式刪除或改名回 `EBUSY`/`EPERM` | 先 `officecli close "$FILE"`(見〈常駐模式與 flush〉) |
+| 未先 `open` 即 `view`/`get`/`set`, 之後以其他程式刪除或改名回 `EBUSY`/`EPERM` | 先 `officecli close "$FILE"`(見 [officecli-engine.md](references/officecli-engine.md) 之〈常駐模式與 flush〉) |
 | 下一段繼承了前一段之 Heading 樣式 | 在後續段落明確設 `--prop style=Normal` |
 | 修改正在 Word 內開啟之檔案 | 先在 Word 內關閉該檔 |
-| echo 進 batch 時 `$`/`'` 爆掉 | 用單引號界定符之 heredoc:`cat <<'EOF' \| officecli batch …` |
+| 以 echo 或 shell 組 batch JSON 時 `$`/`'` 爆掉 | JSON 以 Write 工具建成檔案(不經 shell), 以 `officecli batch "$FILE" --input <JSON 檔>` 送出 |
 
 ## raw-set XML 附錄(L3 模式)
 
@@ -687,132 +690,24 @@ echo "Delivery Gate PASS"
 
 ## CLI 機制(引擎層, 三種格式共用)
 
-自原通用 `officecli` 技能併入, 使本技能自足.以上皆為 docx 工藝, 本節則是 CLI 本身的行為.
+以上皆為 docx 工藝, 本節則是 CLI 本身的行為.三種格式共用之引擎層參考集中於一份檔案, 本節只留指標, 必記要點與 docx 特有之子節.
 
-### 版本鎖定:自動升版,技能同步與自我安裝
+<!-- sync-block:officecli-engine -->
+引擎層之共用參考(三種格式相同, 只此一份)在 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md), 分節為:版本鎖定(自動升版, 技能同步與自我安裝之機制), 常駐模式與 flush, 穩定 ID 定址, view 模式完整表, watch 與互動選取, Marks, batch 原子性與 dump／refresh, 複製／移動／交換, 文字錨定插入, 格式別名與 MCP, 索引基準;各節末之〈各格式補充〉列只適用某一格式者.用到該主題前先讀該節;本技能與 `officecli help`／`<子命令> --help` 衝突時以 help 為準.
 
-官方執行檔內建三個會改動本機的機制,都只看執行檔自己的位置,不分安裝方式.〈安裝與呼叫〉函式裡的兩個旗標就是用來關閉它們(2026-10-02 依官方 1.0.153 原始碼查核):
+主檔必記兩點:
 
-| 機制 | 觸發 | 動作 | 關閉方式 |
-|---|---|---|---|
-| 自動升版 | 幾乎每次執行(`config` / `skills` / `load_skill` / `mcp` / `install` 除外);使用者層設定 `autoUpdate` 預設為開 | 每 24 小時於背景查一次新版並下載;下一次執行時把正在執行的執行檔換成新版(Windows 會留下 `.old`) | `OFFICECLI_SKIP_UPDATE=1`;另有使用者層設定 `officecli config autoUpdate false`(存於 `~/.officecli/config.json`,本機所有 officecli 共用,是否更改由使用者決定) |
-| 官方技能同步 | 執行檔版本變動後之第一次執行 | 把內建之官方技能覆寫到各 agent 技能目錄中**已存在**的官方技能(不新增) | 只有 `OFFICECLI_SKIP_UPDATE=1`(`autoUpdate false` 擋不住此項) |
-| 自我安裝 | 不帶任何參數執行,且執行檔所在目錄不在 PATH 上 | 全域版不存在:複製自己為全域版(Windows `%LOCALAPPDATA%\OfficeCli`,其他 `~/.local/bin`),寫入使用者 PATH,把官方 `officecli` 技能裝進所有偵測到的 agent 技能目錄(含 `~/.claude/skills`);全域版較舊:以自己覆蓋 | `OFFICECLI_NO_AUTO_INSTALL=1` |
+- 未先 `open` 而直接 `view`／`get`／`set` 時, 仍會自動起常駐並持有該檔(已對 1.0.161 實測:閒置約 1 分鐘後才釋放):要以其他程式刪除, 改名, 覆寫或複製回同一路徑, 或交給 Office 軟體, python 函式庫與渲染器讀取之前, 先 `officecli close "$FILE"`.
+- `batch` 預設為原子操作:任一項失敗即整批回滾.要[成功的就套用]用 `--best-effort`;`--force` 已棄用, 不要用於 `batch`.批次之 JSON 以 Write 工具建成檔案, 再以 `officecli batch "$FILE" --input <JSON 檔>` 送出(含 `$`, `!` 之值不必跳脫), 不用 heredoc.
+<!-- /sync-block:officecli-engine -->
 
-自動升版只豁免 Homebrew 與 Scoop 管理的路徑,npm 的 `node_modules` 不在豁免之列;而 npm 套件只在執行檔不存在時才下載,`npm i` 不會把被換掉的版本換回來——所以版本鎖定只能靠旗標,不能靠 npm.officecli 自行啟動之常駐行程會繼承這兩個旗標.
-
-### 常駐模式與 flush
-
-**每個指令於首次存取時會自動啟動常駐**(閒置 60 秒逾時)——自動避免檔案鎖衝突.明確 `open`/`close` 可把閒置窗口延長至 12 分鐘:
-
-```bash
-officecli open "$FILE"      # 保留於記憶體
-officecli set "$FILE" ...   # 無檔案 I/O 負擔
-officecli close "$FILE"     # 存檔並釋放
-```
-
-以 `OFFICECLI_NO_AUTO_RESIDENT=1` 停用自動啟動(實測只讀之 `get` 不再起常駐).**未先 `open` 而直接 `view`/`get`/`set` 時, 仍會自動起常駐程序並持有該檔**(實測約 70 秒閒置後才結束):其間以其他程式刪除或改名回 `EBUSY`(或 `EPERM`), 編輯過後之覆寫亦被拒;要以其他程式刪除, 覆寫, 複製回同一路徑前, 先 `officecli close "$FILE"`, 並以 `tasklist` 確認 `officecli.exe` 已消失.**只在非 officecli 邊界才 flush**——officecli 自己的讀取(`get`/`query`/`view`/`dump`)一律看得到你的編輯, 故只有在 python-docx, Word, 渲染器或交付要讀該檔前才需 `save`/`close`.閒置階段會於數秒內自動 flush;`OFFICECLI_RESIDENT_FLUSH=each` 可強制每次變更都 flush.
-
-### 穩定 ID 定址
-
-具穩定 ID 之元素會回傳 `@attr=value` 路徑而非位置索引.**多步驟流程優先用它**——位置索引會因插入/刪除而位移, 穩定 ID 不會.
-
-```
-/body/p[@paraId=1A2B3C4D]          # Word 段落
-/comments/comment[@commentId=1]     # Word 註解
-```
-
-run, 表格列與儲存格沒有穩定 ID, 退回位置索引.
+### 穩定 ID 與 paraId 之唯一性(docx)
 
 **他人產製之文件, `w14:paraId` 不一定唯一.** 實測:兩段同 ID 時, `get`/`set`/`remove` 取文件順序之**第一個**, 且 officecli 於首次寫入時把後出現之重複者改派新 ID.以 paraId 定位前先確認唯一:`officecli view "$FILE" text | grep -o '@paraId=[0-9A-Fa-f]*' | sort | uniq -d` 須無輸出(`view text` 之路徑含 paraId);有重複者, 該段改用位置索引定位.
 
-### view 模式——完整表
-
-| 模式 | 說明 | 常用旗標 |
-|------|-------------|-------------|
-| `outline` | 文件結構 | |
-| `stats` | 統計(頁數, 字數) | |
-| `issues` | 格式/內容/結構問題 | `--type format\|content\|structure`, `--limit N` |
-| `text` | 純文字擷取 | `--start N --end N`, `--max-lines N` |
-| `annotated` | 文字加格式標註 | |
-| `html` | 靜態 HTML 快照——與 `watch` 同一渲染器, 免起服務 | `--browser`, `--page N` |
-| `screenshot` / `pdf` / `forms` | 無頭瀏覽器 PNG / 匯出外掛 PDF / 格式處理外掛之表單欄位 JSON | `-o`, `--screenshot-width/-height`, `--grid N` |
-
-一次性快照(CI 產物, 封存, 差異比對)用 `view html`;需要即時刷新或瀏覽器點選時用 `watch`.`screenshot` 於 Windows + Word 預設走 Word 原生渲染, 輸出固定 794 × 1123, `--screenshot-width/-height` 只作用於 `--render html`;`pdf` 需匯出外掛, 未裝時失敗.細判之替代作法見〈以 Word 另存 PDF 作細判〉.
-
-### watch 與互動選取
-
-```bash
-officecli watch "$FILE" [--port N]        # 即時預覽服務(預設埠 26315)
-officecli unwatch "$FILE"
-officecli goto "$FILE" <path>             # 讓監看中的瀏覽器捲動至該元素(p / table / tr / tc)
-officecli get "$FILE" selected [--json]   # 讀取使用者點選了什麼
-```
-
-點擊選取, shift/cmd/ctrl+click 多選, 自空白處拖曳框選.`get selected` 回傳目前瀏覽器選取之 DocumentNodes(未選取則為空;無 watch 執行中則 exit != 0)——適合[把這些變粗體]這類請求:
-
-```bash
-PATHS=$(officecli get "$FILE" selected --json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).data.results.map(r => r.path).join('\n')")
-for p in $PATHS; do officecli set "$FILE" "$p" --prop bold=true; done
-```
-
-選取狀態可跨檔案編輯保留(路徑用穩定 `@id=` 形式);所有連線之瀏覽器共用同一份選取;每個檔案只能有一個 watch.**docx 之涵蓋範圍僅限頂層段落與表格**——巢狀元素(表格儲存格, run 層級)不可定址.
-
-### Marks——等待審查之編輯提案
-
-當變更需要人工審查**才能**落到檔案時用 `mark`;marks 只存在於 watch 行程內.一次性變更用 `set`;要永久註記用 `add --type comment`(Word 原生).
-
-```bash
-officecli mark "$FILE" <path> [--prop find=... color=... note=... tofix=... regex=true]
-officecli unmark "$FILE" [--path <p> | --all]
-officecli get-marks "$FILE" [--json]
-```
-
-`color` 接受十六進位 / `rgb(...)` / 22 種具名值.**路徑必須是 watch HTML 之 `data-path` 格式.**
-
-### batch 原子性, dump, refresh
-
-**預設為原子操作(v1.0.137+):** 每個項目都會執行並回報, 但只要*任一*項目失敗, 整批回滾——檔案保持位元組完全相同.`--best-effort` 可還原[成功的就套用]之舊行為(適用於有損之 `dump→batch` 重播).`--stop-on-error` 只改變停止的早晚, 不影響已完成的工作是否保留——要[第一次失敗就停但保留已成功者]請與 `--best-effort` 併用.`--force` 與此無關(僅為 docx 保護之繞過).回滾之批次其 JSON 會帶 `"atomicRolledBack": true`.
-
-```bash
-officecli dump "$FILE" [<path>]      # 可重播之 batch JSON; docx 為完整涵蓋
-officecli refresh "$FILE"            # 重播後重算目錄頁碼 / PAGE / 交叉參照
-officecli plugins list               # 擴充支援 .doc, .hwpx, .pdf 匯出
-```
-
-`dump` 路徑預設 `/`;可用 `/body`, `/body/p[N]`, `/body/tbl[N]`, `/theme`, `/settings`, `/numbering`, `/styles` 縮限範圍.`refresh` 在 Windows 使用 Word 後端, 其他平台退回無頭 HTML.
-
-### 複製, 移動, 交換
-
-```bash
-officecli add "$FILE" /body --from "/body/tbl[1]"   # 連同所有跨部件關聯一起複製
-officecli move "$FILE" <path> [--to <parent>] [--index N] [--after <path>] [--before <path>]
-officecli swap "$FILE" <path1> <path2>
-```
-
-使用 `--after`/`--before` 時可省略 `--to`——容器由錨點推導.複製段落(`--from "/body/p[@paraId=…]" --after …`)之用法, 以及含圖之段落複本與原段共用影像部件之限制, 見〈於既有文件內插入與改寫〉.
-
-### 文字錨定插入(`--after find:X` / `--before find:X`)
-
-以段落內文字比對定位插入點.行內類型(run, picture, hyperlink)插在段落內;區塊類型(table, paragraph)會自動切分該段落.
-
-```bash
-officecli add "$FILE" "/body/p[1]" --type run --after find:weather --prop text=" (sunny)"
-officecli add "$FILE" "/body/p[1]" --type table --after "find:First sentence." --prop rows=2 --prop cols=2
-```
-
 ### docx 元素類型(完整清單)
 
-paragraph(direction/font.latin/ea/cs, bold.cs/italic.cs/size.cs, lang.latin/ea/cs, wordWrap, framePr.\*, tabs 捷徑), run(lang 槽位, direction, underline.color, position 半點, **revision.type=ins|del|format|moveFrom|moveTo + revision.action=accept|reject** 搭配 .author/.date——`set /revision[...]` 可用裸 `@author=`/`@type=` 選擇器做篩選式接受/拒絕, 但 `query 'revision[...]'` 需用點式 `revision.author=`/`revision.type=`;move+revision 僅支援 run 層級路徑;**range=START:END** 以 0 起算半開區間偏移量格式化字元範圍), table(direction=rtl, hMerge, 列之 cantSplit / 儲存格之 nowrap, **虛擬欄操作** 於 `/body/tbl[N]/col` 之 add/remove/move/copyfrom), row(tr), cell(td), image, header/footer(direction), section(pageNumFmt 完整列舉, direction=rtl, rtlGutter, pgBorders=box), bookmark, comment, footnote, endnote, formfield, sdt, chart, equation, field(28 種), hyperlink, style(direction, 縮排, pbdr, lineSpacing), toc, watermark, break, ole, **num/abstractNum/lvl**, **tab**, **textbox/shape**(以 add 為主——Get 只回原始 XML 預覽;Set 僅限 width/height/geometry/fill/line.\*;位置是 `anchor.x`/`anchor.y` 而非裸 x/y;**僅 textbox** 支援 textDirection/rotation/gradient/shadow), 嵌入式 **OLE 於 dump→batch 可往返**, **diagram**(僅 add, mermaid → 原生圖形或渲染影像, add 時無 x/y——請以 `set /body/group[N]` 重新定位).另有:`docDefaults.rtl`, `autoHyphenation`, `get /` 會揭露地區設定與 `/comments` `/footnotes` `/endnotes`, `create --minimal` 用於原始 OOXML 骨架.
-
-### 格式別名與 MCP
-
-格式別名:`word`→`docx`, `excel`→`xlsx`, `ppt`/`powerpoint`→`pptx`.動詞:`add`, `set`, `get`, `query`, `remove`.MCP 透過單一 `command` 字串參數暴露相同綱要——`{"command":"help docx paragraph"}`, 原樣傳給 CLI(不是結構化物件).
-
-### 索引基準
-
-- 路徑為 **1 起算**(XPath 慣例):`/body/p[3]` = 第三段
-- `--index` 為 **0 起算**(陣列慣例):`--index 0` = 第一個位置
+paragraph(direction/font.latin/ea/cs, bold.cs/italic.cs/size.cs, lang.latin/ea/cs, wordWrap, framePr.\*, tabs 捷徑), run(lang 槽位, direction, underline.color, position 半點, **revision.type=ins|del|format|moveFrom|moveTo + revision.action=accept|reject** 搭配 .author/.date——`set /revision[...]` 可用裸 `@author=`/`@type=` 選擇器做篩選式接受/拒絕, 但 `query 'revision[...]'` 需用點式 `revision.author=`/`revision.type=`;move+revision 僅支援 run 層級路徑;**range=START:END** 以 0 起算半開區間偏移量格式化字元範圍), table(direction=rtl, hMerge, 列之 cantSplit / 儲存格之 nowrap, **虛擬欄操作** 於 `/body/tbl[N]/col` 之 add/remove/move/copyfrom), row(tr), cell(td), image, header/footer(direction), section(pageNumFmt 完整列舉, direction=rtl, rtlGutter, pgBorders=box), bookmark, comment, footnote, endnote, formfield, sdt, chart, equation, field(32 種, 已對 1.0.161 之 `help docx field` 列舉核對, 2026-11-30), hyperlink, style(direction, 縮排, pbdr, lineSpacing), toc, watermark, break, ole, **num/abstractNum/lvl**, **tab**, **textbox/shape**(以 add 為主——Get 只回原始 XML 預覽;Set 僅限 width/height/geometry/fill/line.\*;位置是 `anchor.x`/`anchor.y` 而非裸 x/y;**僅 textbox** 支援 textDirection/rotation/gradient/shadow), 嵌入式 **OLE 於 dump→batch 可往返**, **diagram**(僅 add, mermaid → 原生圖形或渲染影像, add 時無 x/y——請以 `set /body/group[N]` 重新定位).另有:`docDefaults.rtl`, `autoHyphenation`, `get /` 會揭露地區設定與 `/comments` `/footnotes` `/endnotes`, `create --minimal` 用於原始 OOXML 骨架.
 
 ### 更專門之技能
 

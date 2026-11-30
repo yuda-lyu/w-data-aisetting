@@ -21,7 +21,7 @@ description: |
 
 | 步 | 做什麼 | 產物／判定 |
 |---|---|---|
-| 1 | 辨識執行環境（§2；§2.0 有一行自檢指令） | 判定為「終端機 TUI」或「VS Code 外掛 headless」，寫入 `./tmp/sched_test/env.txt` |
+| 1 | 辨識執行環境（§2.0 有一行自檢指令與判定表） | 判定為「終端機 TUI」或「VS Code 外掛 headless」，寫入 `./tmp/sched_test/env.txt` |
 | 2 | 依需求選機制（§3） | 選定 cron／背景計時器／Monitor／管線內建之一或組合 |
 | 3 | 先驗證機制再依靠（§4） | `./tmp/sched_test/` 內有本環境的機制證據 |
 | 4 | 撰寫自足任務書（§5） | 一份含六項必備的 prompt 或 md 檔 |
@@ -61,7 +61,7 @@ description: |
 | 限制 | 影響 | 對策 |
 |---|---|---|
 | Session-only，不寫入磁碟 | session 結束即消失 | 結論落檔（§8）；重開 session 要重建（§9） |
-| 僅於 REPL idle 時觸發 | 執行中不會插入 | 實測影響很小（§10.1），不需為此改機制 |
+| 僅於 REPL idle 時觸發 | 執行中不會插入 | 實測影響很小（[scheduler-measurements.md](references/scheduler-measurements.md) 之 10.1），不需為此改機制 |
 | recurring 有 jitter | 最多晚「週期的 10%」，上限 15 分鐘 | 這是延遲的主因；要準時就用一次性任務或背景計時器 |
 | 7 天後自動到期 | 跑最後一次後刪除 | 屆期前重新建立 |
 | `durable` 參數無作用 | 工具定義明載 durable persistence is not available | 不要以為設了它就能持久化 |
@@ -72,7 +72,7 @@ description: |
 以上叫醒機制（完成通知、`Monitor`）以**主代理**為對象。子代理（Agent 工具所派，或程式派工如 `claude -p`）之處境不同：
 
 - **子代理一結束回合即被視為完成**，其最後一則訊息就是交回之報告；其後背景任務之完成通知不會再叫醒它，只有派它之主代理續派（送訊息）才會恢復（提案端觀察）。**典型錯誤形狀**：子代理把一批長測試以背景方式起跑，以一句「等待中」結束回合，交回報告只有該句，其交付之差異檔與文稿停在較早之狀態，主代理讀其輸出檔末則訊息才發現，只得續派補救。
-- **背景指令隨結束回合被終止**（單次實測，2026-11-19，Windows，`claude -p` 內以 Agent 工具派前景子代理；數據見 §10.5）：子代理以 `run_in_background: true` 起 40 秒之指令，12 秒後結束回合，其後標記檔始終未寫出、該行程已不存在；改以 `nohup … &`（detached）起之同一指令，則於子代理結束回合後照常跑完。其他宿主（VS Code 外掛等）是否同樣終止未測，不依賴「不被終止」。
+- **背景指令隨結束回合被終止**（單次實測，2026-11-19，Windows，`claude -p` 內以 Agent 工具派前景子代理；數據見 [scheduler-measurements.md](references/scheduler-measurements.md) 之 10.5）：子代理以 `run_in_background: true` 起 40 秒之指令，12 秒後結束回合，其後標記檔始終未寫出、該行程已不存在；改以 `nohup … &`（detached）起之同一指令，則於子代理結束回合後照常跑完。其他宿主（VS Code 外掛等）是否同樣終止未測，不依賴「不被終止」。
 - **故子代理不得以背景任務收尾**：起跑背景指令後須**留在回合內**，以前景等待迴圈等到它完成、讀完結果才繼續，**交回報告寫好之前不得結束回合**。前景等待寫成 `until <條件>; do sleep 5; done`，迴圈自帶期限（≤ 2 分鐘，到期未完成再等一輪——背景子代理之前景指令滿 180 秒即被轉為背景，見 §6.2），明給 `timeout`；實測（同日同環境）子代理於起跑後以前景 `until [ -f <標記檔> ]; do sleep 5; done`（`timeout: 120000`）等待：迴圈放行，標記檔寫出後結束，完成通知亦於回合內抵達，子代理讀得到結果。工作長到無法留在回合內者，改 detached（配方 E）起跑並寫結果檔，交回報告**明寫「尚未完成」與結果檔、PID 檔之絕對路徑**，由主代理接手等待，不由子代理以背景任務代等。
 - 前景指令之時限見 §6.2（預估逾 2 分鐘者一開始即背景執行並等其完成，主代理與子代理皆然）。
 - **主代理派工時，任務書須明寫上列要點**（全域設定 §2.1〈任務書必寫〉）。
@@ -85,12 +85,12 @@ description: |
 
 | 模式 | 啟動方式 | session 內排程器 |
 |---|---|---|
-| **終端機 TUI** | 使用者在終端機執行 `claude` 進入互動式 REPL | 正常。cron 會觸發；已有連續 40 個整點零缺口的實測（§10.1） |
-| **VS Code 外掛（headless）** | 外掛以 `claude.exe --output-format stream-json --input-format stream-json --permission-prompt-tool stdio …` 啟動，經 stdin/stdout JSON 協定驅動 | 排程器有建立、也有 tick，**但從不觸發任務**。`CronCreate` 回成功、`CronList` 列得出、`ScheduleWakeup` 也建得成，然後永遠不響（§10.3） |
+| **終端機 TUI** | 使用者在終端機執行 `claude` 進入互動式 REPL | 正常。cron 會觸發（實測見 [scheduler-measurements.md](references/scheduler-measurements.md) 之 10.1） |
+| **VS Code 外掛（headless）** | 外掛以 `claude.exe --output-format stream-json --input-format stream-json --permission-prompt-tool stdio …` 啟動，經 stdin/stdout JSON 協定驅動 | 排程器有建立、也有 tick，**但從不觸發任務**。`CronCreate` 回成功、`CronList` 列得出、`ScheduleWakeup` 也建得成，然後永遠不響（實測見 [scheduler-measurements.md](references/scheduler-measurements.md) 之 10.3） |
 
-### 2.0 自檢——任何要「稍後被叫醒」的動作之前都做，包括只是等一個背景工作
+### 2.0 自檢與判定——任何要「稍後被叫醒」的動作之前都做，包括只是等一個背景工作
 
-不要憑印象判定。同一 session 內做一次即可；把判定與依據寫進 `./tmp/sched_test/env.txt`（例：`2026-09-06 21:01 env=vscode-plugin 依據=系統提示含 VSCode Extension Context；claude.exe 命令列含 --input-format stream-json`）。兩條判據任一成立即為外掛模式：
+不要憑印象判定。同一 session 內做一次即可；把判定與依據寫進 `./tmp/sched_test/env.txt`（例：`2026-09-06 21:01 env=vscode-plugin 依據=系統提示含 VSCode Extension Context；claude.exe 命令列含 --input-format stream-json`）。三條判據任一成立即為外掛模式：
 
 1. **看系統提示**：含「VSCode Extension Context」或「running within the Claude Agent SDK」→ 外掛。
 2. **查行程命令列**（Windows；Git Bash 內可直接執行；macOS／Linux 改 `ps -ef | grep -c 'input-format stream-json'`）：
@@ -99,28 +99,23 @@ description: |
    powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name='claude.exe'\" | Select-Object -ExpandProperty CommandLine" | grep -c "input-format stream-json"
    ```
 
-   回傳 ≥1 → 外掛；0 → 終端機 TUI。
+   回傳 ≥1 → 外掛；0 → 本條不成立。
+3. **外掛日誌檔存在**：`%APPDATA%/Code/logs/<啟動時間>/window*/exthost/Anthropic.claude-code/Claude VSCode.log`。
 
-判定後的唯一動作：**外掛 → 只用背景計時器／條件輪詢（§6.2）或 `Monitor`（§6.3），絕不建 cron、絕不用 `ScheduleWakeup`**；TUI → 可用 cron，但仍要 §4.1 探針。
+三條皆不成立才判為終端機 TUI。
 
-### 2.1 辨識法（任一成立即可判定為外掛模式）
-
-1. 系統提示含「VSCode Extension Context」或「running within the Claude Agent SDK」字樣。
-2. 查 `claude.exe` 行程的命令列（Windows 用 `Get-CimInstance Win32_Process`）含 `--input-format stream-json`。
-3. 存在外掛日誌檔：`%APPDATA%/Code/logs/<啟動時間>/window*/exthost/Anthropic.claude-code/Claude VSCode.log`。
-
-### 2.2 外掛內 cron 不會響的直接判據
-
-外掛日誌中，排程器第一次看到任務會寫 `[ScheduledTasks] scheduled <id> for <time>`，觸發時寫 `firing <id>`。實測外掛 session 整段只有 `scheduler start()`、`tool_dispatch_end outcome=ok`、`acquired scheduler lock` 三類行，**從未出現 `scheduled … for`**——這一行缺席，就是排程器看不到任務。
-
-成因（自二進位內 JS 還原，屬推測，未在執行期驗證）：session-only 任務清單與排程器計時器分屬不同上下文，工具呼叫讀寫的是一份、計時器讀到的是另一份空清單；TUI 模式下兩者同在根上下文故正常。此為外掛模式之缺陷，非設定問題，**不要試圖在 session 內修它**。
-
-### 2.3 本步的判定與後果
+判定與後果：
 
 | 判定 | 後果 |
 |---|---|
 | 終端機 TUI | cron 可用，但仍須經 §4.1 探針驗證後才依靠 |
-| VS Code 外掛 | **不要建 cron，也不要用 `ScheduleWakeup`**；已建者用 `CronDelete` 清掉。改用背景計時器（§6.2）或 Monitor（§6.3） |
+| VS Code 外掛 | **只用背景計時器／條件輪詢（§6.2）或 `Monitor`（§6.3），絕不建 cron、絕不用 `ScheduleWakeup`**；已建者用 `CronDelete` 清掉 |
+
+### 2.1 外掛內 cron 不會響的直接判據
+
+外掛日誌中，排程器第一次看到任務會寫 `[ScheduledTasks] scheduled <id> for <time>`，觸發時寫 `firing <id>`。實測外掛 session 整段只有 `scheduler start()`、`tool_dispatch_end outcome=ok`、`acquired scheduler lock` 三類行，**從未出現 `scheduled … for`**——這一行缺席，就是排程器看不到任務。
+
+成因（自二進位內 JS 還原，屬推測，未在執行期驗證）：session-only 任務清單與排程器計時器分屬不同上下文，工具呼叫讀寫的是一份、計時器讀到的是另一份空清單；TUI 模式下兩者同在根上下文故正常。此為外掛模式之缺陷，非設定問題，**不要試圖在 session 內修它**。
 
 ---
 
@@ -161,7 +156,7 @@ session 排程的本質是**對話內的提醒**，不是可靠的常駐監控�
 
 ## 4. 第三步：先驗證機制再依靠
 
-**為什麼不能省**：cron 排入的 prompt 與使用者手動貼上的文字在對話內完全相同，單看任一則紀錄都無法斷定來源；「一直沒動靜」與「正常但沒事發生」在使用者眼裡也完全相同。曾有整整一天把「通知管道本身壞了」誤判為「管線壞了」而反覆修沒壞的東西（§10.2）。新環境、新版本、或懷疑機制時，先花兩到五分鐘做下面對應的驗證，結果與時間戳寫進 `./tmp/sched_test/`。
+**為什麼不能省**：cron 排入的 prompt 與使用者手動貼上的文字在對話內完全相同，單看任一則紀錄都無法斷定來源；「一直沒動靜」與「正常但沒事發生」在使用者眼裡也完全相同。曾有整整一天把「通知管道本身壞了」誤判為「管線壞了」而反覆修沒壞的東西（[scheduler-measurements.md](references/scheduler-measurements.md) 之 10.2）。新環境、新版本、或懷疑機制時，先花兩到五分鐘做下面對應的驗證，結果與時間戳寫進 `./tmp/sched_test/`。
 
 ### 4.1 cron：一次性 nonce 探針（不動既有排程）
 
@@ -182,7 +177,7 @@ nonce 出現＝機制成立，順帶量到實際延遲。既有巡檢任務不�
 1. 背景執行 `sleep 60; node <小程式>` → 應在 60 秒後收到通知，且能自 `output-file` 讀到程式輸出。
 2. 背景執行 `sleep 60` → 通知抵達後讀一份 md 並照做 → md 內要求再掛一個 `sleep 60` → 第二次通知後執行 B。
 3. 同時對照 `CronCreate`（一次性、下一分鐘）與 `ScheduleWakeup(60)`：TUI 應觸發，外掛不會。
-4. 驗時限：背景以 `timeout: 60000` 執行 `echo start; sleep 100; echo end` → 應於 60 秒收到 killed 通知、輸出只有 `start`。harness 改版曾改變這項行為（§10.4），新環境或懷疑時重驗。
+4. 驗時限：背景以 `timeout: 60000` 執行 `echo start; sleep 100; echo end` → 應於 60 秒收到 killed 通知、輸出只有 `start`。harness 改版曾改變這項行為（[scheduler-measurements.md](references/scheduler-measurements.md) 之 10.4），新環境或懷疑時重驗。
 
 通過 1、2 才可把計時器當作正式排程；4 的結果決定每個計時器的 `timeout` 怎麼給（§6.2）。
 
@@ -233,11 +228,11 @@ Monitor({
 > **正常** ＝ 該時段有日誌檔，**且**末段有「任務完成」標記，**且**有「已通知」標記，**且**排程離開碼為 0
 > **異常** ＝ 上述任一不成立、日誌中有 ERROR、或**該跑的時段完全沒有產生日誌檔**
 
-最後一條最容易漏、卻最重要：沒有日誌檔代表程式在建立日誌之前就崩潰了（相依套件缺失、語法錯誤），什麼線索都不會留下。判準要一併寫明處置：**手動執行一次以取得真實錯誤訊息**。曾有管線因全域相依被清除而在 import 階段崩潰，連失敗通知都發不出，靜默壞了六天才被發現——正是這條要抓的情形。
+最後一條最容易漏、卻最重要：沒有日誌檔代表程式在建立日誌之前就崩潰了（相依套件缺失、語法錯誤），什麼線索都不會留下。判準要一併寫明處置：**手動執行一次以取得真實錯誤訊息**。這類「程式沒被啟動／連日誌都沒建」的失敗無法靠程式自己的日誌發現，實例見 skill[role-setup-scheduler-for-windows]〈危險之處：這是「靜默失敗」〉。
 
 ### 5.3 離開碼 0 不等於成功
 
-管線若自行捕捉錯誤並優雅結束，作業系統看到的仍是正常退出（`LastTaskResult=0`）。曾有整批資料遺失、只發出「失敗」通知，離開碼仍為 0。**故不可只看排程狀態，必須讀日誌確認有成功標記。**
+管線若自行捕捉錯誤並優雅結束，作業系統看到的仍是正常退出（`LastTaskResult=0`）。**故不可只看排程狀態，必須讀日誌確認有成功標記。**實例見 skill[role-setup-scheduler-for-windows]〈判讀陷阱：`LastTaskResult=0` 不等於任務成功〉。
 
 ### 5.4 異常時的處置授權與界線
 
@@ -308,17 +303,17 @@ CronCreate({
 
 ### 6.2 背景 `sleep` 計時器（TUI 與外掛皆可）
 
-原理：`run_in_background: true` 的行程結束時 harness 送通知叫醒主 agent。**但背景指令自己有時限**：`timeout` 沒給是 1800000（30 分鐘）、最長 7200000（2 小時），到期即被終止、通知為 killed（2026-10-03 實測，§10.4；早期曾觀察到背景工作連跑 89 分鐘未被砍，那是舊版 harness 的行為，已不成立）。所以**每個計時器都明給 `timeout`，且大於該指令最長會跑的秒數**：單段 `sleep` 或迴圈一律 ≤ 6900 秒、搭 `timeout: 7200000`，留 5 分鐘餘裕；更長的等待分段，每段醒來再掛下一段。
+原理：`run_in_background: true` 的行程結束時 harness 送通知叫醒主 agent。**但背景指令自己有時限**：`timeout` 沒給是 1800000（30 分鐘）、最長 7200000（2 小時），到期即被終止、通知為 killed（2026-10-03 實測，見 [scheduler-measurements.md](references/scheduler-measurements.md) 之 10.4；早期曾觀察到背景工作連跑 89 分鐘未被砍，那是舊版 harness 的行為，已不成立）。所以**每個計時器都明給 `timeout`，且大於該指令最長會跑的秒數**：單段 `sleep` 或迴圈一律 ≤ 6900 秒、搭 `timeout: 7200000`，留 5 分鐘餘裕；更長的等待分段，每段醒來再掛下一段。
 
 **依預估時長選執行方式**（判準是「跑多久」與「會不會跨 session」兩者）：
 
 | 情境 | 用法 |
 |---|---|
-| < 2 分鐘 | 前景 Bash（預設 120000、最長 600000，到期即被終止；**以 Agent 工具派出之背景子代理，前景指令滿 180 秒即被轉為背景而非終止**，見下段與 §10.5） |
+| < 2 分鐘 | 前景 Bash（預設 120000、最長 600000，到期即被終止；**以 Agent 工具派出之背景子代理，前景指令滿 180 秒即被轉為背景而非終止**，見下段與 [scheduler-measurements.md](references/scheduler-measurements.md) 之 10.5） |
 | ≥ 2 分鐘、≤ 115 分鐘，可接受隨 session 結束 | `run_in_background: true`，明給 `timeout`（≤ 7200000）；一開始就背景，不先試前景 |
 | > 115 分鐘，或不可因 session 更替而中斷 | detached 執行並分段等待（配方 E） |
 
-**前景指令可能更早被移到背景**：**以 Agent 工具派出之背景子代理（非同步啟動、完成時通知主代理），前景指令滿 180 秒即被轉為背景**，與 `timeout` 參數無關（`300000`、`590000` 皆然；2026-11-20 提案端兩例、主控重現一例，VS Code 外掛）；工具回覆「Command was moved to the background … after running for 180s」，指令續跑、不被終止，完成時通知該子代理.**主代理（VS Code 外掛）與 `claude -p` 內之前景子代理未見此現象**（2026-11-19 主控 200 秒、205 秒皆正常完成）；`claude -p` 另有約 590 秒被轉背景之提案端回報，未重現；其他宿主與版本未測（§10.5）.對策不論情境皆適用：**預估逾 2 分鐘者一開始就背景執行並明給 `timeout`**，等完成通知、讀完輸出才繼續；**指令被移到背景時它仍在跑，不要重起第二份**，等其通知。子代理另受 §1.3 約束。
+**前景指令可能更早被移到背景**：**以 Agent 工具派出之背景子代理（非同步啟動、完成時通知主代理），前景指令滿 180 秒即被轉為背景**，與 `timeout` 參數無關（`300000`、`590000` 皆然；2026-11-20 提案端兩例、主控重現一例，VS Code 外掛）；工具回覆「Command was moved to the background … after running for 180s」，指令續跑、不被終止，完成時通知該子代理.**主代理（VS Code 外掛）與 `claude -p` 內之前景子代理未見此現象**（2026-11-19 主控 200 秒、205 秒皆正常完成）；`claude -p` 另有約 590 秒被轉背景之提案端回報，未重現；其他宿主與版本未測（[scheduler-measurements.md](references/scheduler-measurements.md) 之 10.5）.對策不論情境皆適用：**預估逾 2 分鐘者一開始就背景執行並明給 `timeout`**，等完成通知、讀完輸出才繼續；**指令被移到背景時它仍在跑，不要重起第二份**，等其通知。子代理另受 §1.3 約束。
 
 **典型錯誤形狀**：長批次直接 `run_in_background` 而未給 `timeout`，於 30 分鐘整被終止；其後該批次新開之子程序一律瞬間失敗，事後看像整批全部失敗，於是整批重跑，token 與時間白付。
 
@@ -366,7 +361,7 @@ d=./tmp/<案名>; rm -f "$d/result.json" "$d/node.pid"; [ ! -e "$d/result.json" 
 for i in $(seq 1 30); do [ -s ./tmp/<案名>/node.pid ] && break; sleep 1; done; cat ./tmp/<案名>/node.pid   # 印得出 PID 才算啟動成功；30 秒仍無先讀 run.log
 ```
 
-   重跑、續跑、先試跑後正式跑而沿用同一 `./tmp/<案名>/` 時，上一輪之 `result.json` 會使步驟 2 立即回 `DONE`（讀到的是上一輪之結果），上一輪之 `node.pid` 會使存活判斷看到舊 PID（已結束則誤報 `CRASHED`；已被其他行程重用則誤判仍在跑）。刪除放在 agent 端、啟動之前，不放在工作腳本開頭：等待若在 node 啟動完成前即掛上，仍會先看到舊檔。要保留上一輪結果供比對者，先改名搬開（如 `result.prev.json`），不留在等待所看之路徑。實測（2026-11-28）：放一個舊 `result.json` 與已結束之 PID，舊寫法立即回 `DONE` 並讀到舊結果；上列寫法等到本次 30 秒之工作寫出結果才回 `DONE`。detached 行程在工具呼叫結束、乃至啟動它的 Claude Code 行程結束後都照常跑完（§10.4）。
+   重跑、續跑、先試跑後正式跑而沿用同一 `./tmp/<案名>/` 時，上一輪之 `result.json` 會使步驟 2 立即回 `DONE`（讀到的是上一輪之結果），上一輪之 `node.pid` 會使存活判斷看到舊 PID（已結束則誤報 `CRASHED`；已被其他行程重用則誤判仍在跑）。刪除放在 agent 端、啟動之前，不放在工作腳本開頭：等待若在 node 啟動完成前即掛上，仍會先看到舊檔。要保留上一輪結果供比對者，先改名搬開（如 `result.prev.json`），不留在等待所看之路徑。實測（2026-11-28）：放一個舊 `result.json` 與已結束之 PID，舊寫法立即回 `DONE` 並讀到舊結果；上列寫法等到本次 30 秒之工作寫出結果才回 `DONE`。detached 行程在工具呼叫結束、乃至啟動它的 Claude Code 行程結束後都照常跑完（[scheduler-measurements.md](references/scheduler-measurements.md) 之 10.4）。
 2. **分段等待**：
 
 ```
@@ -374,7 +369,7 @@ Bash({ run_in_background: true, timeout: 7200000, description: '等待 <案名>�
   command: 'd=./tmp/<案名>; end=$(( $(date +%s) + 6900 )); while [ ! -f "$d/result.json" ] && node -e "process.kill(+process.argv[1],0)" "$(cat "$d/node.pid")" 2>/dev/null && [ "$(date +%s)" -lt "$end" ]; do sleep 30; done; if [ -f "$d/result.json" ]; then echo "DONE $(date +%H:%M:%S)"; elif [ "$(date +%s)" -ge "$end" ]; then echo "STILL-RUNNING $(date +%H:%M:%S)"; else echo "CRASHED $(date +%H:%M:%S)"; tail -20 "$d/run.log"; fi' })
 ```
 
-`DONE` → 讀結果檔並驗產物；`STILL-RUNNING` → 原指令重掛下一段；`CRASHED`（行程已不在卻沒有結果檔）→ 讀 `run.log` 找原因，找到前不要重跑。存活判斷用 `process.kill(pid, 0)`，Windows 亦可用；PID 必須是工作自己寫的 Windows PID，Bash 的 `$!` 是 MSYS PID，`taskkill` 不認。**換了 session 先查結果檔與 PID，兩者皆無才重跑**——不因 session 中斷就重跑，那正是白燒時間與 token 的主因。要中止時以 `cmd //c "taskkill /F /T /PID <node.pid 之值>"` 連子行程一起結束，先徵詢使用者。派工外部 AI 的完整範本另見 dispatch-* 技能之〈逾時與等待〉。
+`DONE` → 讀結果檔並驗產物；`STILL-RUNNING` → 原指令重掛下一段；`CRASHED`（行程已不在卻沒有結果檔）→ 讀 `run.log` 找原因，找到前不要重跑。存活判斷用 `process.kill(pid, 0)`，Windows 亦可用；PID 必須是工作自己寫的 Windows PID，Bash 的 `$!` 是 MSYS PID，`taskkill` 不認。**換了 session 先查結果檔與 PID，兩者皆無才重跑**——不因 session 中斷就重跑，那正是白燒時間與 token 的主因。要中止時以 `cmd //c "taskkill /F /T /PID <node.pid 之值>"` 連子行程一起結束，先徵詢使用者。派工外部 AI 之派工腳本範本見各 dispatch-* 技能〈逾時與等待〉之〈執行步驟〉步驟 1，四家共通之規則見 [dispatch-common.md](../dispatch-claude/references/dispatch-common.md)。
 
 **典型錯誤形狀**（完成條件被上一輪滿足）：先以少量資料試跑、再以同一路徑跑全量，等待立即回 `DONE`，讀到的是試跑之結果，因筆數與全量不符才發現；長批次中途停掉、修正後自某步續跑而沿用累加之步驟日誌，等待因上一輪之同名完成行立即成立。兩者外表皆與正常完成無異，未另核數量即誤報完成，或接著跑下游而用到舊產物。
 
@@ -521,7 +516,7 @@ CronDelete({ id })    // id 由 CronCreate 回傳
 
 **長時間沒有巡檢回報時的排查順序**：
 
-1. 辨識模式（§2.1）——外掛模式下 cron 不會響，直接換機制。
+1. 辨識模式（§2.0）——外掛模式下 cron 不會響，直接換機制。
 2. `CronList`——任務還在嗎？（只證明註冊在案，不證明會觸發）
 3. 紀錄檔覆蓋率（§4.4）——最後一筆是幾點？
 4. 看最後一則通知的性質——計時器是 killed（撞到背景時限：沒給 `timeout` 或單段超過時限，改照 §6.2 明給並分段），或 Monitor 到期而沒重掛（§6.3）。
@@ -532,71 +527,7 @@ CronDelete({ id })    // id 由 CronCreate 回傳
 
 ## 10. 實測數據附錄
 
-以下皆為真實觀測，日期為觀測日；作為判斷依據，不要再憑推測改寫。
-
-### 10.1 終端機 TUI（2026-08）
-
-| 觀測 | 結果 |
-|---|---|
-| 每小時 recurring（`10 * * * *`）排定 `:10` | 實際抵達 `:26`／`:29`／`:26`／`:26`，晚 16～19 分 |
-| 一次性 probe（`recurring: false`）排定 `15:57` | `15:57:06` 抵達，晚 6 秒 |
-| 紀錄檔覆蓋率 | 連續 40 個整點零缺口，含整夜 00:00～07:00 |
-
-兩種任務跑在同一 session、同一段時間，差別只有 `recurring`，故延遲主因是 recurring 的 jitter 而非對話忙碌；probe 於 REPL 才空出數十秒即抵達，證明 idle 阻擋成本很小。jitter 上限（每小時 6 分）不足以解釋全部的 16～19 分，殘差成因未查證，但已可確定「錯開對話忙碌區間」不是有效對策。巡檢工作是回頭讀已寫好的日誌，晚 16 分鐘讀到的內容完全相同，故 jitter 無害；只有「需在事件發生當下介入」才值得換機制。
-
-### 10.2 VS Code 外掛（2026-08-10）
-
-| 觀測 | 結果 |
-|---|---|
-| 同一 session 內四次建立 cron，橫跨忙碌與完全靜默 45 分鐘的時段 | 一整天未曾送達（其中一次在改碼中「確實送達」一次，與後來的假說不符，成因不明，如實保留） |
-| `Monitor` 每 60 秒推送 | `#1 15:50:38`、`#2 15:51:38`，使用者完全未發訊息仍準時喚醒並對外回話 |
-| 管線內建巡檢 | 管線結束訊息之後緊接「巡檢：已更新紀錄檔」，檔案 mtime 與管線結束同秒 |
-
-當時的教訓：連續一整天以為「排程壞了要修管線」，實際壞的是通知管道本身。
-
-### 10.3 VS Code 外掛（2026-09-05～06）
-
-| 觀測 | 結果 |
-|---|---|
-| `CronCreate` 一次性任務，23:16 建立、排定次日 00:14 | 機器整夜未休眠、`claude.exe` 同一 PID 存活、每 45 秒 heartbeat、狀態 idle；次日 10:08 仍掛在 `CronList`，未觸發 |
-| `ScheduleWakeup delaySeconds=60` | 內部轉成一次性 cron，未觸發 |
-| 再建一次性 `CronCreate`（8 分鐘後） | 未觸發，仍在佇列 |
-| 背景 `sleep 60; node …` | 準時執行，通知 7 秒內抵達，本 session 接續 |
-| 背景計時器 60 秒 → 讀 md → 再掛 60 秒 → 執行 B | 兩次喚醒各延遲 5～6 秒，全程 2 分鐘 |
-| 背景計時器 3,600 秒 | 到期後 15 秒通知抵達 |
-| 外掛日誌 | 整段 session 無任何 `[ScheduledTasks] scheduled <id> for` 或 `firing` 行 |
-
-### 10.4 VS Code 外掛（2026-10-03）：背景指令與 Monitor 開始受時限約束
-
-| 觀測 | 結果 |
-|---|---|
-| 背景 `timeout: 60000` 執行 `echo start; sleep 100; echo end` | 60 秒被終止，通知 status 為 killed（stopped after reaching its background time limit），輸出只有 `start` |
-| 背景未給 `timeout` 執行 `sleep 2000` | 18:30:45 開始、19:00:45 被終止，即預設 30 分鐘 |
-| `Monitor` 工具說明 | `timeout_ms` 預設 300000，超過 1800000 一律夾回；說明與參數表已無 `persistent` |
-| `Monitor` 帶 `persistent: false` 呼叫 | 未被拒，照常執行並照 `timeout_ms` 計時——參數被忽略 |
-| 前景 Bash 以 `nohup node <150 秒工作> &` 啟動 | 該次工具呼叫結束後照常跑完、寫出完成檔 |
-| 巢狀 `claude -p` 的 Bash 以 `nohup` 啟動 90 秒工作 | 該 `claude` 行程 8 秒後結束，工作仍於第 90 秒寫出完成檔 |
-| 配方 E 之分段等待（結果檔／PID 存活／本段到期三判斷） | `DONE`、`STILL-RUNNING`（本段改 20 秒驗證）、`CRASHED`、重掛後 `DONE` 皆如預期；`process.kill(pid, 0)` 於 Windows 可判斷存活 |
-
-§10.3 的 3,600 秒計時器、以及早期背景工作連跑 89 分鐘未被砍的觀察，在此日的 harness 下不再成立（未給 `timeout` 即於 30 分鐘被終止）。harness 改版會改變這類行為，懷疑時照 §4.2 第 4 點重驗。
-
-### 10.5 子代理與前景指令之時限（2026-11-19）
-
-| 觀測 | 結果 |
-|---|---|
-| 主控：主代理於 VS Code 外掛內以前景 Bash 執行 200 秒之指令（`timeout: 300000`） | 正常完成，未被移到背景 |
-| 子代理（Agent 工具，前景；`claude -p` 內，Windows）以前景 Bash 執行每 20 秒印一行、共 205 秒之 node 指令（`timeout: 300000`） | 完整輸出（10 行 tick 與結束行），未被移到背景；單次 |
-| 子代理以 `run_in_background: true` 起 40 秒之 node 指令（約 15:24:06 起跑），12 秒後結束回合 | 3 分鐘後標記檔未寫出、該 PID 已不存在：背景指令隨子代理結束回合被終止；單次 |
-| 子代理以 `nohup node … &` 起同一指令後結束回合 | 40 秒後標記檔寫出（detached 行程存活）；單次 |
-| 子代理起上述背景指令後，以前景 `until [ -f <標記檔> ]; do sleep 5; done`（`timeout: 120000`）等待 | 迴圈放行；標記檔寫出後迴圈結束；完成通知於回合內（迴圈結束之後）抵達；子代理讀得到結果；單次 |
-| 主代理前景 `sleep 25; echo …`；前景 `sleep 2; echo …` | 前者被擋（訊息指示改用等待條件之 until 迴圈，或 `run_in_background: true`；不得串較短之 sleep 繞過），後者放行 |
-| （2026-11-20，提案端）主代理於 VS Code 外掛內前景執行 200 秒之 `until … sleep 5` 迴圈（`timeout: 300000`） | 正常完成（204 秒），未被移到背景 |
-| （2026-11-20，提案端）**以 Agent 工具派出之背景子代理**（非同步啟動、完成時通知主代理；其系統提示含「running within the Claude Agent SDK」而無 VS Code 字樣）前景執行 150 秒之同式迴圈 | 正常完成（152 秒） |
-| （2026-11-20，提案端）同一背景子代理前景執行 220 秒之同式迴圈（`timeout: 300000`） | 工具於第 182 秒返回「Command was moved to the background (ID: …) after running for 180s. … You will be notified when it completes. It is running now: do not start a second copy while it runs. …」；指令續跑至 223 秒完成（離開碼 0），未被終止；完成通知於子代理之回合內抵達 |
-| （2026-11-19，提案端）另一背景子代理（另一模型）之前景等待迴圈，`timeout: 590000` | 滿 180 秒被轉為背景並續跑，其後以完成通知叫醒 |
-| （2026-11-20，主控重現）VS Code 外掛之 session 內以 Agent 工具派背景子代理，前景執行 220 秒之同式迴圈（`timeout: 300000`） | 第 180 秒被轉為背景（回覆同上，另附「No output had been read from it when it was moved. A program that buffers its output … can keep the output file empty until the command finishes.」）；續跑至 224 秒完成（離開碼 0），未被終止 |
-
-**背景子代理之前景指令滿 180 秒即被轉為背景**（2026-11-20 提案端兩例、主控重現一例；門檻與 `timeout` 參數無關——`300000` 與 `590000` 皆於 180 秒轉）：指令不被終止，續跑並以完成通知叫醒該子代理.**未重現者**:主代理（VS Code 外掛）與 `claude -p` 內之前景子代理（上表 2026-11-19 兩列）——兩者皆為會擋住上層之執行方式,差別可能在此(推測,未驗).`claude -p` 內之背景子代理、終端機 TUI 內之背景子代理未測;`claude -p` 另有約 590 秒被轉背景之提案端回報,未重現.單一宿主、單一版本區間(VS Code 外掛 2.1.32x),宿主或版本不同時照 §4.2 之作法重驗.
+原始觀測表（日期、數列、各版 harness 之行為）已逐字移至 [scheduler-measurements.md](references/scheduler-measurements.md)，本檔以「`scheduler-measurements.md` 之 10.x」引用其節：10.1 終端機 TUI 之 cron 延遲與覆蓋率；10.2、10.3 VS Code 外掛內 cron 不觸發、計時器與 `Monitor` 正常；10.4 背景指令與 `Monitor` 之時限；10.5 子代理與前景指令之時限。結論已寫入 §1.2、§2、§6.2；觀測為判斷依據，不要再憑推測改寫。
 
 ---
 
@@ -606,7 +537,7 @@ CronDelete({ id })    // id 由 CronCreate 回傳
 
 ```
 - [ ] 動手前已做 §2.0 自檢——包括「只是等一個背景工作再繼續」的情境——判定與依據寫在 ./tmp/sched_test/env.txt
-- [ ] 已辨識執行環境（TUI／外掛），並依 §2.3 選了該環境可用的機制；外掛內沒有建任何 cron／ScheduleWakeup
+- [ ] 已辨識執行環境（TUI／外掛），並依 §2.0 之判定表選了該環境可用的機制；外掛內沒有建任何 cron／ScheduleWakeup
 - [ ] 已用 §4 對應的方式驗證機制真的會叫醒，證據在 ./tmp/sched_test/
 - [ ] 每個背景計時器／輪詢都明給 `timeout`（≤ 7200000）且大於其最長秒數、單段 ≤ 6900 秒；超過 115 分鐘的工作已 detached（配方 E）；`run_in_background` 之指令內未再以 `&` 結尾（§6.2）；Monitor 已安排每 30 分鐘重掛
 - [ ] 等待之完成條件只會由本次執行滿足：結果檔與 PID 檔已於啟動前刪除並回驗（配方 E）；沿用之累加日誌只比對 agent 於啟動前寫下之錨點行之後（配方 D ④）
