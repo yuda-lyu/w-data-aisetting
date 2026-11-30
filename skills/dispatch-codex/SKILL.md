@@ -5,7 +5,7 @@ description: 當任務需要委派給 Codex，或需要把 Codex 納入多代理
 
 # dispatch-codex
 
-使用 `w-dispatch-ai` 的 `dispatchCodex()` 執行自動化 Codex 任務（本技能對照 1.0.112，**1.0.111、1.0.112 對本轉接器無使用端改變**〔以 `src/` 核對：自 1.0.110 起 `dispatchCodex.mjs` 與 codex 條目皆未動，1.0.112 只動 `dispatchAntigravity` 與條目表之 `oc:opencode/hy4-flash-free`、agy 條目〕，故下列 1.0.110 之改變與〈轉接器契約〉、〈安裝檢查〉2026-11-23（1.0.110）對照仍為現行；`dispatchCodex()` 之固定參數自 1.0.17 起未變動，**但 1.0.109 起新增自用鍵 `cleanCodexRefs`（派工後預設清除該次新留下之 `refs/codex/*`）、帶 `--json` 時結果另帶 `raw`／`commands`，且 `sandbox`／`exe`／`cwd`／`env`／`maxRetries` 給了無效值之處置改為拒絕或視為未給；1.0.110 起再收嚴：影響計費之 `model` 給了而非原始非空字串、`env` 各變數之值給了而非字串（`undefined` 與 `''` 合法）即回 `params`（`attempts: 0`、不起子程序），見〈轉接器契約〉與〈安裝檢查〉2026-11-23（1.0.110）對照**；1.0.73 起每次 spawn 前有機器級守門 `spawnGate`，codex 預設不限，見〈逾時分層〉選項表；1.0.79 起遞補層對 `codex` 條目於呼叫前先看額度、用量 ≥95% 即略過（`quotaGate`，遞補層選項、非 `dispatchCodex()` 的自用鍵），見〈逾時分層〉選項表；1.0.49 起 `validate` 改由套件自行判定，見〈轉接器契約〉）。轉接器會呼叫 `codex exec`、透過 stdin 傳入提示詞、設定沙箱政策、略過 Git 儲存庫限制、管理逾時與程序樹清理，並以結果物件回報失敗。
+使用 `w-dispatch-ai` 的 `dispatchCodex()` 執行自動化 Codex 任務（本技能對照 1.0.127〔`dispatchCodex()` 自 1.0.110 起無使用端改變，以套件 git 紀錄核對 `src/dispatchCodex.mjs` 自 1.0.110 起未再動；1.0.127 之內建條目表新增 `codex:gpt-6.2-sol`，codex 條目 3 → 4、內建 providers 共 43 條；2026-11-30 以 codex-cli 0.171.0 經套件派工函數實跑，旗標與 `--json` 事件解析皆與前版相同，見〈模型驗證〉與〈安裝檢查〉2026-11-30 對照〕，**1.0.111、1.0.112 對本轉接器無使用端改變**〔以 `src/` 核對：自 1.0.110 起 `dispatchCodex.mjs` 與 codex 條目皆未動，1.0.112 只動 `dispatchAntigravity` 與條目表之 `oc:opencode/hy4-flash-free`、agy 條目〕，故下列 1.0.110 之改變與〈轉接器契約〉、〈安裝檢查〉2026-11-23（1.0.110）對照仍為現行；`dispatchCodex()` 之固定參數自 1.0.17 起未變動，**但 1.0.109 起新增自用鍵 `cleanCodexRefs`（派工後預設清除該次新留下之 `refs/codex/*`）、帶 `--json` 時結果另帶 `raw`／`commands`，且 `sandbox`／`exe`／`cwd`／`env`／`maxRetries` 給了無效值之處置改為拒絕或視為未給；1.0.110 起再收嚴：影響計費之 `model` 給了而非原始非空字串、`env` 各變數之值給了而非字串（`undefined` 與 `''` 合法）即回 `params`（`attempts: 0`、不起子程序），見〈轉接器契約〉與〈安裝檢查〉2026-11-23（1.0.110）對照**；1.0.73 起每次 spawn 前有機器級守門 `spawnGate`，codex 預設不限，見〈逾時分層〉選項表；1.0.79 起遞補層對 `codex` 條目於呼叫前先看額度、用量 ≥95% 即略過（`quotaGate`，遞補層選項、非 `dispatchCodex()` 的自用鍵），見〈逾時分層〉選項表；1.0.49 起 `validate` 改由套件自行判定，見〈轉接器契約〉）。轉接器會呼叫 `codex exec`、透過 stdin 傳入提示詞、設定沙箱政策、略過 Git 儲存庫限制、管理逾時與程序樹清理，並以結果物件回報失敗。
 
 需要變更模型／設定旗標、沙箱行為或非互動輸出時，讀取 [references/codex-flags.md](references/codex-flags.md)。
 
@@ -124,7 +124,19 @@ await wda.dispatchCodex(prompt, {
 
 **它不是型錄的 priority 1**：2026-10-27 之型錄中 `gpt-6.1-terra` 排 priority 3、描述僅 `GPT-6.1 Terra Codex model.`，脈絡 500K（與 `gpt-6.1-sol` 同）；priority 1 仍為 `gpt-6.1-sol`、2 為 `gpt-6-astra`。選 terra 是使用者之成本取捨：同日報導（kocpc）引 OpenAI 定價 Terra 輸入／輸出每百萬 token US$1／US$5，為 Sol 之半；Artificial Analysis 綜合指數 Terra（Max）與 Sol（Medium）同為 48；最複雜之程式任務該報導仍建議 Sol 或 Astra。任務明顯超出 terra 能力時可改派 `gpt-6.1-sol`（或 `gpt-6-astra`），但須在回報說明換了模型。
 
-**條目表的強度是 `high`，不是本節的 `max`**：`providers.mjs` 自 1.0.59 起有 `codex:gpt-6.1-terra`，codex 條目依序為 `codex:gpt-5.6-luna` → `codex:gpt-6.1-terra` → `codex:gpt-6.1-sol`（1.0.55～1.0.58 無 terra），三條皆自帶 `['--config','model_reasoning_effort="high"']`（套件 2026-09-30 起把各家條目的思考強度統一設為 `high`）。沿用 terra 條目時要自己把強度覆寫為 `max`（例：`resolveProviders` 之 `pick: ['codex:gpt-6.1-terra']` 配 `patch` 覆寫 `extraArgs`）；codex 條目之唯讀鎖在獨立的 `sandbox` 欄位，覆寫 `extraArgs` 不影響它，但**覆寫時仍須把該條目 `extraArgs` 原本的其他參數一併帶回**。全取遞補時 luna 仍排第一，外審要用 terra 就明確 `pick`，不要依賴全取順序。
+**條目表的強度是 `high`，不是本節的 `max`**：`providers.mjs` 自 1.0.59 起有 `codex:gpt-6.1-terra`、自 1.0.127 起有 `codex:gpt-6.2-sol`，codex 條目依序為 `codex:gpt-5.6-luna` → `codex:gpt-6.2-sol` → `codex:gpt-6.1-terra` → `codex:gpt-6.1-sol`（1.0.55～1.0.58 無 terra；6.2-sol 為新首選，排 luna 之後、terra 之前），四條皆自帶 `['--config','model_reasoning_effort="high"']`（套件 2026-09-30 起把各家條目的思考強度統一設為 `high`）。沿用 terra 條目時要自己把強度覆寫為 `max`（例：`resolveProviders` 之 `pick: ['codex:gpt-6.1-terra']` 配 `patch` 覆寫 `extraArgs`）；codex 條目之唯讀鎖在獨立的 `sandbox` 欄位，覆寫 `extraArgs` 不影響它，但**覆寫時仍須把該條目 `extraArgs` 原本的其他參數一併帶回**。全取遞補時 luna 仍排第一，外審要用 terra 或 6.2-sol 就明確 `pick`，不要依賴全取順序。
+
+**外審改用 `gpt-6.2-sol`（本技能之通用預設仍為 `gpt-6.1-terra`，不改）**：主控之外審遞補鏈自 2026-11-30 起，codex 位首選為 `gpt-6.2-sol`、強度 `max`，其後依序為 agy `gemini-4-neon-high` → agy `claude-opus-5-5-high` → agy `gemini-4-hydrogen-high`（agy 段見 skill[dispatch-antigravity]）。這是外審之取捨，**未指定走外審遞補鏈之派工，仍照本節預設 `gpt-6.1-terra`＋`max`**。外審取 `codex:gpt-6.2-sol` 條目並覆寫強度：
+
+```javascript
+resolveProviders(providers, {
+    env,
+    pick: ['codex:gpt-6.2-sol'],
+    patch: { 'codex:gpt-6.2-sol': { extraArgs: ['--config', 'model_reasoning_effort="max"'] } },
+});
+```
+
+唯讀鎖在 `sandbox` 欄位，上列覆寫不影響它；外審要把報告落檔者，同一個 `patch` 另覆寫 `sandbox: 'workspace-write'`（見〈沙箱與網路〉）。`gpt-6.2-sol` 之型錄預設強度為 **`low`**（`codex debug models`，codex-cli 0.171.0），不傳強度就跑最淺，所以條目帶 `high`、外審須覆寫為 `max`。套件於 codex-cli 0.171.0 之實跑（2026-11-30，經 `resolveProviders({ pick })`＋`dispatchAiFallback`，唯讀沙箱）：條目原樣（`high`）簡答 4.9 秒回 `OK`，標頭 `model: gpt-6.2-sol`、`sandbox: read-only`、`reasoning effort: high`；`patch` 覆寫為 `max` 後簡答 6.3 秒回 `OK`，標頭 `reasoning effort: max`；條目強度加 `--json` 並要求執行唯讀指令 `echo`，9.5 秒成交，`commands[0]` 之 `exitCode`、`status`、`output` 皆正確，三次皆未新增 `refs/codex/*`。唯讀沙箱之寫檔金絲雀未對本條重測，沿用 sol 條目之實測（本技能亦未重驗）。
 
 ```javascript
 import wda from 'w-dispatch-ai';
@@ -161,7 +173,7 @@ console.log(result.stdout);
 - **審計必須自己讀檔**。把檔案內容貼進提示詞不算獨立審計：被派對象只看得到你挑給它的片段，找不出你漏掉的地方，而那正是複審的唯一價值。
 - **驗證猜想必須能寫檔並執行**。不能寫測試就只剩推論；「我認為可能是 X」沒有可重現的執行結果，不是結論。
 - **不想放權時，換的是任務或環境，不是砍權限**。把目標複製或 `git worktree` 出一份到獨立目錄，以 `-C` 指向該處並用 `workspace-write`，讓被派對象在裡面有完整讀寫執行，事後自己審 diff。給半套權限硬派，是拿「看起來安全」換掉任務本身。
-- **沿用 `w-dispatch-ai/src/providers.mjs` 的條目要先看鎖**：表內三條 codex 條目（`codex:gpt-5.6-luna`、`codex:gpt-6.1-terra`〔1.0.59 起〕、`codex:gpt-6.1-sol`）都帶 `sandbox: 'read-only'`，那是給純文字生成與遞補用的唯讀檔位；照抄去派審計落檔或寫測試必然做不成，要改成 `workspace-write`（強度另見〈必要預設值〉）。
+- **沿用 `w-dispatch-ai/src/providers.mjs` 的條目要先看鎖**：表內四條 codex 條目（`codex:gpt-5.6-luna`、`codex:gpt-6.2-sol`〔1.0.127 起〕、`codex:gpt-6.1-terra`〔1.0.59 起〕、`codex:gpt-6.1-sol`）都帶 `sandbox: 'read-only'`，那是給純文字生成與遞補用的唯讀檔位；照抄去派審計落檔或寫測試必然做不成，要改成 `workspace-write`（強度另見〈必要預設值〉）。外審取 `codex:gpt-6.2-sol` 而要把報告落檔者，`patch` 同時覆寫 `extraArgs`（強度 `max`）與 `sandbox: 'workspace-write'`。
 
 只有在使用者任務確實需要，而且執行環境已妥善隔離時，才可使用 `danger-full-access`。
 
@@ -440,11 +452,13 @@ Codex 於目標 repo 留下之 `refs/codex/turn-diffs/checkpoints/*`（turn-diff
 
 ## 模型驗證
 
+**2026-11-30 之型錄（codex-cli 0.171.0，套件以 `codex debug models` 實查，不呼叫模型；本技能未重查）共 12 支、其中 `visibility: list` 者 10 支**：`gpt-6.2-sol`（priority 1、預設強度 `low`、脈絡 500K；套件 1.0.127 起收為 `codex:gpt-6.2-sol`）、`gpt-6.2-astra`（2、預設 `low`、脈絡 272K；套件不收）、`gpt-6.1-terra`（3、預設 `low`、500K；**仍為本技能之必要預設值**）、`gpt-reserve`（4，`hide`）、`gpt-6.1-sol`（5、預設 `low`、500K）、`gpt-6-astra`（6）、`gpt-6-sol`（7）、`gpt-6-luna`（8）、`gpt-5.6-sol`（9）、`gpt-5.6-terra`（10）、`gpt-5.6-luna`（11、預設 `medium`、272K）、`codex-auto-review`（12，`hide`）。**priority 1 已由 `gpt-6.1-sol` 換為 `gpt-6.2-sol`**；套件三條舊條目（`gpt-5.6-luna`、`gpt-6.1-terra`、`gpt-6.1-sol`）皆仍在型錄而保留。`gpt-6.2-sol` 支援 `low`～`max` 與 `ultra`，預設 `low`，與 terra 同樣必須明傳強度。codex-cli 0.169 起 `codex exec` 於**未信任目錄**停用專案設定與 MCP（套件回饋稱 `--trust` 可存信任，本技能未驗；本套件以 `--config` 明給設定，不受影響）；0.171 起 `exec` 改用共用之 app-server 客戶端，套件 `--json` 事件與 `commands` 之解析於 0.171.0 實跑一致（見〈安裝檢查〉）。
+
 Codex 0.163.0 的執行期模型型錄（`codex debug models`，2026-10-27 實查，全表 10 支、其中 `visibility: list` 者 8 支）新增 `gpt-6.1-terra`（priority 3、描述 `GPT-6.1 Terra Codex model.`、脈絡 500K），支援 `low`／`medium`／`high`／`xhigh`／`max`／`ultra`，`default_reasoning_level` 為 **`low`**，所以必須明確傳入 `max`。
 
 （2026-10-27 型錄之完整表〔`gpt-6.1-sol`、`gpt-6-astra`、`gpt-6.1-terra`、`gpt-6-sol`、`gpt-6-luna`、`gpt-5.6-*` 之 priority、預設 effort、脈絡、備註〕移至 [references/codex-model-catalog-log.md](references/codex-model-catalog-log.md)；重點：`gpt-6.1-sol` priority 1、`gpt-6-astra` 2、**`gpt-6.1-terra` 3＝本技能必要預設值**，其預設 effort 為 `low`，所以必須明傳 `max`。）
 
-型錄另有兩支 `visibility: hide` 之項目（`gpt-reserve`、`codex-auto-review`），非派工用。**型錄幾週內就會重排**（2026-09-30 前 7 支、priority 1 為 astra；09-30 為 10 支；10-18 為 9 支；10-27 為 10 支），所以固定 slug 前一律重跑 `codex debug models`，不要照抄本表。
+型錄另有兩支 `visibility: hide` 之項目（`gpt-reserve`、`codex-auto-review`），非派工用。**型錄幾週內就會重排**（2026-09-30 前 7 支、priority 1 為 astra；09-30 為 10 支；10-18 為 9 支；10-27 為 10 支；11-30 為 12 支、priority 1 為 `gpt-6.2-sol`），所以固定 slug 前一律重跑 `codex debug models`，不要照抄本表。
 
 若模型被拒絕，應先檢查 CLI 與帳號，不可靜默切換模型：
 
@@ -475,6 +489,16 @@ codex exec --help
 ls ~/.codex/.sandbox/setup_marker.json   # Windows：存在才代表 elevated 沙箱設定已完成
 ```
 
+2026-11-30 對照（1.0.127）：以 `w-dispatch-ai` 套件 README 行為變更紀錄第 101～108 條、套件 `src/providers.mjs` 實計與 2026-11-30 之四家 CLI 更新調研結論核對（套件側以 codex-cli **0.171.0** 經其派工函數最小實跑；**本技能本輪未自行呼叫 Codex**）。`dispatchCodex()` 之固定參數與自用鍵無改變，**呼叫方式不變**：
+
+| 項目 | 2026-11-30 之結果 |
+|---|---|
+| 已驗證 CLI 版本 | codex-cli **0.171.0**（上次對照為 0.167.0／0.167.1）；`w-dispatch-ai` **1.0.127**；`exec`、`--sandbox`、`--skip-git-repo-check`、`-m`、`-c`／`--config`、`--json`、`-o` 皆仍在 |
+| `--json` 與 `commands` | 套件以 `codex:gpt-6.1-terra` 條目原樣加 `--json` 實跑（12.7 秒成交）：事件 `thread.started`、`turn.started`、`item.started`／`item.completed`（`command_execution`）、`item.completed`（`agent_message`）、`turn.completed` 與 1.0.109 之解析一致，`commands[0]` 之 `exitCode`、`output` 正確、`raw` 有，`refs/codex/*` 未新增；另以 `codex:gpt-6.2-sol` 加 `--json` 實跑 9.5 秒成交，結果同形 |
+| `getQuotaCodex` | 套件實跑 2.0 秒回 `ok`（視窗 `5小時`、`7天`） |
+| `providers.mjs` | codex 條目 3 → **4**（新增 `codex:gpt-6.2-sol`，次序 luna → 6.2-sol → terra → 6.1-sol，既有三條逐欄不變）；內建 providers 現為 **43 條**（byKind：opencode 21、antigravity 7、claude 5、codex 4、api-anthropic 3、api-typesafe-systemone 2、api-openai-compat 1，2026-11-30 以套件 `providers.mjs` 實計） |
+| 未驗 | 唯讀沙箱之寫檔金絲雀未對 `gpt-6.2-sol` 重測（沿用 sol 條目之實測）；`--trust`（0.169 起未信任目錄）本技能與套件皆未驗 |
+
 2026-11-23 對照（1.0.110）：以 `w-dispatch-ai` **1.0.110** 之原始碼（`src/readSafeOpt.mjs`、`src/dispatchCodex.mjs`、`src/runExecCli.mjs`、`src/dispatchAiFallback.mjs`）與 README 行為變更紀錄第 87、88 條核對（**未實際呼叫 Codex**）。`dispatchCodex()` 之固定參數與自用鍵不變；**變的是給了無效值之處置再收嚴到影響計費之 `model` 與 `env` 各變數之值**——使用端若依賴「無效即退回預設」或「`env` 值為 `null`／數字會被轉成字串」須改為不給該欄或給有效值（要移除 `env` 變數就給 `undefined`）：
 
 | 項目 | 1.0.110 之行為（修前） |
@@ -496,6 +520,6 @@ ls ~/.codex/.sandbox/setup_marker.json   # Windows：存在才代表 elevated �
 | `timeoutMs` | 1.0.92 起：1～2147483647 之整數才採用，其餘用預設 300000，不夾上限 |
 | 遞補層 `shouldStop`／`minAttemptMs`／守門期限 | 與呼叫端 `spawnGate` 物件之同名鍵以「或」／「取較大者」合併；有期限時探針與排鎖等候受期限約束（見〈逾時分層〉選項表） |
 | 遞補層之條目層 `params` 失敗 | 於發 `try` 之前判，不發 `try`、`onUsage` 不入帳 |
-| `providers.mjs` | codex 條目仍 3 條；內建 providers 現為 35 條 |
+| `providers.mjs` | codex 條目當時為 3 條、內建 providers 當時為 35 條（現況見 2026-11-30 對照：codex 4 條、共 43 條） |
 
 歷次查核（2026-11-13 及更早之對照表與實測紀錄）已移至 [references/codex-check-history.md](references/codex-check-history.md)；Windows 讀中文檔之實測表與 2026-11-13 重驗已移至 [references/codex-win-nonascii-log.md](references/codex-win-nonascii-log.md)。

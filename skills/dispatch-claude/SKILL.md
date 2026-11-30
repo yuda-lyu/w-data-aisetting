@@ -5,7 +5,7 @@ description: 當任務需要委派給 Claude，或需要把 Claude 納入多代�
 
 # dispatch-claude
 
-使用 `w-dispatch-ai` 的 `dispatchClaude()` 執行 Claude Code（本技能對照 1.0.112，**1.0.111、1.0.112 對本轉接器無使用端改變**〔以 `src/` 核對：自 1.0.110 起 `dispatchClaude.mjs`、`dispatchApiAnthropic.mjs` 與 claude 條目皆未動，1.0.112 只動 `dispatchAntigravity` 與條目表之 `oc:opencode/hy4-flash-free`、agy 條目〕，故下列 1.0.110 之改變與〈轉接器契約〉、〈安裝檢查〉2026-11-23（1.0.110）對照仍為現行；`dispatchClaude()` 之固定旗標自 1.0.17 起未變動，**但 1.0.92 起 `timeoutMs`、1.0.105 起 `key`、1.0.109 起 `skipPermissions`／`exe`／`cwd`／`env`／`maxRetries` 給了無效值之處置已改為拒絕或視為未給；1.0.110 起再收嚴：影響計費之 `model`、`crossCheck`、`fetch` 與 `env` 各變數之值給了而無效即回 `params`（`attempts: 0`、不起子程序），REST `dispatchApiAnthropic` 之 `effort`／`body`／`fetch` 同；`resolveProviders`／`resolveCatalogue`／`createAiCaller` 之 `exes` 各值、`env` 值、`pick`、`patch`（含逐 id 之值）、`catalogue` 給了而無效即同步 throw，見〈轉接器契約〉與〈安裝檢查〉2026-11-23（1.0.110）對照**；1.0.73 起每次 spawn 前有機器級守門 `spawnGate`，claude 預設不限，見〈逾時分層〉選項表；1.0.79 起遞補層對**無金鑰**之 `claude` 條目於呼叫前先看額度、用量 ≥95% 即略過（`quotaGate`，遞補層選項、非 `dispatchClaude()` 的自用鍵），見〈逾時分層〉選項表；1.0.49 起 `validate` 改由套件自行判定，見〈轉接器契約〉；1.0.56 起可帶 Anthropic Console 之 API 金鑰改走 API 額度計費，見〈以 Anthropic Console API 額度派工〉；1.0.57 起帶金鑰之失敗結果多帶 `failureKind`，沒額度與上下文過長分開處置，見〈失敗判讀：以 API 回應為準，不查餘額〉）。轉接器會呼叫 `claude -p`、透過 stdin 傳入提示詞、管理逾時與程序樹清理，並一律回傳結果物件，不會因一般 CLI 失敗而 reject。
+使用 `w-dispatch-ai` 的 `dispatchClaude()` 執行 Claude Code（本技能對照 1.0.127〔逐版原始碼核對止於 1.0.112；1.0.113～1.0.127 之變動以套件 README 行為變更紀錄為準；2026-11-30 以 Claude Code 2.1.332 經套件派工函數實跑，旗標、輸出解析與額度字樣皆與前版相同，內建 providers 現為 43 條、claude 條目仍 5 條，見〈失敗處理〉與〈安裝檢查〉2026-11-30 對照〕，**1.0.111、1.0.112 對本轉接器無使用端改變**〔以 `src/` 核對：自 1.0.110 起 `dispatchClaude.mjs`、`dispatchApiAnthropic.mjs` 與 claude 條目皆未動，1.0.112 只動 `dispatchAntigravity` 與條目表之 `oc:opencode/hy4-flash-free`、agy 條目〕，故下列 1.0.110 之改變與〈轉接器契約〉、〈安裝檢查〉2026-11-23（1.0.110）對照仍為現行；`dispatchClaude()` 之固定旗標自 1.0.17 起未變動，**但 1.0.92 起 `timeoutMs`、1.0.105 起 `key`、1.0.109 起 `skipPermissions`／`exe`／`cwd`／`env`／`maxRetries` 給了無效值之處置已改為拒絕或視為未給；1.0.110 起再收嚴：影響計費之 `model`、`crossCheck`、`fetch` 與 `env` 各變數之值給了而無效即回 `params`（`attempts: 0`、不起子程序），REST `dispatchApiAnthropic` 之 `effort`／`body`／`fetch` 同；`resolveProviders`／`resolveCatalogue`／`createAiCaller` 之 `exes` 各值、`env` 值、`pick`、`patch`（含逐 id 之值）、`catalogue` 給了而無效即同步 throw，見〈轉接器契約〉與〈安裝檢查〉2026-11-23（1.0.110）對照**；1.0.73 起每次 spawn 前有機器級守門 `spawnGate`，claude 預設不限，見〈逾時分層〉選項表；1.0.79 起遞補層對**無金鑰**之 `claude` 條目於呼叫前先看額度、用量 ≥95% 即略過（`quotaGate`，遞補層選項、非 `dispatchClaude()` 的自用鍵），見〈逾時分層〉選項表；1.0.49 起 `validate` 改由套件自行判定，見〈轉接器契約〉；1.0.56 起可帶 Anthropic Console 之 API 金鑰改走 API 額度計費，見〈以 Anthropic Console API 額度派工〉；1.0.57 起帶金鑰之失敗結果多帶 `failureKind`，沒額度與上下文過長分開處置，見〈失敗判讀：以 API 回應為準，不查餘額〉）。轉接器會呼叫 `claude -p`、透過 stdin 傳入提示詞、管理逾時與程序樹清理，並一律回傳結果物件，不會因一般 CLI 失敗而 reject。
 
 需要變更 CLI 旗標、排查版本差異或改用非預設模型時，讀取 [references/claude-flags.md](references/claude-flags.md)。
 
@@ -37,7 +37,7 @@ const wda = req(path.join(skillsRoot, 'node_modules', 'w-dispatch-ai'));
 - 模型：`claude-fable-5-1`（Claude Fable 5.1，目前最強）
 - 推理強度：`max`
 
-`w-dispatch-ai` 沒有 Claude 專用的 effort 選項，因此每次都須透過 `extraArgs` 傳入 `--effort max`。`max` 是 `claude --help` 所列 `low, medium, high, xhigh, max` 的最深一檔（2026-10-18 於 2.1.302 重查仍為此五檔）。
+`w-dispatch-ai` 沒有 Claude 專用的 effort 選項，因此每次都須透過 `extraArgs` 傳入 `--effort max`。`max` 是 `claude --help` 所列 `low, medium, high, xhigh, max` 的最深一檔（2026-10-18 於 2.1.302 重查仍為此五檔；2026-11-30 套件於 2.1.332 查 `--help` 值域仍為此五檔）。
 
 **不傳就是 medium，不是最深**：套件之條目註解記載，未給 `--effort` 時 `-p` 模式實測為 `medium`（Claude Code 2.1.285，以 session 紀錄之 effort 欄確認）。
 
@@ -414,6 +414,7 @@ await wda.dispatchClaude(prompt, {
 ## 失敗處理
 
 - 模型或 effort 不存在：檢查 `claude --version` 與 `claude --help`；Claude Code **2.1.302** 已實測支援 `claude-fable-5-1` 與 `--effort max`（2026-10-18 以 `w-dispatch-ai` 1.0.53 實跑讀檔＋寫檔通過；2.1.258 時另以 `--output-format json` 之 `modelUsage` 確認實際服務模型即 `claude-fable-5-1`）。`claude` 沒有 `models` 子命令，模型可用性只能以實跑或 `--help` 的別名說明確認。
+- **Claude Code 2.1.332 之變動（2026-11-30；套件以 `claude:sonnet` 條目原樣加 `--output-format stream-json --verbose` 實跑，見套件 README 第 103 條，本技能未重跑）**：`-p`、`--dangerously-skip-permissions`、`--model`、`--tools`、`--strict-mcp-config`、`--effort`（值域仍為 `low, medium, high, xhigh, max`）、`--output-format`、`--verbose` 皆仍在 `--help`；實跑 2.9 秒成交，`system/init` 之 `apiKeySource` 為 `none`（訂閱登入）、`tools` 只有 Glob／Grep／Read，`result/success` 之 `is_error`、`api_error_status`、`stop_reason` 欄位照舊。**stream-json 新增事件型別 `rate_limit_event`**：套件不解析、不影響結果；自行解析事件流者遇未知型別須略過、不當成錯誤。自 2.1.302 起之 changelog 另載：2.1.311 起 json／stream-json 字串內控制字元改以 `\uXXXX` 跳脫（解析後之值不變）；2.1.323 起 Fable 額度訊息改措辭（說明何時重置；套件之額度字樣解析本輪未見新措辭實例，**依舊措辭自行比對額度字樣者，升版後須重核**，此為推論，未驗）；2.1.326 起對不完整之 `--tools` 規則於啟動時印警告；新旗標 `--safe-mode`（停用 CLAUDE.md、技能等，探測與「只依提示詞行事」之派工可用）、`--permission-prompts none`、`--restricted`——**此三者本技能與套件皆未實測，用前自行驗**。`claude-fable-5-1`＋`max` 之組合未於 2.1.332 重跑（套件本輪以 sonnet 實跑）。
 - 認證失敗：執行 `claude auth`，或先完成互動式登入。
 - 權限不足：症狀不是卡住也不是報錯，而是 exit 0 卻沒做事（見「權限」一節）。依任務所需的能力下限補 `--allowedTools`／`--permission-mode`，或在可信隔離環境使用 `skipPermissions: true`；補完再跑一次能力探測確認。
 - 被中途砍斷：先看是哪一層砍的。有 `result.json` 且 `errorType: 'timeout'`，是第②層 `timeoutMs`（4 小時）到期；派工若掛在工具呼叫上（前景或 `run_in_background`），則是呼叫端在 10 分鐘／30 分鐘／2 小時整砍的，根本不會留下 `result.json`——改照〈逾時與等待〉detached 執行。不要靠拆任務去遷就過短的逾時。
@@ -440,6 +441,15 @@ claude --version
 claude --help
 ```
 
+2026-11-30 對照（1.0.127）：以 `w-dispatch-ai` 套件 README 行為變更紀錄第 101～108 條、套件 `src/providers.mjs` 實計與 2026-11-30 之四家 CLI 更新調研結論核對（套件側以 Claude Code **2.1.332** 經其派工函數最小實跑；**本技能本輪未自行呼叫模型**）。`dispatchClaude()` 之固定旗標與自用鍵無改變，**呼叫方式不變**：
+
+| 項目 | 2026-11-30 之結果 |
+|---|---|
+| 已驗證 CLI 版本 | Claude Code **2.1.332**（上次對照為 2.1.302）；`w-dispatch-ai` **1.0.127**；旗標與 `--effort` 值域同前，變動詳見〈失敗處理〉 |
+| 事件流 | stream-json 新增 `rate_limit_event`（套件不解析、不影響） |
+| `getQuotaClaude` | 套件實跑 0.65 秒回 `ok`，視窗為 `7天`、`7天(Fable)` |
+| `providers.mjs` | 內建 providers 現為 **43 條**（byKind：opencode 21、antigravity 7、claude 5、codex 4、api-anthropic 3、api-typesafe-systemone 2、api-openai-compat 1，2026-11-30 以套件 `providers.mjs` 實計）；claude 條目仍 5 條（`claude:sonnet`、`claude:opus-5.5`、`claude-api:` 3 條），逐欄不變；與 claude 無關之增條：opencode 4 條、agy 2 條、codex 1 條 |
+
 2026-11-23 對照（1.0.110）：以 `w-dispatch-ai` **1.0.110** 之原始碼（`src/readSafeOpt.mjs`、`src/dispatchClaude.mjs`、`src/dispatchApiAnthropic.mjs`、`src/runExecCli.mjs`、`src/resolveProviders.mjs`、`src/resolveCatalogue.mjs`、`src/createAiCaller.mjs`、`src/dispatchAiFallback.mjs`）與 README 行為變更紀錄第 87、88 條核對（**未實際呼叫模型**）。`dispatchClaude()` 之固定旗標與自用鍵不變；**變的是給了無效值之處置再收嚴到影響計費之 opt 與 `env` 各變數之值**——使用端若依賴「無效即退回預設」或「`env` 值為 `null`／數字會被轉成字串」須改為不給該欄或給有效值（要移除 `env` 變數就給 `undefined`）：
 
 | 項目 | 1.0.110 之行為（修前） |
@@ -463,7 +473,7 @@ claude --help
 | `timeoutMs` | 1.0.92 起：1～2147483647 之整數才採用，其餘用預設 300000，不夾上限（修前超過上限者於 CLI 類被 `execCli` 改用其自有之 120000） |
 | 遞補層 `shouldStop`／`minAttemptMs`／守門期限 | 與呼叫端 `spawnGate` 物件之同名鍵以「或」／「取較大者」合併；有期限時探針與排鎖等候受期限約束（見〈逾時分層〉選項表） |
 | 遞補層之條目層 `params` 失敗 | 於發 `try` 之前判，不發 `try`、`onUsage` 不入帳 |
-| `claude`／`claude-api:` 條目 | `key` 給了而無效即拒絕（1.0.105 起，見〈以 Anthropic Console API 額度派工〉）；內建 providers 現為 35 條（claude 條目仍 5 條） |
+| `claude`／`claude-api:` 條目 | `key` 給了而無效即拒絕（1.0.105 起，見〈以 Anthropic Console API 額度派工〉）；內建 providers 當時為 35 條（claude 條目仍 5 條；現況見 2026-11-30 對照） |
 
 2026-11-07 對照：以 `w-dispatch-ai` **1.0.80** 之原始碼與 README 行為變更紀錄第 67 條核對（讀 `src/subQuotaGate.mjs`、`src/quotaLedger.mjs`、`src/claudeLimitUntil.mjs`、`src/dispatchAiFallback.mjs` 檔頭與 `dispatchClaude.mjs` 之自用鍵；**未實際呼叫模型**，讀者耗時為套件同日之本機實測紀錄，本技能未重驗）：
 

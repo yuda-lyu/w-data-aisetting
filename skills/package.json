@@ -7,14 +7,14 @@
     "mupdf": "1.28.6",
     "opencc-js": "1.4.2",
     "unpdf": "2.2.1",
-    "w-dispatch-ai": "^1.0.126",
-    "w-dwdata-hub": "^1.0.67",
-    "w-dwload-dlp": "^1.0.96",
-    "w-fetch-web": "^1.0.73",
-    "w-orm-lmdb": "^1.0.94",
-    "w-playwright": "^1.0.7",
-    "w-zip": "^1.0.91",
-    "wsemi": "^1.9.87"
+    "w-dispatch-ai": "^1.0.127",
+    "w-dwdata-hub": "^1.0.68",
+    "w-dwload-dlp": "^1.0.97",
+    "w-fetch-web": "^1.0.74",
+    "w-orm-lmdb": "^1.0.96",
+    "w-playwright": "^1.0.8",
+    "w-zip": "^1.0.92",
+    "wsemi": "^1.9.89"
   },
   "allowScripts": {
     "@askjo/camofox-browser": true,
