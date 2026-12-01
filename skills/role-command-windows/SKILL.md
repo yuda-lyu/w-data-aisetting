@@ -161,7 +161,7 @@ if (found.length > 0) {
 }
 fs.mkdirSync(tmpDir, { recursive: true })
 let empty = fs.mkdtempSync(path.join(tmpDir, '__empty__'))
-let r = spawnSync('robocopy', [empty, target, '/MIR', '/MT:32', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/R:0', '/W:0'], { windowsHide: true, stdio: 'ignore' })
+let r = spawnSync('robocopy', [empty, target, '/MIR', '/MT:32', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/NP', '/R:0', '/W:0'], { windowsHide: true, stdio: 'ignore' })
 fs.rmdirSync(empty)
 if (r.error || r.status >= 8) {
     throw new Error(`robocopy 失敗(status=${r.status} ${r.error?.code ?? ''})`)
@@ -177,13 +177,13 @@ console.log(`已刪除: ${target}`)
 # PowerShell 法(須先徵詢);不檢查目錄連結,執行前先依下段列出並拆除
 $empty = '<專案根>\tmp\__empty__'
 New-Item -ItemType Directory -Force $empty | Out-Null
-$rcArgs = @('/MIR','/MT:32','/NFL','/NDL','/NJH','/NJS','/NC','/NS','/R:0','/W:0')
+$rcArgs = @('/MIR','/MT:32','/NFL','/NDL','/NJH','/NJS','/NC','/NS','/NP','/R:0','/W:0')
 & robocopy $empty $target @rcArgs | Out-Null
 # 另一道指令(見(2)): 刪除已清空之目錄
 Remove-Item -LiteralPath $target -Recurse -Force -Confirm:$false
 ```
 
-`/MT:32` 多執行緒;`/NFL /NDL /NJH /NJS /NC /NS` 關閉輸出(印檔名會大幅拖慢);`/R:0 /W:0` 失敗不重試.**耗時取決於檔案數而非容量**(實測數百萬小檔約1小時,單檔大之 85 GB 約2分鐘).刪後依 §4 回驗.
+`/MT:32` 多執行緒;`/NJH /NJS /NC /NS /NP` 減少表頭、摘要、類別、大小與進度之輸出,但 **`/MIR` 清除目標端多出之檔與資料夾時,`/NFL /NDL` 仍逐筆印出被刪之路徑(每檔、每夾一列,數百萬檔約數百 MB;3 檔 2 夾之夾具實測 5 列)**——由程式呼叫一律不收進記憶體:node 用 `stdio: 'ignore'`(要留錯誤時把 stdout 導向檔案,如 `stdio: ['ignore', fd, fd]`,事後掃檔內之 `ERROR` 列),PowerShell 用 `| Out-Null`;不以 `maxBuffer` 收(超過即 `ENOBUFS` 並中止 robocopy,只刪一部分;呼叫端只看離開碼 0～7 而不處理 `r.error` 者還會誤判成功).`/R:0 /W:0` 失敗不重試.**耗時取決於檔案數而非容量**(實測數百萬小檔約1小時,單檔大之 85 GB 約2分鐘).刪後依 §4 回驗.
 
 **目標內有目錄連結時,先拆連結再刪,不可直接用此法**:robocopy 鏡像會穿過 junction,把連結目標(他處之真實目錄)之內容一併刪光,加 `/XJ`、`/XJD` 亦同(實測 4 次皆然).動手前先以**不跟進連結**之方式列出連結——node 遞迴 `readdirSync(d, { withFileTypes: true })`,以 Dirent 之 `isSymbolicLink()` 判定,遇連結不往下走(上列腳本即此法);**不用 `lstatSync().isSymbolicLink()`**:指向磁碟區 GUID 路徑(`\\?\Volume{…}\…`)之掛載點型 junction 不需系統管理員即可建立,Node 24 之 `lstat` 把它判為一般資料夾,照 lstat 列會漏掉它(2026-11-29 實測);要再確認時以 `fs.realpathSync.native(p)` 與 `path.resolve(p)` 比對,不同即為連結或經連結;拆除用 `fs.rmdirSync(p)`(只拆連結);**不可用 `dir /AL /S`**,它同樣穿過連結,會列出連結目標內部之連結,照該清單拆會拆到原專案——逐一以 `rmdir <連結>`(目錄連結;Git Bash 內寫 `cmd //c rmdir <連結>`,只拆連結、不動目標)或刪除連結檔本身拆除,回驗連結目標完好,再刪.Git Bash `rm -rf` 與 node `fs.rmSync(..., { recursive: true })` 實測不穿過 junction,但不以此為由略過先拆.清 `./tmp/`(或遞迴刪除任何目錄)前一律先做此檢查(如臨時副本之 `node_modules` 連回原專案).**典型錯誤形狀**:臨時副本之 `node_modules` 以 junction 連回原專案,結案時以鏡像空目錄法清 `./tmp`,原專案之 `node_modules` 被清空.
 
