@@ -2,19 +2,19 @@
   "dependencies": {
     "@cantoo/pdf-lib": "2.11.1",
     "@napi-rs/canvas": "1.1.1",
-    "@officecli/officecli": "1.0.161",
+    "@officecli/officecli": "1.0.162",
     "fontkit": "3.0.0",
     "mupdf": "1.28.6",
     "opencc-js": "1.4.2",
     "unpdf": "2.2.1",
-    "w-dispatch-ai": "^1.0.127",
-    "w-dwdata-hub": "^1.0.68",
-    "w-dwload-dlp": "^1.0.97",
-    "w-fetch-web": "^1.0.74",
-    "w-orm-lmdb": "^1.0.96",
+    "w-dispatch-ai": "^1.0.128",
+    "w-dwdata-hub": "^1.0.69",
+    "w-dwload-dlp": "^1.0.99",
+    "w-fetch-web": "^1.0.75",
+    "w-orm-lmdb": "^1.0.97",
     "w-playwright": "^1.0.8",
-    "w-zip": "^1.0.92",
-    "wsemi": "^1.9.89"
+    "w-zip": "^1.0.93",
+    "wsemi": "^1.9.91"
   },
   "allowScripts": {
     "@askjo/camofox-browser": true,
