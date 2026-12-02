@@ -7,7 +7,7 @@ description: |
 
 # role-command-windows — Windows 之指令、路徑、程序與大量檔案操作
 
-全域設定只留觸發與必記原則,細節與殷鑑在此;§7 之實測紀錄在 `references/node-child-process.md`;§2.6、§4、§7.4、§8 之實測細節(環境、次數、耗時)在 `references/measurements.md`.
+全域設定只留觸發與必記原則,細節與殷鑑在此;§7 與 §3(node 起之子行程於父行程被結束後之存活)之實測紀錄在 `references/node-child-process.md`;§2.6、§4、§7.4、§8 之實測細節(環境、次數、耗時)在 `references/measurements.md`.
 
 ## 依任務找章節
 
@@ -17,7 +17,7 @@ description: |
 | 組裝路徑、寫檔、在 git-bash 與原生程式／node 之間傳路徑;Git Bash 之 `tar` 報 `Cannot connect to C:`,或 `-C` 報 `Cannot open`(含 node 起 tar) | §2(§2.3) |
 | 判斷檔案之換行是 CRLF 或 LF | §2.5 |
 | 實作原子寫入(暫存檔＋改名取代);原子寫入偶發 `EPERM`(`syscall: rename`) | §2.6 |
-| 殺程序、取 PID;查行程之命令列與父行程(判斷是誰起的) | §3 |
+| 殺程序、取 PID;查行程之命令列與父行程(判斷是誰起的);結束 node 起之子行程樹(樹狀收尾及其測試) | §3 |
 | 刪除、殺程序、重啟服務之後;實作鎖檔而遇 `EPERM`／`EBUSY`(刪除進行中對同名路徑之操作) | §4 |
 | 以 node 起 Chromium(含一次性之截圖);常駐服務之背景繪圖或截圖、清 chrome 殘留(映像名 `chrome.exe` 與 `chrome-headless-shell.exe`) | §5 |
 | 大量刪除或複製、含目錄連結之目錄(含清 `./tmp`)、robocopy 部署、離開碼 | §6 |
@@ -81,6 +81,8 @@ Git Bash 下以 `grep` 判 CR 不可靠(2026-11-23 本庫實測,GNU grep 3.0;提
 - `taskkill /F /PID <pid>` 在 Git Bash 會失敗(bash 把 `/F` 當路徑).正確:`cmd //c "taskkill /F /PID <pid> /T"`(雙斜線避免 bash path 翻譯).取 PID:`netstat -ano | grep ":<port> " | grep LISTENING | awk '{print $5}' | head -1`.
 - **取 PID 勿依賴 wmic**:Windows 11 已移除 wmic,靠 wmic 撈 PID 會回空輸出且不報錯(看似成功實未殺,程序續佔資源).改用 tasklist 取 PID 逐一 `taskkill /F /T`,殺後必回驗(見 §4).
 - **要比對命令列或父行程**(`tasklist` 不給這兩項;判斷某個行程是誰起的、是不是自己起的)時,兩法擇一,先用不需 PowerShell 者:①以 `typeperf` 之 `\Process(*)` 計數器取 PID、父 PID、CPU 與已執行時間(同名行程之實例序號會改指他行程,依同列之 `ID Process` 對應),以 `cscript` 執行 VBScript 之 WMI 查詢取命令列(指令、腳本與注意見 `references/process-owner.md`);②PowerShell `Get-CimInstance Win32_Process`(避免 PowerShell:須先徵詢使用者,全域設定 §2.2).命令列可能含機密引數,只截前段,不整段貼入文件或回報.
+- **node 起之子行程於父行程被結束後之存活**(Node v24.22.1、Windows 11 10.0.26300 實測,九種情形與條件見 [references/node-child-process.md](references/node-child-process.md) §6):父行程為 node 時,其**非 detached 之後代**於父行程被 `child.kill()` 或自行 `process.exit` 後隨即結束(後代為 `cmd.exe` 亦然);**detached 之後代**,與**非 node 寫成之父行程**(實測以 `cmd.exe` 為例)之後代,不隨之結束;Go 等其他語言寫成之父行程未測.機制為推論:node 行程持有一個 job object,其非 detached 後代被放入該 job,行程結束即全體終止(未讀 libuv 原始碼、未以 API 查 job 成員).
+- **結束整棵樹**須在**父行程仍在時**執行 `taskkill /F /T /PID <父>`(自 node 以 `spawn('taskkill.exe', […])` 呼叫;在 Git Bash 內須寫 `cmd //c "taskkill /F /T /PID <父>"`;實測 detached 孫行程一併結束,離開碼 0).先 `child.kill()` 殺父、其後才 `taskkill /T` 無效:父已不在,`taskkill` 離開碼 128,孫行程於 1.5 秒觀察窗內仍存活.**以 node 假程序測「樹狀收尾」時,假程序再起之孫行程須 `detached: true`**:非 detached 之孫行程隨父行程之被殺而結束(實測表第 1 列對第 2 列),修前碼(只 `child.kill()`)亦綠,測試無鑑別力.殺後依 §4 回驗.
 - 何時可主動 taskkill:專案`CLAUDE.md`明確授權或使用者明確要求,否則先回報.
 
 ## 4. 刪除 / 殺程序 / 重啟後必「回驗」成功(勿假設)

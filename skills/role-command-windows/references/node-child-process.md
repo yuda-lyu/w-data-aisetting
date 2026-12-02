@@ -1,4 +1,4 @@
-# node 起子行程:啟動失敗之判讀與環境變數繼承之實測紀錄(`SKILL.md` §7.2、§7.3 之細節)
+# node 起子行程:啟動失敗之判讀與環境變數繼承之實測紀錄(`SKILL.md` §7.2、§7.3 之細節;本檔 §6 為 `SKILL.md` §3 之 node 子行程樹條目之細節)
 
 實測日 2026-11-15.環境:Windows 11 Pro(10.0.26300,中文版,主控台碼頁 cp950)、Node v24.22.1、Git Bash(GNU tar 1.35).§1 之測試 exe 一律以本機 .NET Framework 之 `csc.exe`(`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`,`-platform:x64 -win32manifest:<manifest 檔>`)自編;§3 之腳本另以系統之 `notepad.exe` 與 `node.exe` 驗證.全程未下載、未安裝任何東西.
 
@@ -115,3 +115,24 @@ spawnSync(exe, args, { windowsHide: true, env: { ...process.env, X: v } })
 - 相容性設定 `RUNASADMIN`(`AppCompatFlags\Layers`)、`Zone.Identifier` 對 `spawn` 之影響.
 - `sxstrace.exe`(須系統管理員)、32 位元 exe 缺 `x86_` 組件之實際事件文字(只驗了 `WinSxS` 有 `x86_` 前綴之目錄).
 - 非中文版 Windows 之訊息文字(上列 stderr 與事件內文為中文版實測).
+
+## 6. 結束 node 起之子行程樹:父行程被結束後,孫行程存活與否
+
+實測日 2026-12-02.環境:Windows 11 Pro 10.0.26300、Node v24.22.1.探測行程為一支探測腳本(由 Git Bash 直接起,未經包裝工具):它於各情形起父行程,父行程再起孫行程;以 `process.kill(pid, 0)` 判孫行程存活;父行程結束(`exit` 事件)後每 100 ms 檢查一次、觀察 1.5 秒.孫行程為閒置約 30 秒(`cmd.exe` 者為 `ping` 數秒)之行程;父行程與孫行程皆以 `child_process.spawn` 起、`windowsHide: true`,stdio 只試過 `pipe` 與 `ignore`;探測行程只結束自己起之行程,收尾後回驗各孫行程無殘留.「`child.kill()`」為探測行程對父行程呼叫無參數之 `kill()`(Windows 上為強制終止,依 Node 文件等同 `TerminateProcess`,未另測);「`taskkill /T`」為探測行程以 `spawnSync` 呼叫 `taskkill.exe /F /T /PID <父>`.第 1～6 列跑兩次、第 7～9 列跑一次,各列結果一致(跑兩次者前後相同).
+
+| # | 父行程 | 孫行程 | 結束父行程之方式 | 孫行程於 1.5 秒內 |
+|---|---|---|---|---|
+| 1 | node | node,非 detached | `child.kill()` | **結束** |
+| 2 | node | node,`detached: true` | `child.kill()` | **存活** |
+| 3 | node | node,`detached: true` | `taskkill /T`(父仍在;離開碼 0) | **結束** |
+| 4 | node | node,`detached: true` | 先 `child.kill()`、父結束後再 `taskkill /T`(離開碼 128) | **存活** |
+| 5 | `cmd.exe`(非 node;為探測行程之非 detached 子行程,探測行程仍在) | node,非 detached(`cmd.exe` 之一般子行程) | `child.kill()` | **存活** |
+| 6 | `cmd.exe`(同上) | node,非 detached | `taskkill /T`(父仍在;離開碼 0) | **結束** |
+| 7 | node | `cmd.exe`(非 node),非 detached | `child.kill()` | **結束** |
+| 8 | node | node,非 detached | 父行程自行 `process.exit(0)` | **結束** |
+| 9 | node | node,`detached: true` | 父行程自行 `process.exit(0)` | **存活** |
+
+- **讀法**:node 父行程之非 detached 後代,不論其本身是否為 node,隨父行程結束(1、7、8);detached 者不隨(2、9);結束者皆於父 `exit` 事件後之首次檢查(約 0 ms)即已不在.父行程為 `cmd.exe` 時,其後代於它被 `child.kill()` 後存活(5);各列觀察期間探測行程皆仍在,故孫行程之結束出於父行程之結束,不是探測行程之結束.`taskkill /T` 於父仍在時連後代一併結束(3:detached 後代;6:`cmd.exe` 之非 detached 後代);父已不在時結束不了孤兒(4;離開碼 128,推論為「找不到該行程」,未擷取訊息;孫行程之存活為觀察到之事實).
+- **機制(推論)**:node 行程持有一個「行程結束即全體終止」之 job object,其非 detached 後代被放入該 job;父為 node 者,行程結束(被 `TerminateProcess` 或自行 `process.exit`)時該 job 隨之關閉而收掉非 detached 後代;detached 之後代脫離該 job;`cmd.exe` 不為其後代另設此 job.此推論與 skill[role-coder-for-test] 之 `references/timer-tests.md` §5 既有之敘述同向,但該處亦無原始碼依據,不構成獨立佐證;本檔未讀 libuv 原始碼、未以 API 查行程所屬之 job.
+- **對測試之含意**:以 node 假程序(父)測被測物之「樹狀收尾」時,假程序再起之孫行程須 `detached: true`(第 1 列對第 2 列),否則修前碼(只 `child.kill()`)亦綠(實例,使用端回報,非本探測所測:第一版測試以非 detached 孫行程寫成,修前為綠,改為 detached 後修前才紅).被測之外部程式若非 node 寫成,其後代是否隨之結束依其自身實作,不能以本表推斷.
+- **未測**:其他 Node 版本與 Windows 版本;Go 等其他語言寫成之父行程(第 5、6 列以 `cmd.exe` 代表「非 node」);以 `fork`、`exec`、`shell: true` 起孫行程;stdio 為 `inherit`;第三層以下之後代;父行程被 `taskkill /F`(不帶 `/T`)、Ctrl+C、`process.kill(pid, 'SIGTERM')` 結束;孫行程自行脫離 job.
