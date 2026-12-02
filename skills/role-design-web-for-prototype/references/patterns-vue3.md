@@ -81,7 +81,7 @@ const Counter = {
 
 ### 2. in-DOM template 的元件名要用 kebab-case
 
-瀏覽器 HTML parser 會把所有標籤自動轉小寫，所以**在 template 字串或 in-DOM template 中引用元件必須用 kebab-case**：
+瀏覽器 HTML parser 會把所有標籤自動轉小寫，所以**在 in-DOM template（又稱頁內模板：以掛載點內既有之 HTML 作為模板者，不含 x-template）中引用元件必須用 kebab-case**；`template` 字串與 x-template 由 Vue 編譯器解析、不經 HTML parser，PascalCase 亦可解析（實測見下）。本技能之樣板一律寫 kebab-case，與頁內模板同一寫法、不混用：
 
 ```js
 const PhoneFrame = { /* ... */ };
@@ -92,11 +92,20 @@ createApp({
   template: `<phone-frame>content</phone-frame>`
 }).mount('#app');
 
-// ❌ template 字串中用 PascalCase 會失效
+// template 字串中用 PascalCase 亦可解析（不經 HTML parser），樣板仍寫 kebab-case
 // template: `<PhoneFrame>content</PhoneFrame>`
+
+// ❌ 寫在頁面 HTML 內（掛載點之內）之頁內模板中用 PascalCase 會失效：標籤被轉成 <phoneframe>，Vue 找不到元件
+// <div id="app"><PhoneFrame>content</PhoneFrame></div>
+// ✅ 頁內模板改寫成 kebab-case
+// <div id="app"><phone-frame>content</phone-frame></div>
 ```
 
+> 實測（Chromium 159.0.8154.6 headless shell；Vue 3.5.13 與 3.5.46）：`template` 字串與 x-template 中，`<PhoneFrame>` 與 `<phone-frame>` 皆解析為已註冊之元件，`:myProp` 傳入 `props: ['myProp']` 得值；頁內模板中 `<PhoneFrame>` 變成未知標籤 `<phoneframe>`（Vue 警告 `Failed to resolve component: phoneframe`）、`:myProp` 變成屬性 `myprop`（prop 為空），`<phone-frame>` 與 `:my-prop` 則正常。
+
 > **元件名避免相鄰大寫字母**：Vue 的 PascalCase→kebab-case 轉換規則是在「每個大寫字母前」插連字號（`/\B([A-Z])/g`），所以 `IPhoneFrame` 會變成 `<i-phone-frame>`（而非 `<iphone-frame>`），易踩雷；命名時避開相鄰大寫（用 `PhoneFrame` 而非 `IPhoneFrame`），kebab 標籤才直觀。
+
+> **屬性綁定亦被轉小寫**：頁內模板（掛載點內之 HTML）先由瀏覽器 HTML parser 解析，`:viewBox`、`:preserveAspectRatio` 等駝峰之綁定屬性被轉成小寫（`:viewbox`），Vue 因而對 SVG 設下名為 `viewbox` 之屬性，SVG 不認、靜默失效（Vue 不警告、瀏覽器不報錯；典型錯誤形狀：長條圖之內容寬度超過 `svg` 之 `width`，`viewBox` 失效而不縮放，超出部分被切掉，畫面上看不出缺了什麼）。不帶 `:` 之靜態屬性不受影響。SVG 之駝峰屬性不可以駝峰名（如 `:viewBox`）在頁內模板綁定，三擇一：值固定者，改成不帶 `:` 之固定值；改用 `<script type="text/x-template">` 或 `template` 字串（由 Vue 編譯器解析，不經 HTML parser）；或以 `.camel` 修飾詞寫成 `:view-box.camel="…"`。實測（Chromium 159.0.8154.6 headless shell；Vue 3.5.13 與 3.5.46）：頁內模板之 `:viewBox` 使 `getAttribute('viewBox')` 為 `null`、`svg.viewBox.baseVal.width` 為 0；固定值、`.camel`、x-template、`template` 字串之 `svg.viewBox.baseVal.width` 皆為預期之 480。
 
 > 如果走 `.vue` SFC（`vue3-sfc-loader`），則可以用 PascalCase —— 但 SFC 非本文件主場景。
 
