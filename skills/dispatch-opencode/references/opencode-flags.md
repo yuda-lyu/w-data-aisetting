@@ -42,7 +42,7 @@ variant：low、high、max
 費用：input／output 皆 0
 ```
 
-`max` 是此項目最深的一檔（這支沒有 `medium`、`xhigh`）。**不傳 `--variant` 就是跑供應商預設，不是 `max`。** 2026-10-19 依使用者指示由 `opencode/beam-free` 換上；更早的 `opencode/muse-spark-1.3-contributor-free` 已自型錄消失，見下方「已確認不可用之項目」。**脈絡限制**：伺服器實收輸入約 239K token，但預設設定下 opencode 約 168K 起就在本機自動壓縮、stdout 混入摘要而仍 `ok: true`，長提示詞控制在約 160K 以下（細節見 SKILL.md〈必要預設值〉）。
+`max` 是此項目最深的一檔（這支沒有 `medium`、`xhigh`）。**不傳 `--variant` 就是跑供應商預設，不是 `max`。** 2026-10-19 依使用者指示由 `opencode/beam-free` 換上（該模型已於 2026-12-02 下架，見下表）；更早的 `opencode/muse-spark-1.3-contributor-free` 已自型錄消失，見下方「已確認不可用之項目」。**脈絡限制**：伺服器實收輸入約 239K token，但預設設定下 opencode 約 168K 起就在本機自動壓縮、stdout 混入摘要而仍 `ok: true`，長提示詞控制在約 160K 以下（細節見 SKILL.md〈必要預設值〉）。
 
 **同名的另一條路**：`opencode models --refresh` 另列 `nvidia/deepseek-ai/deepseek-v4.1-flash`，走 NVIDIA 供應商、需要 NVIDIA 憑證，不是本技能的預設，本技能未實跑；`cline/deepseek/deepseek-v4-flash` 型錄為 `reasoning: false`、無 variant（見下表）。
 
@@ -51,7 +51,7 @@ variant：low、high、max
 | 模型 ID | variants | 脈絡窗／最大輸出 | 實測 |
 |---|---|---|---|
 | `opencode/deepseek-v4.1-flash-free` | low／high／max | 200,000／32,000 | **本技能必要預設值**。2026-10-19 以 `--variant max`、匿名跑讀中文檔＋建檔兩次皆通過（21.8 秒、18.2 秒，檔案落地、中文原樣往返），工作階段紀錄確認 variant 為 `max` |
-| `opencode/beam-free` | low／medium／high／xhigh／max | 1,048,576／131,072 | 套件條目；2026-10-18 以 `--variant max`、匿名跑讀中文檔＋建檔兩次皆通過（8.3 秒、11.4 秒）；10-18 至 10-19 曾為預設 |
+| ~~`opencode/beam-free`~~ | — | — | **2026-12-02 已自官方型錄下架**（匿名 Console 型錄與 `opencode models opencode --refresh` 皆無此 id，Go 型錄同日亦無）；w-dispatch-ai 1.0.134 起自目錄移除，勿再指定（原紀錄：2026-10-18 收錄，context 1M、檔位 low→max；10-18 至 10-19 曾為本技能預設，下架前實測紀錄見 opencode-check-history.md） |
 | `opencode/hy4-flash-free` | none／high | 1,048,576／65,536 | 套件條目（1.0.112 起，條目帶 `--variant high`）；2026-11-24 套件實測（opencode 1.19.5）簡答 11.7 秒、推理題 8.8 秒答對、讀檔 24.2 秒正確、寫檔金絲雀被唯讀鎖擋下（轉接器回 `errorType: 'denied'`）、針在乾草堆 950,292 token 答對；可輸入文字與圖片；官方載明供應商零保留、不以資料訓練 |
 | ~~`opencode/glm-5.3-flash-free`~~ | — | — | **2026-11-18 已自 opencode 下架**（當日 `opencode models opencode --refresh` 無此條）；w-dispatch-ai 1.0.102 起自目錄移除，勿再指定（原紀錄：上游不穩，10 次中 4 次約 80 秒後失敗） |
 | `opencode/flint-40b-free` | low／medium／high／xhigh／max | 262,144／65,536 | 套件條目（1.0.60 起，條目帶 `--variant high`）；2026-10-30 實測簡答約 5～6 秒、讀檔 25 秒；high 與 low 之推理 token 皆 0，未見檔位差異；只收文字輸入 |
@@ -66,7 +66,7 @@ variant：low、high、max
 
 各模型的檔位名稱並不一致（有的只到 `high`、有的跳過 `medium`、有的到 `xhigh` 為止、有的沒有檔位），換模型時以 `--verbose` 實查，不要套用別支的檔位。型錄上新出現、尚未收為套件條目的，用之前先照下節查核並實跑。
 
-**組遞補鏈或評比名單前，先以 `wda.filterOpencodeFree(providers)` 對一次**（w-dispatch-ai 1.0.60 起）：它以 `opencode models` 之輸出篩出目錄中確實仍供應之免費條目，回 `available`／`removed`（目錄有、CLI 型錄已無）／`unchecked`／`uncatalogued`（CLI 有、目錄未收）；查詢失敗（`opencode` 不存在、非零離開、逾時、空輸出）回 `ok: false` 與 `errorType`，各清單為 `null`——**不可把 `null` 當成「全部下架」**。`refresh: true` 會加 `--refresh` 重抓型錄（`opencode models` 有本機快取，剛下架者可能仍列一次）。型錄有列仍不等於可用（見下節 nvidia 之例），關鍵派工仍以實跑為準。**它只判 `model` 以 `opencode/` 開頭的條目**（讀 1.0.80 原始碼所得，未實跑）：`ocgo:` 的 `opencode-go/…` 前綴不符，含 `free` 字樣的 `beam-free`、`iceman-contributor-free` 兩條（1.0.85 移除 `crouton-alpha-free` 前為三條）會列入 `unchecked`（不判下架；Go 條目之下架由套件之連網守門測試對照官方 Go 型錄發現），其餘 Go 條目不含 `free` 字樣、不被處理。
+**組遞補鏈或評比名單前，先以 `wda.filterOpencodeFree(providers)` 對一次**（w-dispatch-ai 1.0.60 起）：它以 `opencode models` 之輸出篩出目錄中確實仍供應之免費條目，回 `available`／`removed`（目錄有、CLI 型錄已無）／`unchecked`／`uncatalogued`（CLI 有、目錄未收）；查詢失敗（`opencode` 不存在、非零離開、逾時、空輸出）回 `ok: false` 與 `errorType`，各清單為 `null`——**不可把 `null` 當成「全部下架」**。`refresh: true` 會加 `--refresh` 重抓型錄（`opencode models` 有本機快取，剛下架者可能仍列一次）。型錄有列仍不等於可用（見下節 nvidia 之例），關鍵派工仍以實跑為準。**它只判 `model` 以 `opencode/` 開頭的條目**（讀 1.0.80 原始碼所得，未實跑）：`ocgo:` 的 `opencode-go/…` 前綴不符，含 `free` 字樣的 `iceman-contributor-free` 一條（`crouton-alpha-free` 於 1.0.85、`beam-free` 於 1.0.134 移除前各曾列入）會列入 `unchecked`（不判下架；Go 條目之下架由套件之連網守門測試對照官方 Go 型錄發現），其餘 Go 條目不含 `free` 字樣、不被處理。
 
 ### 已確認不可用之項目
 
@@ -98,7 +98,7 @@ variant：low、high、max
 | `oc:agnes-ai/agnes-3.0-flash` | `agnes-ai/agnes-3.0-flash` | `agnes-ai` | `AGNES_KEYS` | `https://apihub.agnes-ai.com/v1` | `@ai-sdk/openai-compatible` |
 | ~~`oc:poolside/poolside/laguna-s-2.1`~~ | — | — | — | — | **已移除(w-dispatch-ai 1.0.108)**:2026-11-21 實測 Poolside 官方端點 `/models` 仍列,請求一律 HTTP 400「Model version … is deactivated」 |
 
-走 OpenCode 自家供應商的另外八條（1.0.60 起：`big-pickle`、`mimo-v2.6-flash-free`、`beam-free`、`deepseek-v4.1-flash-free`、`flint-40b-free`、`nemotron-3.5-lightning-free`、`nemotron-3.5-super-vl-free`；1.0.112 新增 `hy4-flash-free`；原另有 `glm-5.3-flash-free`，2026-11-18 opencode 下架、w-dispatch-ai 1.0.102 移除）**不需要 provider 定義也不帶金鑰**，`config` 內只有權限鎖，且一律 `useStoredAuth: false` 走匿名免費存取。**改匿名的理由是帶金鑰反而受該金鑰所屬工作區之模型開關影響**（實測回 `Model access is disabled` 且耗 76s），結果會隨執行機器而異。全表之 `kind: 'opencode'` 條目共 17 條（1.0.112 起；`oc:` 9 條——1.0.60 起為 10 條，1.0.102 移除已下架之 `glm-5.3-flash-free`、1.0.108 移除 Poolside 條目、1.0.112 新增 `hy4-flash-free`;另有 `ocgo:` 8 條〔1.0.72 起 8 條、1.0.78 增為 9 條、1.0.85 回到 8 條〕，**與上述八條相反，須金鑰、不匿名**，見下節），逐條說明見 SKILL.md 之「條目表」與「OpenCode Go」。
+走 OpenCode 自家供應商的另外九條（`big-pickle`、`mimo-v2.6-flash-free`、`deepseek-v4.1-flash-free`、`flint-40b-free`、`nemotron-3.5-lightning-free`、`nemotron-3.5-super-vl-free`；1.0.112 新增 `hy4-flash-free`、1.0.127 新增 `iceman-free` 與 `seaglass-alpha-free`；原另有 `glm-5.3-flash-free`，2026-11-18 opencode 下架、w-dispatch-ai 1.0.102 移除；`beam-free` 於 2026-12-02 下架、1.0.134 移除）**不需要 provider 定義也不帶金鑰**，`config` 內只有權限鎖，且一律 `useStoredAuth: false` 走匿名免費存取。**改匿名的理由是帶金鑰反而受該金鑰所屬工作區之模型開關影響**（實測回 `Model access is disabled` 且耗 76s），結果會隨執行機器而異。全表之 `kind: 'opencode'` 條目共 17 條（1.0.134；`oc:` 10 條——1.0.60 起為 10 條，1.0.102 移除已下架之 `glm-5.3-flash-free`、1.0.108 移除 Poolside 條目、1.0.112 新增 `hy4-flash-free` 後 9 條、1.0.127 新增 `iceman-free` 與 `seaglass-alpha-free` 後 11 條、1.0.134 移除 `beam-free` 後 10 條;另有 `ocgo:` 7 條〔1.0.72 起 8 條、1.0.78 增為 9 條、1.0.85 回到 8 條、1.0.127 增為 10 條、1.0.130 回到 8 條、1.0.134 回到 7 條〕，**與上述九條相反，須金鑰、不匿名**，見下節），逐條說明見 SKILL.md 之「條目表」與「OpenCode Go」。
 
 上表之 `nvidia/poolside/laguna-xs-2.1`（403）是 **NVIDIA 轉售的另一個 laguna 項目**（歷史探測），與 Poolside 官方路徑無關；官方路徑之兩條目已於 1.0.108 移除。同一個模型經不同路徑屬不同供應商，額度池與故障域各自獨立。
 
@@ -112,11 +112,10 @@ variant：low、high、max
 
 **未收的 21 個 Go 模型**（2026-11-07 公開型錄；提出端未測、套件不對付費模型多次發請求實測，故不收，要用時以 `resolveCatalogue` 的 `extraProviders` 自帶條目；其中 11 個的 Go 方案月額僅 $15）：`kimi-k3`、`kimi-k3.1-pro`、`glm-5.3`、`glm-5.2`、`gpt-6-luna`、`gpt-5.6-luna`、`claude-haiku-5-5`、`gemini-4-argon`、`grok-4.7`、`deepseek-v4-pro`、`qwen3.8-max`、`qwen3.7-plus`、`minimax-m3`、`longcat-2.0`、`hy3`、`hy4`、`hy4-preview`、`step-5-preview`、`mimo-v2.6-pro`、`kimi-k2.7-code`、`muse-spark-1.2-contributor`。Go 型錄沒有 Claude Sonnet，Claude 只有 `claude-haiku-5-5`。
 
-8 條 `ocgo:opencode-go/…` 的型錄欄位（〔CLI型錄〕＋官方 Go 頁；「月額」為 Go 方案值，Go Plus／Go Teams 另計；單價見條目註解；`crouton-alpha-free` 於 2026-11-10 自官方 Go 型錄下架，`w-dispatch-ai` 1.0.85 已移除，下表不再列）：
+7 條 `ocgo:opencode-go/…` 的型錄欄位（〔CLI型錄〕＋官方 Go 頁；「月額」為 Go 方案值，Go Plus／Go Teams 另計；單價見條目註解；`crouton-alpha-free` 於 2026-11-10、`beam-free` 於 2026-12-02 自官方 Go 型錄下架，`w-dispatch-ai` 1.0.85、1.0.134 已各自移除，下表不再列）：
 
 | 模型 | 脈絡窗／最大輸出 | 輸入 | 檔位 | Go 方案月額 |
 |---|---|---|---|---|
-| `beam-free` | 1,048,576／131,072 | 僅文字 | low／medium／high／xhigh／max | 官方標 Free（限時）、Unlimited |
 | `deepseek-v4.1-flash` | 1,000,000／384,000 | 文字與圖片 | low／high／max | $100 |
 | `minimax-m3.1-flash` | 1,000,000／512,000 | 文字與圖片 | low／medium／high／xhigh／max | $20（最低） |
 | `qwen3.8-flash` | 1,000,000／131,072 | 文字與圖片 | low／medium／**xhigh（無 high）** | $30 |
@@ -125,7 +124,7 @@ variant：low、high、max
 | `iceman-contributor-free` | 262,144／131,072 | 僅文字 | 無檔位 | 官方標 Free（限時）、Unlimited |
 | `muse-spark-1.3-contributor` | 1,048,576／131,072 | 文字與圖片 | minimal／low／medium／high／xhigh | $60 |
 
-型錄脈絡窗不等於實際可用：`iceman-contributor-free` 伺服器上限 262,139 且 opencode 預設預留 32,000 給 completion（本機實測約 18.9 萬 token 答對、輸入約 23.6 萬被拒）；`beam-free` 本機只測到約 84.5 萬 token；付費條目的實際上限未測。
+型錄脈絡窗不等於實際可用：`iceman-contributor-free` 伺服器上限 262,139 且 opencode 預設預留 32,000 給 completion（本機實測約 18.9 萬 token 答對、輸入約 23.6 萬被拒）；付費條目的實際上限未測。
 
 **錯誤字樣對照**（〔本機實測〕＝套件當日於已訂閱 Go 的金鑰實跑；〔提出端〕＝issue 提出端自述，本機工作區隱私開關已開、未重現）：
 
@@ -154,7 +153,7 @@ config: { permission: { edit: 'deny', bash: 'ask' } }   // 1.0.34 起之唯讀�
 
 **`ask` 被拒會結束工作階段，`deny` 不會**：`ask` 在 `opencode run` 被自動拒絕後，整個工作階段於該步驟結束後停止（離開碼 0）；`deny` 只是該次工具呼叫失敗。`config.experimental.continue_loop_on_deny: true`（`experimental` 與 `permission` 同層、不在其下；布林；綱要說明 `Continue the agent loop when a tool call is denied`）可讓被拒只把錯誤交回模型、工作階段續跑。行為、判別法、代價與 `external_directory` 之陷阱見 SKILL.md〈`ask` 被自動拒絕＝整個工作階段結束〉。經 `w-dispatch-ai` 派工（1.0.109 起）：被拒而結束者回 `ok: false`、`errorType: 'denied'`（`PERMISSION_DENIED:`、`deniedTool`、`deniedRule`），遞補層整組跳過；選項 `continueLoopOnDeny: true` 把上述鍵併入注入之 `config`（預設不開、內建條目不帶）；自給 `--format json` 而未開 `detectTruncation`、或預設格式下已有文字才被拒者不判，被拒敏感之派工一律開 `detectTruncation: true`。
 
-被鎖擋下時的回覆長相因模型而異：2026-09-08 以舊鎖（`edit`／`write`／`bash` 全 `deny`）實測，讀取照常、建檔失敗且 `out.txt` 未建立，但**離開碼仍為 0、stdout 非空**，轉錄裡甚至出現 `✓ Create out.txt file`（建檔被轉交子代理，子代理回報成功）；套件 2026-10-18 對 beam-free、deepseek-v4.1-flash-free 的寫檔金絲雀則是**回空字串而 `ok: true`**。派需要寫入的任務時要把對應項目放開，一律以產物是否落地判成敗，並掛 `validate: 'nonempty'` 讓空回覆判失敗。
+被鎖擋下時的回覆長相因模型而異：2026-09-08 以舊鎖（`edit`／`write`／`bash` 全 `deny`）實測，讀取照常、建檔失敗且 `out.txt` 未建立，但**離開碼仍為 0、stdout 非空**，轉錄裡甚至出現 `✓ Create out.txt file`（建檔被轉交子代理，子代理回報成功）；套件 2026-10-18 對 beam-free（1.0.134 已移除）、deepseek-v4.1-flash-free 的寫檔金絲雀則是**回空字串而 `ok: true`**。派需要寫入的任務時要把對應項目放開，一律以產物是否落地判成敗，並掛 `validate: 'nonempty'` 讓空回覆判失敗。
 
 型錄會動態變更。應使用 `opencode models <provider> --refresh` 與 `--verbose` 查核，不可猜測模型 ID 或 variant。
 
