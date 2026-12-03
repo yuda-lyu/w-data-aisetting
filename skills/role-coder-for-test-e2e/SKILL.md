@@ -348,6 +348,8 @@ regen 與 mocha 的 browser 取得、per-case fresh、DB 重置、假時鐘、`s
 
 headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶發散落差異，CJK 較穩故常只 eng 中招）。旗標組由共用套件 `w-package-tools-e2e` 之 `chromiumLaunchArgs` 供給，不各自手寫：共 8 項——光柵化 6 項 `--disable-gpu` `--force-color-profile=srgb` `--disable-lcd-text` `--disable-font-subpixel-positioning` `--disable-skia-runtime-opts` `--disable-partial-raster`，加語系 `--lang=zh-TW`（Chromium 159 起不再繼承主機語系，generic 字族隨之改變）與 `--disable-smooth-scrolling`（捲動即時到位，免動畫相位造成時序競賽）（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30；增減以套件為準）。須另加旗標者經 `launchBrowser` 之 `opt.args` 附加；各專案之偏離在映射表寫依據；`--font-render-hinting=none` ≠ `--disable-font-subpixel-positioning`；不假設旗標有效，用 CDP `SystemInfo.getInfo` 印 `featureStatus`。與 per-case fresh browser 綁定使用。
 
+共用設定為截圖穩定而關閉動畫（context 設 `reducedMotion: 'reduce'`、注入 `animation: none !important`、`transition: none !important`）時，**不可沿用該設定判斷動畫有無**：要驗證動畫在不在動，另開 `reducedMotion: 'no-preference'` 且不注入該樣式之 context；使用者回報動畫消失之診斷步驟見 skill[role-coder-for-ui] §6。
+
 ### 8.5 全頁截圖 vs 視窗截圖
 
 `fullPage: true` 會讓 Playwright 暫時放大繪製區，頁面內因此收到 `resize`：依寬度自動切換停靠／浮動的抽屜偶發翻面（整個內容區位移數百 px）、全畫面圖片瀏覽器把剛放大的圖重新縮回視窗、canvas 元件重新排版。版面為固定高度（頁高與視窗只差 1px）且含這類元件的流程或案例改 `fullPage: false`，尺寸差異寫進映射表〈偏離與依據〉；產製端與比對端同值。判別成因：以不注入任何測試 hook 的探測腳本，同一操作分別用全頁與視窗截圖各拍一次，只有全頁出現的位移即是。
