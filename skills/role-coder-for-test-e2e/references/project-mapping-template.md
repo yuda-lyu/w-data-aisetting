@@ -49,6 +49,15 @@
 | C13 regen 入口 | (a) `node test/e2e-x.test.mjs --baseline [--names] [--langs] [--write-mode]` + `generateBaseline()` 末尾 `cleanup()` / (b) `npx mocha … --baseline` 或 `E2E_REGEN=1`；兩端皆 `runBaselineCase`、篩選 `createBaselineGate`、等價驗證 `E2E_BASELINE_OUT_DIR`；有變更才改寫（≥ 1.0.11：`E2E_BASELINE_KEEP_SAME`／`E2E_BASELINE_KEEP_MAXDIFF`）與差異上限；比對端收集（`E2E_COLLECT`，≥ 1.0.11） | 例：某檔仍手寫篩選或兩份流程＝缺口，列入已知缺口；支援專案缺「有變更才改寫」＝缺口 |
 | C14 端點 | `baseUrl` / `apiBaseUrl`（127.0.0.1） | |
 
+### 假服務與資料來源（技能 §0「假服務之回應從哪來？」）
+
+| 服務 | 來源類別（錄製檔／手寫固定值／import 產品端程式） | 來源檔 | 受影響之流程與斷言（來源為產品端程式者＝改該程式時之重跑清單；手寫固定值者＝與產品端之核對方式） |
+|---|---|---|---|
+| 例：登入與權限 | import 產品端程式 | `test/tools/e2e-setup.mjs` 引 `server/<權限樹產生器>` | 權限流程（權限樹之鍵數、兩帳號之差異鍵數）、主畫面之文字快照與各帳號之標準圖 |
+| 例：外部 API | 錄製檔 | `test/fixtures/<錄製檔>` | 錄製檔變動時重跑之流程 |
+
+**典型錯誤形狀**：後端之權限樹產生器新增一個權限鍵、前端只在標題列加入口；改動者只重跑標題列所在之流程，而「兩帳號之差異鍵數＝N」之斷言與權限樹之快照在另一個流程轉紅——錄製檔一筆未改，要到全量執行才定位，或被誤當成 flake。
+
 ### 專案特有機制
 
 - 例：統計頁確定性資料：`settings.staEventMock=true`（mock 資料集）/ fixture log `logs/e2e-*-fixture.log` / 合成 log 目錄 + `restartBackend(genTempSettings({ logFd }))`
