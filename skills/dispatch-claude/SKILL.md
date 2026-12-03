@@ -304,7 +304,7 @@ await wda.dispatchClaude(prompt, {
 | `validate` | 省略 | 由套件自身判定（`src/runExecCli.mjs`；1.0.49 起不交 `execCli`）：規則字串或自訂函數，函數可回傳 Promise，等待時間算在同一次嘗試的 `timeoutMs` 內；拋錯、reject、逾時皆為 `OUTPUT_VALIDATION_FAILED`（`errorType: 'validation'`） |
 | `spawnGate` | 未給＝不限 | **1.0.73 新增**，自用鍵、不轉交 `execCli`。每次 spawn 前守門（驗證不過而重試者每次重守）；預設與依據見〈逾時分層〉選項表 |
 | `maxRetries` | `0` | 須為 0～4294967295 之整數或其十進位數字字串，其餘（`Infinity`、`'0x10'`、小數、負數、超過上限）視為未給＝0（1.0.109 起）；以判定後之值轉交 `execCli` |
-| `retryDelayMs`、`onStdout`、`maxBuffer` 等 | 依選項而定 | 原樣轉交給 `wsemi` 的 `execCli`；長任務建議掛 `onStdout` 邊跑邊落檔 |
+| `retryDelayMs`、`onStdout`、`maxBuffer` 等 | 依選項而定 | 原樣轉交給 `wsemi` 的 `execCli`；長任務建議掛 `onStdout` 邊跑邊落檔。`stopRetryIf`、`beforeRetry` 為 `runExecCli` 自用、不轉傳（w-dispatch-ai 1.0.135 起；`beforeRetry` 為 wsemi 1.9.95 之新鍵，呼叫端給了也不會直達 `execCli`） |
 
 **REST `dispatchApiAnthropic` 之同類收嚴（1.0.110 起，回 `params`、不送請求）**：`effort` 給了而不在 `low`／`medium`／`high`／`xhigh`／`max` 五值內（大小寫與前後空白亦拒）；未給與 `''` 照舊不送。`body` 給了而非一般物件（字串、數字、陣列、`Map` 等）；未給（`undefined`／`null`）、`{}`、一般物件照舊。`fetch` 給了而非函數；未給照舊用全域 `fetch`。`model` 本為必填，本就以 `params` 拒絕。其餘三個 REST 轉接器（`dispatchApiOpenaiCompat`／`dispatchApiOpenaiResponses`／`dispatchApiTypesafeSystemone`）之 `body` 規則同；`dispatchApiTypesafeSystemone` 之 `model` 另依 CLI 之 `model` 規則（給了而非原始非空字串回 `params`；未給與 `''` 用預設）。
 
