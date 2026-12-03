@@ -700,6 +700,16 @@ opencode export <工作階段 id>               # 在輸出的 JSON 找 "modelID
 
 截至 2026-10-19，本機 OpenCode 1.19.3 之型錄顯示 `opencode/deepseek-v4.1-flash-free` 為 `status: active`、`reasoning: true`、`toolcall: true`、variant `low`／`high`／`max`、脈絡窗 200,000、最大輸出 32,000、費用 0；以 `--variant max`、匿名實跑讀寫兩次通過，工作階段紀錄兩次皆為 `deepseek-v4.1-flash-free`／`max`，依使用者指示訂為必要預設值。同日 `opencode` 供應商之免費模型共 10 項：`beam-free`、`big-pickle`、`deepseek-v4.1-flash-free`、`glm-5.3-flash-free`、`longcat-2.5-preview-free`、`mimo-v2.6-flash-free`、`minimax-m3.1-flash-free`、`nemotron-3-ultra-free`、`nemotron-3.5-lightning-free`、`nemotron-3.5-super-vl-free`，皆 `toolcall: true`（`space-bunny-free` 已不在型錄）。
 
+## 離線測試：即使用本機自訂 provider，`opencode run` 仍向外取型錄
+
+以本機假服務為自訂 provider 跑測試時，`opencode run` 仍會向 `models.opencode.ai` 取型錄（w-dispatch-ai 之測試實測：OpenCode 1.19.6 每次 3 次 `CONNECT`，帶下列兩旗標後 0 次；本庫只核對兩個旗標名存在於 1.19.6 之執行檔，未重跑）。要求不外連之測試，經 `dispatchOpencode` 之 `env` 選項帶這兩個環境旗標（與轉接器注入之變數合併；與其他要帶之變數如 `OPENCODE_DISABLE_CLAUDE_CODE` 寫在同一個物件，不另給一個 `env` 蓋掉）：
+
+```javascript
+env: { OPENCODE_DISABLE_CLAUDE_CODE: '1', OPENCODE_DISABLE_MODELS_FETCH: '1', OPENCODE_DISABLE_AUTOUPDATE: '1' }
+```
+
+要驗沒有外連：同一個 `env` 物件把 `HTTP_PROXY`／`HTTPS_PROXY` 指向本機之記錄代理（一律回 403、不轉送；`NO_PROXY` 放行迴環），收到任何請求即判失敗；**先不帶兩旗標跑一次、確認代理收得到**（正向對照），否則代理未生效時 0 筆也照樣通過。此法只量得到遵守代理變數之連線，查名與直連看不到（執行期攔截見 skill[role-coder-for-test] §5.4）。典型錯誤形狀：以本機假服務當 provider 就認定測試不外連，實際每次派工都連 `models.opencode.ai`。
+
 ## 派什麼、怎麼驗收：審計／複審／規劃審核類派工先審表，再審方案
 
 本技能只管「怎麼呼叫 OpenCode」與「給到任務所需的能力」；「派什麼、怎麼驗收」（先審表再審方案、被派對象須自行讀檔、複審找漏格、不可辨識內容須標明、收回後逐格核對、自審必有洞）之單一來源見 [dispatch-common.md〈派什麼、怎麼驗收〉](../dispatch-claude/references/dispatch-common.md)；讀檔能力之權限見〈權限：先定能力下限，再往下收斂〉。

@@ -1,13 +1,13 @@
 ---
 name: role-coder-for-vue-ui
 description: |
-  Vue UI 程式規範技能（w-component-vue / Vue 2 系）：非同步提交統一寫法（core() 五段結構、loading 成對開關——finally 只關本流程持有者、遮罩宜為持有數，可預期錯誤走 inline 紅字，外包 runSubmit 送出流程狀態）、Vue 2 template `@event` handler 禁用 async 開頭 inline arrow（compiler 靜默編錯陷阱）、有副作用按鈕之雙擊防護（`promiseUnlock` 鎖交給 runSubmit 至請求結束、handler 不解鎖；鍵盤 Enter 與輸入框 Enter 同一流程狀態；結果訊息框期間重入仍擋；單例訊息框須了結前一等待者；後端依操作者占位）、w-component-vue 按鈕之已知缺陷與焦點色（自訂強色底須一併給焦點色）。
-  觸發條件：凡撰寫或修改 Vue UI 之非同步提交流程（UI 函式呼叫 async 後端函式、loading/錯誤處理）、template `@event` handler、`promiseUnlock` 按鈕、按鈕自訂底色、送出鈕／確認框／結果訊息框之防連發、或以 `show()` 回傳 promise 之單例對話框的任務——寫/改/審/重構——必先調用本技能，整篇入 context 逐項比對後才動工。
+  Vue UI 程式規範技能（w-component-vue / Vue 2 系）：非同步提交統一寫法（core() 五段結構、loading 成對開關——finally 只關本流程持有者、遮罩宜為持有數，可預期錯誤走 inline 紅字，外包 runSubmit 送出流程狀態）、Vue 2 template `@event` handler 禁用 async 開頭 inline arrow（compiler 靜默編錯陷阱）、有副作用按鈕之雙擊防護（`promiseUnlock` 鎖交給 runSubmit 至請求結束、handler 不解鎖；鍵盤 Enter 與輸入框 Enter 同一流程狀態；結果訊息框期間重入仍擋；單例訊息框須了結前一等待者；後端依操作者占位）、w-component-vue 按鈕之已知缺陷與焦點色（自訂強色底須一併給焦點色）、slot 狀態於 mousedown 更新時以 class 切換（換掉游標下元素即收不到 `click`）。
+  觸發條件：凡撰寫或修改 Vue UI 之非同步提交流程（UI 函式呼叫 async 後端函式、loading/錯誤處理）、template `@event` handler、`promiseUnlock` 按鈕、按鈕自訂底色、送出鈕／確認框／結果訊息框之防連發、或以 `show()` 回傳 promise 之單例對話框、或依元件傳給 slot 之狀態以 `v-if`／`:key` 換元素的任務——寫/改/審/重構——必先調用本技能，整篇入 context 逐項比對後才動工。
 ---
 
 # Vue UI 程式規範
 
-**觸發條件**:凡撰寫或修改 Vue UI 之非同步提交流程,template `@event` handler,`promiseUnlock` 按鈕,按鈕自訂底色,送出防連發,或單例對話框的任務,本篇整篇入 context 逐項比對.
+**觸發條件**:凡撰寫或修改 Vue UI 之非同步提交流程,template `@event` handler,`promiseUnlock` 按鈕,按鈕自訂底色,送出防連發,單例對話框,或依元件傳給 slot 之狀態換元素的任務,本篇整篇入 context 逐項比對.
 
 沿革(日期事件、舊版元件缺陷之處置)見 [references/vue-ui-check-history.md](references/vue-ui-check-history.md),本檔只寫現行規則.
 
@@ -101,3 +101,7 @@ Vue 2 compiler 對 `@event="async (args)=>{...}"` 會靜默編錯(fnExpRE 不匹
 7. **自訂底色之按鈕一併給焦點色**:WButtonCircle 點擊後取得焦點,焦點外觀用 `backgroundColorFocus` / `iconColorFocus`(未給時為元件預設淡灰底 `rgb(230,230,230)`、深灰圖示);WButtonChip 無焦點外觀與這兩個屬性,不適用本條(已對 w-component-vue 2.5.81 核對,2026-11-30).只給一般與 hover 色之強色按鈕(如紅底儲存鈕)點擊後即變灰、圖示對比不足,看似停用——結果訊息框期間與標準圖都看得到.強色按鈕之焦點色取 hover 色、圖示取 hover 圖示色;白底 / 淡底按鈕落回預設灰底即比 hover 深一階,合乎元件「一般 → hover → 焦點」逐級加深之慣例,不必另給.檢查:以 Grep 工具於 `src/components` 搜 `<WButtonCircle`(顯示其後 12 行)中帶 `:backgroundColor` 為強色者,須同時帶 `:backgroundColorFocus` 與 `:iconColorFocus`.
 
 檢查(以 Grep 工具搜,顯示行號;本機未必有 `rg`):`src/components` 內 `promiseUnlock` 之每顆有副作用按鈕,其 handler 不得有可執行之 `msg.pm.resolve()`、送出函式須經 `runSubmit`;`src` 內 `runSubmit\('` 列 key 全集;`src/components` 內 `vo\.pm = genPm\(\)`(顯示其前 6 行)每處之前須有了結段.
+
+## 4. 狀態於 `mousedown` 即更新並傳給 slot 者:以 class 切換,不換掉游標下之元素
+
+元件於 `mousedown` 就更新選取等狀態並傳給 slot(如 `selected`)時,宿主若以 `v-if`／`:key` 依該狀態換掉游標下之元素,按下之元素在放開前已被移出 DOM,收不到 `click`(使用端以 Chromium headless 探測:換上之新元素只收到 `mouseup`,整頁無 `click`)——掛在該處之 `@click`、依 `click` 開啟之彈窗皆不觸發,以 `mousedown`／`mouseup` 自行判定之點擊仍照常,故容易漏看.宿主模板改以 class 切換外觀(元素保持同一個);元件作者提供這類 slot 時於文件寫明此限制.游標下節點被移除之另一類後果(hover 殘留)見 §3 第 6 點.**典型錯誤形狀**:slot 內寫 `<b v-if="selected">…</b><i v-else>…</i>`,第一次點擊只完成選取,`@click` 沒有反應.

@@ -2,7 +2,7 @@
 name: role-command-windows
 description: |
   Windows 上執行指令、組路徑、管理程序與大量檔案之規範:PowerShell 5.1 雷區與 .bat 之 Big5;路徑與檔案 I/O;取 PID、殺程序與事後回驗;起 Chromium 與 Chrome 孤兒回收;robocopy 刪除與部署、目錄連結先拆再刪、離開碼判讀;以 node 起子行程(windowsHide、啟動失敗、環境變數不繼承);鎖檔之 EPERM／EBUSY;量目錄大小.
-  觸發條件:Windows 上殺程序、取 PID 或查行程之命令列與父行程;量目錄之總大小或檔案數(數萬檔以上,或 du 逾時);刪除或複製數萬以上檔案、刪除可能含目錄連結之目錄(含清 ./tmp)、以 robocopy 部署或覆蓋目錄、判讀離開碼;以 node 起 Chromium(含一次性之截圖、繪圖、自檢)或清 chrome 殘留;撰寫或修改會以背景方式(detached、nohup、排程、常駐服務)執行且會再起子行程之腳本;node 之 spawn/exec 起外部程式失敗(spawn UNKNOWN、errno -4094);使用者說剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 EPERM／EBUSY;Git Bash 之 tar 報 Cannot connect to C:;寫 .bat;須用 PowerShell(Windows 內建為 5.1);組裝路徑而工作目錄含空格、中文或須在 git-bash 與原生程式之間傳遞——必先調用本技能,整篇入 context 逐項比對後才動工.
+  觸發條件:Windows 上殺程序、取 PID 或查行程之命令列與父行程;量目錄之總大小或檔案數(數萬檔以上,或 du 逾時);刪除或複製數萬以上檔案、刪除可能含目錄連結之目錄(含清 ./tmp)、以 robocopy 部署或覆蓋目錄、判讀離開碼;以 node 起 Chromium(含一次性之截圖、繪圖、自檢)或清 chrome 殘留;撰寫或修改會以背景方式(detached、nohup、排程、常駐服務)執行且會再起子行程之腳本;node 之 spawn/exec 起外部程式失敗(spawn UNKNOWN、errno -4094);使用者說剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 EPERM／EBUSY;Git Bash 之 tar 報 Cannot connect to C:;寫 .bat;須用 PowerShell(Windows 內建為 5.1);組裝路徑而工作目錄含空格、中文或須在 git-bash 與原生程式之間傳遞;在 Git Bash 以 TZ 指定時區;建乾淨目錄安裝驗證(npm --prefix 之 init);測試中要使系統安裝之 Chrome／Edge 找不到——必先調用本技能,整篇入 context 逐項比對後才動工.
 ---
 
 # role-command-windows — Windows 之指令、路徑、程序與大量檔案操作
@@ -16,6 +16,9 @@ description: |
 | 須用 PowerShell(Windows 內建為 5.1);寫 `.bat` | §1 |
 | 組裝路徑、寫檔、在 git-bash 與原生程式／node 之間傳路徑;Git Bash 之 `tar` 報 `Cannot connect to C:`,或 `-C` 報 `Cannot open`(含 node 起 tar) | §2(§2.3) |
 | 判斷檔案之換行是 CRLF 或 LF | §2.5 |
+| 在 Git Bash 以 `TZ` 指定時區跑程式或測試(多時區驗證) | §2.3 |
+| 建乾淨目錄安裝驗證;想用 `npm --prefix <他夾> init` | §2.7 |
+| 測試或探測中要使系統安裝之 Chrome／Edge 找不到 | §5 |
 | 實作原子寫入(暫存檔＋改名取代);原子寫入偶發 `EPERM`(`syscall: rename`) | §2.6 |
 | 殺程序、取 PID;查行程之命令列與父行程(判斷是誰起的);結束 node 起之子行程樹(樹狀收尾及其測試) | §3 |
 | 刪除、殺程序、重啟服務之後;實作鎖檔而遇 `EPERM`／`EBUSY`(刪除進行中對同名路徑之操作) | §4 |
@@ -52,6 +55,8 @@ description: |
 
 **以 Bash 引數傳 `\\?\` 起首之路徑會少一個反斜線**(2026-11-29 實測):Git Bash 把開頭之 `\\` 處理為一個字元,node 收到 `\?\…` 而解析錯誤.要傳延伸長度路徑或磁碟區 GUID 路徑時,寫在 `.mjs` 內(或以 `String.raw`／檔案傳入),不經 Bash 引數.
 
+**環境變數之值也可能傳不到原生程式:Git Bash 之 `TZ=<區>/<城>`**(2026-12-04 本庫實測,Git for Windows 2.53 之 Git Bash、Node v24.22.1):`TZ=America/New_York node …` 之子行程 `process.env.TZ` 為 `undefined`,時區仍是本機;含斜線之 `TZ` 值皆然,改用 `export`、`env TZ=…`、加 `MSYS_NO_PATHCONV=1` 或 `MSYS2_ENV_CONV_EXCL=TZ` 皆無效;不含斜線之 `UTC`、`EST5EDT` 照傳,其他變數含斜線之值亦照傳.要指定時區改由 node 起子行程,以 `env: { ...process.env, TZ: '…' }` 傳入,並在子行程斷言 `getTimezoneOffset()`(時區名無效時靜默當 UTC);多時區測試之寫法見 skill[role-coder-for-test] §12.**典型錯誤形狀**:在 Git Bash 以迴圈換多個 `TZ` 跑測試,全部通過而每次其實都是本機時區.
+
 ### 2.4 寫入前驗收
 
 路徑經組裝(join,replace,URL 轉換)後,fs 操作前先 `console.log(path.resolve(...))` 印 absolute 路徑驗收;寫入後 `ls` 確認落點;發現孤兒資料夾立刻徵求允許後刪除.警覺訊號:工作目錄含空格,中文/非 ASCII,Windows `D:\...`——任一符合就雙倍仔細.
@@ -75,6 +80,10 @@ Git Bash 下以 `grep` 判 CR 不可靠(2026-11-23 本庫實測,GNU grep 3.0;提
 - **改名之目標為資料夾、連結或硬連結時**(實測結論:`EPERM` 不只代表占用——rename 至既存之資料夾、至 junction 皆回 `EPERM`,而 rename 資料夾至既存之檔案反而成功〔該檔被取代〕,rename 檔案至自身之硬連結成功且原名消失;逐項結果與測法見 [references/measurements.md](references/measurements.md) §1).故:①`EPERM` 同時代表「占用」與「目標種類不合」,**重試前先判目標種類**(不存在／一般檔／實體資料夾／連結;不跟進連結),種類不合即失敗,不重試至用盡;②以資料夾取代資料夾須先把舊者改名移開再改名就位,失敗時移回;舊者內有開著之檔時移開即 `EPERM`(屬占用,可重試);③同一檔(同一目錄項之他寫法、硬連結)須事先以 `lstat` 之 `dev`／`ino`(bigint)判出;④暫存檔以 `COPYFILE_EXCL` 或 `wx` 排他建立,清除時只刪本次建立者.
 - 與 §4 之區別:§4 為「刪除進行中對同名路徑之操作」(鎖檔之 `unlink`／`link`)與「刪除被外部程式開著之檔」;本節為「改名取代至被開著之檔」.皆回 `EPERM`(或 `EBUSY`),成因不同,處置皆為有上限之重試.
 - **典型錯誤形狀**:把寫檔改為原子寫入以防中斷留半截檔,測試全綠;上線後目標檔被讀取端開著之瞬間寫入,改名失敗拋錯——「就地覆寫時從不失敗」之處開始偶發錯誤,被誤當成權限或鎖檔問題排查;讀取端長時間持有之大檔則連續數輪失敗.
+
+### 2.7 `npm --prefix <夾> init` 改寫的是當前目錄之 `package.json`
+
+`--prefix` 對 `init` 無效(2026-12-04 本庫實測,npm 12.1.0:`npm --prefix <他夾> init -y` 改寫了當前目錄之 `package.json`,`<他夾>` 之檔未變;當前目錄沒有 `package.json` 時即在當前目錄新建,`<他夾>` 同樣不受影響).要建乾淨目錄(驗發布包、隔離安裝),**以寫檔建立** `<他夾>/package.json`(Write 工具或腳本寫 `{ "name": "…", "version": "0.0.1", "private": true }`),再 `npm --prefix <他夾> i <套件或 tarball 絕對路徑>`(同日實測:寫入 `<他夾>`,當前目錄不變);不以 `cd` 代替(全域設定 §8.1).**典型錯誤形狀**:為建乾淨目錄跑 `npm --prefix ./tmp/clean init -y`,專案自己之 `package.json` 被補上一批欄位,事後 `git status` 才發現.
 
 ## 3. Windows / Git Bash 下 `taskkill` 與取 PID
 
@@ -124,6 +133,8 @@ kill 與 rm 皆**不保證成功**,執行後必回頭驗證,不可假設已成�
 **回收三層**:①**啟動自掃**——常駐服務埠綁定成功後(證明無其他實例服役),查 `chrome.exe` 與 `chrome-headless-shell.exe` 之 ExecutablePath(**限定自家瀏覽器路徑**,避免誤殺使用者瀏覽器)且**父行程已死**者,樹狀殺(`w-process-status`(已對 1.0.73 核對,2026-11-30)之 `WProcessStatus(映像名)` 各項含 `exe`、`ppid`、`parentAlive`;依其 README,只有 `parentAlive === false` 可視為父死,`null` 不算);系統 Chrome(`channel: 'chrome'`)即使用者日常瀏覽器之執行檔,只憑路徑與父死會殺到使用者的瀏覽器,另須核對命令列(取法見 §3)含本服務專屬之 `--user-data-dir`(以 `launchChromiumPersistent` 指定專屬目錄者可得),分不出歸屬者回報不殺;受管瀏覽器資料夾亦為同一使用者之各專案共用,同機另有經 Playwright 啟動者時同樣以命令列區分(`--remote-debugging-pipe` 為經 Playwright 啟動者共有,不能區分彼此);②**看門狗掃已停止(stopped)之瀏覽器**——卡死者用一般枚舉或年齡判準看不出來,須以 `WProcessStatus('chrome.exe')` 與 `WProcessStatus('chrome-headless-shell.exe')` 查 `status==='stopped'` 才找得到,交叉自家路徑(系統 Chrome 同①另核對命令列)後樹狀殺;③**關閉走 tree-kill**——用 `wsemi` 之 `execProcessKillPid`(Windows 內部即 `taskkill /pid X /T /F`),**不可用 `child.kill()`**(Windows 下等同 TerminateProcess 且只殺 node 本身).
 
 **鐵則**:①殺 chrome 必殺 root 帶 `/T`,逐個殺 renderer 無效(孤兒主程序會立即補生);②判準用[歸屬(父死)+健康(stopped)],**絕不用年齡**——常駐瀏覽器持續有請求時合法活數天,年齡判準會週期性處決健康現任;③`HandleCount=0` 之終止中卡死殭屍任何工具都殺不掉(回報[查無執行中實例]),屬 OS 層狀態,殺掉 root 後不增生即可接受,重開機歸零.
+
+**測試或探測中使系統安裝之 Chrome／Edge 找不到**(套件之測試會以 `channel: 'chrome'`／`'msedge'` 啟動,而該次不得起安裝版):以 `NODE_OPTIONS=--import=<預載模組之 file URL>` 預載,於模組內①**先**定住受管瀏覽器夾:`process.env.PLAYWRIGHT_BROWSERS_PATH` 未設者設為原 `%LOCALAPPDATA%\ms-playwright`(已設者不覆寫——子行程再載入本模組時 `LOCALAPPDATA` 已是假值),否則受管之 headless shell 也跟著找不到、甚至改往假路徑下載;②再把 `LOCALAPPDATA`、`PROGRAMFILES`、`PROGRAMFILES(X86)`、`ProgramW6432`、`HOMEDRIVE` 指向不存在之處(`playwright-core` 與 `w-playwright` 找系統瀏覽器之路徑取自 `LOCALAPPDATA`、`PROGRAMFILES`、`PROGRAMFILES(X86)`、`HOMEDRIVE`).陷阱(2026-12-04 本庫實測):**`ProgramW6432` 必須一併指定**——64 位元 Windows 起子行程時以它覆寫 `PROGRAMFILES`:只改其餘四者時,子行程之 `findSystemChrome` 仍找到系統 Chrome,一併指假才回空;`HOMEDRIVE` 要給假值,不給(刪除)則子行程會被補回真值.npm 之預設快取亦在 `%LOCALAPPDATA%` 下,測試內會起 `npm` 者同法於①定住 `npm_config_cache`.開跑前確認:`w-playwright` 之 `findSystemChrome({ channel: 'chrome' })` 與 `{ channel: 'msedge' }` 皆回空,而受管瀏覽器仍找得到.此法只擋「依路徑找執行檔」,明給 `executablePath` 者不受影響,守門另以執行期攔截(skill[role-coder-for-test] §5.4).派工要求跑這類套件之 `npm test` 時,任務書寫明擋法.**典型錯誤形狀**:改前全套未加防護即開跑,啟動了安裝版 Chrome;或只把 `PROGRAMFILES` 指到假目錄,子行程仍看到真路徑.
 
 ## 6. Windows 大量檔案操作(robocopy)、目錄連結與離開碼判讀
 
@@ -363,4 +374,7 @@ let dirSize = (src, dst = './tmp/__null__') => new Promise((resolve, reject) => 
 - [ ] 交給原生程式或 node 之路徑皆為帶磁碟機代號之形式,寫入前已印絕對路徑(§2)
 - [ ] Git Bash 之 `tar`:`-f` 之檔名帶磁碟機代號者已加 `--force-local`,或改 POSIX(`/c/…`)／相對路徑;`-C` 之路徑(含 node 以 `path.join` 組出者)為 `/` 分隔或已加 `--no-unquote`(§2.3)
 - [ ] 判斷檔案換行用 `git ls-files --eol`、node 或 `file`,未用 grep 判 CR(§2.5)
+- [ ] 指定時區者:經 node 子行程之 `env.TZ` 傳入並斷言偏移,未靠 Git Bash 之 `TZ=<區>/<城>`(§2.3)
+- [ ] 建乾淨目錄之 `package.json` 以寫檔建立,未用 `npm --prefix … init`(§2.7)
+- [ ] 要擋系統瀏覽器者:先定住 `PLAYWRIGHT_BROWSERS_PATH`,`ProgramW6432` 與 `PROGRAMFILES` 等一併指定,並確認系統瀏覽器查無、受管瀏覽器仍在(§5)
 - [ ] 量大目錄用 robocopy `/L`(§8):摘要表依列序解析、失敗欄 >0 已註明數字偏低、目的路徑未被建立;未以 `du` 之數字與 robocopy 混比

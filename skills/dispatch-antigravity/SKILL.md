@@ -347,6 +347,10 @@ await wda.dispatchAntigravity(prompt, {
 
 **檔頭註解是實測紀錄，不是設計說明**：`src/dispatchAntigravity.mjs` 檔頭記著一組最容易誤判的實測（2026-08-13，以隨機 token 驗證）——**只給 `cwd` 而沒有 `--add-dir` 時，弱模型直接回「找不到檔案」、強模型自行摸索（116 秒，對照帶 `--add-dir` 的 6 秒），而且兩者都是 `ok: true`**；這種情況極易被誤判成「模型能力不足」，實際是可視範圍沒開。同檔另記載 `--print` 為帶值旗標（純文字塞 stdin 會進互動模式卡住）、1.0.80 起的【提示詞兩種傳法】（`promptVia` 與預設取 `'auto'` 的理由）、【stdin路徑之判成敗】與【舊版agy → 明確錯誤】三段、model 與 effort 的衝突規則（帶檔位 slug 與 `--effort` **檔位不一致才拒絕**，一致則放行）、未給 model 時 agy 預設為 Gemini 4 Argon (Medium)、雙逾時改為外層先到的理由，權限被擋時 stderr 的訊息，以及 1.0.112 起之【skipPermissions:false 只擋工作區外之寫入; 真防寫用 readOnly】段（官方依據、agy 1.5.12 實測、兩條 deny 缺一不可、被擋時輸出非空）。與本技能所述不一致時，以原始碼與其實測註記為準，並回頭修技能。
 
+## 查詢額度（`getQuotaAntigravity`）：回傳含帳號 email
+
+`wda.getQuotaAntigravity()` 以同一次 `agy` 執行之 `--log-file` 取得登入帳號，結果之 `email` 欄即是它，`raw` 含 agy 版本、`authMethod` 與 `/usage` 之原始回應（讀 w-dispatch-ai `src/quota/getQuotaAntigravity.mjs`）。與 dispatch-codex〈查詢額度〉同一規則：**不得整包落檔、印出或寫進回報**，只取 `ok`、`source`、`windows`、`errorType`；要記 `error` 時先遮掉 email 與本機路徑。典型錯誤形狀：派前查 agy 額度之腳本把整個結果物件寫進派工資料夾，帳號 email 隨任務紀錄入版控。
+
 ## 執行期驗證
 
 ```bash

@@ -112,12 +112,21 @@ await wda.dispatchCodex(prompt, {
 **以 `pick`＋`patch` 指定特定條目（本技能之通用預設仍為 `gpt-6.1-terra`，不改）**：呼叫端之派工規範（如某專案之外審規範）指定其他 codex 模型或跨家之遞補順序時，以 `resolveProviders` 之 `pick` 依序列出條目 id（陣列順序即遞補序，可與他家條目混排，他家之覆寫見各家技能，如 agy 見 skill[dispatch-antigravity]），以 `patch` 逐 id 覆寫強度；遞補順序本身屬呼叫端，本技能不訂。例：取 `codex:gpt-6.2-sol` 條目並覆寫強度為 `max`：
 
 ```javascript
-resolveProviders(providers, {
-    env,
+import wda from 'w-dispatch-ai';
+
+const { providers: picked, missing, skipped } = wda.resolveProviders(wda.providers, {
+    env: process.env,                     // 需金鑰之條目由此取變數；金鑰放 .env 者改用 wda.readEnvFile('./.env')
     pick: ['codex:gpt-6.2-sol'],
     patch: { 'codex:gpt-6.2-sol': { extraArgs: ['--config', 'model_reasoning_effort="max"'] } },
 });
+// missing＝id 打錯；skipped＝缺金鑰變數而停用（不列在 missing，遞補鏈會悄悄少一段）
+if (missing.length > 0 || skipped.length > 0) throw new Error(`條目不齊：${JSON.stringify({ missing, skipped })}`);
+
+// 條目與其他選項全部放在第 2 引數
+const r = await wda.dispatchAiFallback(prompt, { providers: picked, timeoutMs: 14_400_000, validate: 'nonempty' });
 ```
+
+`dispatchAiFallback(prompt, opt)` 只收兩個引數：選項誤放第 3 引數時靜默忽略、沒有任何訊息。典型錯誤形狀：寫成 `dispatchAiFallback(prompt, { providers: picked }, { timeoutMs: 14_400_000 })`，派工以預設逾時 300000 毫秒跑，長任務 5 分鐘即被終止。
 
 唯讀鎖在 `sandbox` 欄位，上列覆寫不影響它；要把報告落檔者，同一個 `patch` 另覆寫 `sandbox: 'workspace-write'`（見〈沙箱與網路〉）。`gpt-6.2-sol` 之型錄預設強度為 **`low`**（`codex debug models`，codex-cli 0.171.0），不傳強度就跑最淺，所以條目帶 `high`、要最深一檔須覆寫為 `max`。套件於 codex-cli 0.171.0 之實跑（2026-11-30，經 `resolveProviders({ pick })`＋`dispatchAiFallback`，唯讀沙箱）：條目原樣（`high`）簡答 4.9 秒回 `OK`，標頭 `model: gpt-6.2-sol`、`sandbox: read-only`、`reasoning effort: high`；`patch` 覆寫為 `max` 後簡答 6.3 秒回 `OK`，標頭 `reasoning effort: max`；條目強度加 `--json` 並要求執行唯讀指令 `echo`，9.5 秒成交，`commands[0]` 之 `exitCode`、`status`、`output` 皆正確，三次皆未新增 `refs/codex/*`。唯讀沙箱之寫檔金絲雀未對本條重測，沿用 sol 條目之實測（本技能亦未重驗）。
 
@@ -388,6 +397,10 @@ codex --version
 codex debug models
 codex login status
 ```
+
+## 查詢額度（`getQuotaCodex`）：回傳含帳號 email
+
+`wda.getQuotaCodex()` 之結果帶本機登入帳號：`email` 欄是它，`raw` 含帳號或用量回應之原文，指定帳號引數而不符時 `error` 內文也寫出它，找不到憑證時 `error` 則含本機路徑（讀 w-dispatch-ai 1.0.134 原始碼）。**不得整包落檔、印出或寫進回報**：只取 `ok`、`plan`、`source`、`windows`、`errorType`；要記 `error` 時先遮掉 email 與本機路徑。典型錯誤形狀：開派前查額度之腳本 `console.log(JSON.stringify(r))`，帳號 email 進了派工 log 與回報。
 
 ## 派什麼、怎麼驗收：審計／複審／規劃審核類派工先審表，再審方案
 
