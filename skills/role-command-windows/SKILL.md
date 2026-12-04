@@ -1,8 +1,8 @@
 ---
 name: role-command-windows
 description: |
-  Windows 上執行指令、組路徑、管理程序與大量檔案之規範:PowerShell 5.1 雷區與 .bat 之 Big5;路徑與檔案 I/O;取 PID、殺程序與事後回驗;起 Chromium 與 Chrome 孤兒回收;robocopy 刪除與部署、目錄連結先拆再刪、離開碼判讀;以 node 起子行程(windowsHide、啟動失敗、環境變數不繼承);鎖檔之 EPERM／EBUSY;量目錄大小.
-  觸發條件:Windows 上殺程序、取 PID 或查行程之命令列與父行程;量目錄之總大小或檔案數(數萬檔以上,或 du 逾時);刪除或複製數萬以上檔案、刪除可能含目錄連結之目錄(含清 ./tmp)、以 robocopy 部署或覆蓋目錄、判讀離開碼;以 node 起 Chromium(含一次性之截圖、繪圖、自檢)或清 chrome 殘留;撰寫或修改會以背景方式(detached、nohup、排程、常駐服務)執行且會再起子行程之腳本;node 之 spawn/exec 起外部程式失敗(spawn UNKNOWN、errno -4094);使用者說剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 EPERM／EBUSY;Git Bash 之 tar 報 Cannot connect to C:;寫 .bat;須用 PowerShell(Windows 內建為 5.1);組裝路徑而工作目錄含空格、中文或須在 git-bash 與原生程式之間傳遞;在 Git Bash 以 TZ 指定時區;建乾淨目錄安裝驗證(npm --prefix 之 init);測試中要使系統安裝之 Chrome／Edge 找不到——必先調用本技能,整篇入 context 逐項比對後才動工.
+  Windows 上執行指令、組路徑、管理程序與大量檔案之規範:PowerShell 5.1 雷區與 .bat 之 Big5;路徑與檔案 I/O;取 PID、殺程序與事後回驗;起 Chromium 與 Chrome 孤兒回收;robocopy 刪除與部署、目錄連結先拆再刪、離開碼判讀;以 node 起子行程(windowsHide、啟動失敗、環境變數不繼承);鎖檔之 EPERM／EBUSY;量目錄大小;不用 PowerShell 查事件記錄(wevtutil 之時區與編碼陷阱).
+  觸發條件:查 Windows 事件記錄(當機、藍屏、異常關機、服務或驅動錯誤之原因);Windows 上殺程序、取 PID 或查行程之命令列與父行程;量目錄之總大小或檔案數(數萬檔以上,或 du 逾時);刪除或複製數萬以上檔案、刪除可能含目錄連結之目錄(含清 ./tmp)、以 robocopy 部署或覆蓋目錄、判讀離開碼;以 node 起 Chromium(含一次性之截圖、繪圖、自檢)或清 chrome 殘留;撰寫或修改會以背景方式(detached、nohup、排程、常駐服務)執行且會再起子行程之腳本;node 之 spawn/exec 起外部程式失敗(spawn UNKNOWN、errno -4094);使用者說剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 EPERM／EBUSY;Git Bash 之 tar 報 Cannot connect to C:;寫 .bat;須用 PowerShell(Windows 內建為 5.1);組裝路徑而工作目錄含空格、中文或須在 git-bash 與原生程式之間傳遞;在 Git Bash 以 TZ 指定時區;建乾淨目錄安裝驗證(npm --prefix 之 init);測試中要使系統安裝之 Chrome／Edge 找不到——必先調用本技能,整篇入 context 逐項比對後才動工.
 ---
 
 # role-command-windows — Windows 之指令、路徑、程序與大量檔案操作
@@ -26,6 +26,7 @@ description: |
 | 大量刪除或複製、含目錄連結之目錄(含清 `./tmp`)、robocopy 部署、離開碼 | §6 |
 | 以 node 起子行程:背景執行之腳本再起子行程(隱藏視窗);`spawn UNKNOWN` 等起不來之判讀;使用者剛改過環境變數、外部程式像沒讀到設定;長時間背景計算比預期慢(節能排程、程式自帶之節流) | §7(§7.1、§7.2、§7.3、§7.4) |
 | 量目錄之總大小或檔案數(數萬檔以上;Git Bash `du` 逾時) | §8 |
+| 查 Windows 事件記錄(當機、藍屏、異常關機、服務或驅動錯誤之原因;時間窗、等級、來源篩選) | §9 |
 
 ## 1. 殼層:Windows PowerShell 5.1 與 `.bat`
 
@@ -248,7 +249,7 @@ MSYS_NO_PATHCONV=1 tasklist /v /fo csv /nh | node -p "new TextDecoder('big5').de
 - **判讀順序**(1、2 最便宜,先做;以下為中文版 Windows 實測,第 2、3 步之輸出為 cp950,在 Bash 工具內直接看會亂碼,故指令尾端接 `node -p` 解碼):
   1. **先看 `code`**:`ENOENT` 查路徑;`EACCES` 先查 manifest 是否要求提權(實測:manifest 為 `requireAdministrator` 而本 session 未提權時,以 `'error'` 事件回 `EACCES`、Win32 碼 740,**不是** `UNKNOWN`;其他成因之 `EACCES` 未測);`UNKNOWN` 往下.
   2. **以 `cmd` 起同一支 exe 取系統訊息**:`cmd //c "C:\路徑\x.exe" 2>&1 | node -p "new TextDecoder('big5').decode(require('fs').readFileSync(0))"`(Git Bash,exe 路徑用反斜線;訊息在 stderr,故加 `2>&1`).並存組態錯誤時為「因為應用程式的並列設定不正確…請…使用命令列工具 sxstrace.exe」.
-  3. **查 SideBySide 事件**:`MSYS_NO_PATHCONV=1 wevtutil qe Application /q:"*[System[Provider[@Name='SideBySide']]]" /c:3 /rd:true /f:text | node -p "new TextDecoder('big5').decode(require('fs').readFileSync(0))"`.缺並存組件時有事件 ID 33,內文直接列出缺少之組件名、架構、版本(例:`找不到依存組合 Microsoft.VC80.MFC,processorArchitecture="amd64",…,version="8.0.50727.4053"`).
+  3. **查 SideBySide 事件**:`MSYS_NO_PATHCONV=1 wevtutil qe Application /q:"*[System[Provider[@Name='SideBySide']]]" /c:3 /rd:true /f:text | node -p "new TextDecoder('big5').decode(require('fs').readFileSync(0))"`.缺並存組件時有事件 ID 33,內文直接列出缺少之組件名、架構、版本(例:`找不到依存組合 Microsoft.VC80.MFC,processorArchitecture="amd64",…,version="8.0.50727.4053"`).事件記錄之通用查法(時間窗以 UTC 計、編碼、欄位抽取)見 §9.
   4. **核對 exe 與系統**(第 3 步無事件、或要交叉核對時):`file <exe>` 看 PE 架構(`x86-64` 或 `Intel i386`);內嵌 manifest 之相依組件以 `references/node-child-process.md` §3 之腳本列出;`ls -d /c/Windows/WinSxS/amd64_microsoft.vc80.mfc*`(換成缺少之組件名;32 位元 exe 用 `x86_` 前綴)無輸出,即本機沒有該並存組件.
   5. **缺執行階段**(例:舊版 MFC 程式缺 VC80 之 MFC):**回報使用者安裝對應之可轉散發套件**;屬系統層安裝,agent 不自行下載安裝.
 - **典型錯誤形狀**(使用端提案所述):見 `spawn UNKNOWN` 即逐項排除相容性設定、提權、檔案來源標記,最後才讀 exe 之內嵌 manifest 而發現缺並存組件;同一支 exe 在使用者安裝該執行階段後,同一指令即正常.
@@ -358,6 +359,14 @@ let dirSize = (src, dst = './tmp/__null__') => new Promise((resolve, reject) => 
 
 **典型錯誤形狀**:①以 `du` 量套件快取或使用者目錄,等到逾時(實測兩萬檔級即逾 115 秒)才改法;②只取位元組列而不看失敗欄,把無權限而偏低之數字當總量;③依中文標籤比對摘要表,換語系即失效;④解析正則不容許負號,位元組列被丟棄而只剩兩列;⑤從 Git Bash 呼叫未加 `MSYS_NO_PATHCONV=1`,得到橫幅與離開碼 16 而無摘要表.
 
+## 9. 查 Windows 事件記錄:wevtutil,不用 PowerShell
+
+**觸發**:查當機、藍屏、異常關機、服務或驅動錯誤之原因;要依時間窗、等級、來源篩選事件或抽欄位.
+
+**原則**:以 Git Bash ＋ `wevtutil qe`(旗標前加 `MSYS_NO_PATHCONV=1`)查,不改用 `Get-WinEvent`(全域設定 §2.2).**必記三點**(實測,中文版 Windows、UTC+8):①`/f:text` 之 `Date:` 是**本地時間卻標 `Z`**,而 `/q:` 之 `@SystemTime` 以 **UTC** 篩選——時間窗與比對一律以 `/f:xml` 之 `SystemTime` 為準;②經管線之輸出為系統碼頁(cp950),接 `iconv -f cp950 -t utf-8` 轉碼;③`/f:xml` 無說明文字、只有 EventData 欄位(要說明文字用 `/f:text` 或 `/f:RenderedXml`).另:Kernel-Power 41 之 `BugcheckCode` 為**十進位**,傾印失敗時是唯一留下停止代碼之處;NTSTATUS 以 `certutil -error 0x<碼>` 解碼;查「之前是否發生過」前先確認記錄最舊一筆之時刻.寫法、藍屏與異常關機之事件對照表見 [references/event-log.md](references/event-log.md).
+
+**典型錯誤形狀**:以 `/f:text` 之 `Date: …T22:52…Z` 下 `@SystemTime>='…T22:00:00Z'` 查當機前之事件,實際查到一個時差之後(或空集合),誤判「當機前沒有任何事件」.
+
 ## 完成前勾選
 
 - [ ] 查行程之命令列或父行程、大量刪檔、查有無跳出視窗、看各邏輯處理器負載時先用不需 PowerShell 之法(改用 PowerShell 前已徵詢),命令列只截前段(§3、§6(1)、§7.1、§7.4)
@@ -378,3 +387,4 @@ let dirSize = (src, dst = './tmp/__null__') => new Promise((resolve, reject) => 
 - [ ] 建乾淨目錄之 `package.json` 以寫檔建立,未用 `npm --prefix … init`(§2.7)
 - [ ] 要擋系統瀏覽器者:先定住 `PLAYWRIGHT_BROWSERS_PATH`,`ProgramW6432` 與 `PROGRAMFILES` 等一併指定,並確認系統瀏覽器查無、受管瀏覽器仍在(§5)
 - [ ] 量大目錄用 robocopy `/L`(§8):摘要表依列序解析、失敗欄 >0 已註明數字偏低、目的路徑未被建立;未以 `du` 之數字與 robocopy 混比
+- [ ] 查事件記錄者:以 `wevtutil` 查(未改用 PowerShell),時間窗以 UTC 下、比對以 `/f:xml` 之 `SystemTime` 為準,未把 `/f:text` 之 `Date` 當 UTC;已轉碼;已確認記錄之保留範圍(§9)
