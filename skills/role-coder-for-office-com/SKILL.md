@@ -7,7 +7,7 @@ description: |
 
 # role-coder-for-office-com — 以 COM 驅動 Microsoft Office
 
-**定位**:寫程式呼叫本機已安裝之 Office 去開檔、轉檔、存檔(常見於轉檔器:html→docx、docx→html、docx→pdf、分割、目錄更新).與 skill[role-operator-docx]、skill[role-operator-pptx]、skill[role-operator-xlsx] 之分工:那三個技能以 officecli 直接讀寫檔案內容,不需安裝 Office;本技能管的是**驅動 Office 本身**之程式.Windows 之程序、路徑與子行程規範另見 skill[role-command-windows],測試之共通規範見 skill[role-coder-for-test].
+**定位**:寫程式呼叫本機已安裝之 Office 去開檔、轉檔、存檔(常見於轉檔器:html→docx、docx→html、docx→pdf、分割、目錄更新).與 skill[role-operator-docx]、skill[role-operator-pptx]、skill[role-operator-xlsx] 之分工:那三個技能以 officecli 直接讀寫檔案內容,不需安裝 Office;本技能管的是**驅動 Office 本身**之程式.Windows 之程序、路徑與子行程規範另見 skill[role-handler-for-command-windows],測試之共通規範見 skill[role-coder-for-test].
 
 **證據範圍**:下列規則皆於 Word(Office 16)實測;標〔未實測〕者為依 COM 機制推論之 Excel／PowerPoint 適用,動手前須自行實測.
 
@@ -63,7 +63,7 @@ description: |
 
 - **強制結束(taskkill)開著文件之 Office 後,該文件被列入停用清單** `HKCU\Software\Microsoft\Office\16.0\<App>\Resiliency\DisabledItems`(Word 之 `<App>` 為 `Word`),此後任何實例開該檔都跳出 §4 之「上次開啟時發生嚴重錯誤」而停住——包括轉檔器自己之內建模板,於是**之後每次轉檔都卡住**.
 - 處置:刪除指向該檔之值即恢復.值為 REG_BINARY:前 12 位元組為標頭(第 5～8 位元組為路徑位元組數,含結尾空字元),其後為 UTF-16LE 路徑.**只清自己造成者**(路徑落在本 repo 或本任務暫存夾內),清後回讀確認已刪;同一機碼下 `PotentialDataLossInfo2` 等為 Office 自行維護之標記,不動.
-- 能不強制結束就不強制結束;非結束不可時,先以 §7 之方式只結束本組新起之自動化實例,結束後依上列清停用清單、刪 `~$` 擁有者檔並回驗.殺程序之寫法與回驗見 skill[role-command-windows] §3、§4.
+- 能不強制結束就不強制結束;非結束不可時,先以 §7 之方式只結束本組新起之自動化實例,結束後依上列清停用清單、刪 `~$` 擁有者檔並回驗.殺程序之寫法與回驗見 skill[role-handler-for-command-windows] §3、§4.
 
 ## 6. 成敗判定:不看離開碼,依輸出 fail-closed
 
@@ -88,7 +88,7 @@ description: |
 - 經 `[Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application')` 取得之物件:`foreach ($x in $w.Documents)` 列不出文件、`Item(i).FullName` 讀回空字串,但 `$w.Documents.Count` 與 `$w.Documents.Add()` 正常;`New-Object -ComObject` 取得者屬性讀寫正常.
 - 計數用 `$w.Documents.Count`;以 `InvokeMember('Count', GetProperty, …)` 讀會回 `DISP_E_UNKNOWNNAME`.
 - Word 忙碌(匯入中)時 `$d.Content.Text = …` 報「找不到屬性 'Text'」,改以 `$o.GetType().InvokeMember(名, [Reflection.BindingFlags]::SetProperty, $null, $o, @(值))` 經 IDispatch 寫入,仍可能被拒十餘秒——測試先回報「已新增」,放行後再重試寫入.Word 不忙時兩種寫法皆可.
-- Windows PowerShell 5.1 以 `-File` 執行無 BOM 之 UTF-8 腳本時以系統字碼頁(中文系統為 cp950)解讀,首行中文註解可吞掉換行使 `param(...)` 失效;暫存之 `.ps1` 只用 ASCII,或存成帶 BOM 之 UTF-8(其餘 PowerShell 5.1 雷區見 skill[role-command-windows] §1).
+- Windows PowerShell 5.1 以 `-File` 執行無 BOM 之 UTF-8 腳本時以系統字碼頁(中文系統為 cp950)解讀,首行中文註解可吞掉換行使 `param(...)` 失效;暫存之 `.ps1` 只用 ASCII,或存成帶 BOM 之 UTF-8(其餘 PowerShell 5.1 雷區見 skill[role-handler-for-command-windows] §1).
 
 ## 完成前勾選
 

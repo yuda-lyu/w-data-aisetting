@@ -5,7 +5,7 @@ description: 凡涉及 .docx 檔案之任務皆須使用本技能——不論該
 
 # OfficeCLI DOCX 技能
 
-**分工**:本技能直接讀取、檢查、修改 docx(含清理範本所用之 officecli 操作).報告由 md 產線轉為 docx 者(md 端語法、轉檔呼叫、範本衛生、轉檔產物之驗證)依 skill[role-writer-report-convert-to-docx].
+**分工**:本技能直接讀取、檢查、修改 docx(含清理範本所用之 officecli 操作).報告由 md 產線轉為 docx 者(md 端語法、轉檔呼叫、範本衛生、轉檔產物之驗證)依 skill[role-writer-for-report-convert-to-docx].
 
 ## 安裝與呼叫
 

@@ -4,7 +4,7 @@
 
 ## 0. 最小可執行骨架（clean-room 驗證過，2026-09-01；改經 `w-playwright` 取得與啟動後於 2026-11-28 重跑；旗標組改取自 `w-package-tools-e2e` 後，已於 2026-11-30 以 w-package-tools-e2e 1.0.67、w-playwright 1.0.8 重跑：產圖 2 張、比對 2 passing、改頁面色後比對轉紅，結束後 18090 無監聽）
 
-[minimal-skeleton/](minimal-skeleton/) 內為一個不依賴任何業務專案的完整範例：靜態頁 + 靜態 server + 契約實作 + 一個雙語 case。瀏覽器經自有套件 `w-playwright` 啟動（不直接依賴 `playwright`／`playwright-core`，也不用 `npx playwright install`；理由見 skill[role-command-windows] §5〈啟動〉，測試中取得瀏覽器之時機依本檔 C1）。在任何已安裝 `w-playwright`、`w-package-tools-e2e`（只取其 `chromiumLaunchArgs` 旗標組）、`sharp`、`pixelmatch`、`pngjs`、`mocha` 的 Node 專案內：
+[minimal-skeleton/](minimal-skeleton/) 內為一個不依賴任何業務專案的完整範例：靜態頁 + 靜態 server + 契約實作 + 一個雙語 case。瀏覽器經自有套件 `w-playwright` 啟動（不直接依賴 `playwright`／`playwright-core`，也不用 `npx playwright install`；理由見 skill[role-handler-for-command-windows] §5〈啟動〉，測試中取得瀏覽器之時機依本檔 C1）。在任何已安裝 `w-playwright`、`w-package-tools-e2e`（只取其 `chromiumLaunchArgs` 旗標組）、`sharp`、`pixelmatch`、`pngjs`、`mocha` 的 Node 專案內：
 
 ```
 minimal-skeleton/

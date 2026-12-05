@@ -70,7 +70,7 @@ description: 盤點當前專案套件更新(ncu 或 npx npm-check-updates),依�
 npm i --no-audit --no-fund
 ```
 
-- 預估逾 2 分鐘(常見),一開始即以背景執行並等其完成(依全域設定 §2.1、§8.5,作法見 skill[role-setup-scheduler-for-session]),不先前景跑到逾時才改背景;輸出落 `./tmp/<案名>/npm-i.log` 供步驟 6 判讀。
+- 預估逾 2 分鐘(常見),一開始即以背景執行並等其完成(依全域設定 §2.1、§8.5,作法見 skill[role-handler-for-schedule-session]),不先前景跑到逾時才改背景;輸出落 `./tmp/<案名>/npm-i.log` 供步驟 6 判讀。
 
 ### 6. 回驗
 

@@ -2,7 +2,7 @@
 name: role-coder-for-file-pipeline
 description: |
   以檔案或資料夾為階段間之中介或成果之專案(各階段讀上游之輸出夾、寫自己之輸出夾,以雜湊或完成標記判斷是否重做,排程逐輪執行)之檔案操作規範:統一抽象層(機制共用、呼叫點宣告 throw 或 warn 之政策、不做通用回復而以原子發布、冪等重跑、延後清除代之);刪除(禁用不檢回傳之刪除、實算前先清舊標記與關聯檔且清不掉即停);列舉(讀不到不等於空、據以刪除者用嚴格版、不存在而前次有狀態即異常);寫入(同夾暫存名再改名、完成標記最後寫);輪次狀態(附帶動作不得使狀態寫不出);鎖(殘留鎖刪不掉不得當成他方持有);逐站政策表與結構守門測試、占用替身與真持檔之行為測試、互為備援之檢查各自可辨、分批遷移.
-  觸發條件:撰寫、修改、審查此類專案之程式——任何刪除、列舉、寫入、改名、複製;完成標記、關聯檔、雜湊檔、狀態檔、鎖檔;清理暫存或孤兒輸出;盤點或遷移其檔案操作——必先調用本技能,整篇入 context 逐項比對後才動工.Windows 之錯誤碼與實測見 role-command-windows;完成判準見 role-coder-for-validate.
+  觸發條件:撰寫、修改、審查此類專案之程式——任何刪除、列舉、寫入、改名、複製;完成標記、關聯檔、雜湊檔、狀態檔、鎖檔;清理暫存或孤兒輸出;盤點或遷移其檔案操作——必先調用本技能,整篇入 context 逐項比對後才動工.Windows 之錯誤碼與實測見 role-handler-for-command-windows;完成判準見 role-coder-for-validate.
 ---
 
 # role-coder-for-file-pipeline — 以檔案為階段中介之管線:檔案操作與失敗政策
@@ -39,7 +39,7 @@ description: |
 2. 實算前須先清之舊完成標記、關聯檔,清不掉即停在實算之前;不得讓新成果與舊標記或關聯檔並存.
 3. 依列舉刪除須有正向證據:列舉有錯、或筆數相對前次驟降,即不刪並記錄(同 rsync、rclone 之預設).
 4. 以前綴清暫存檔者,另防同名資料夾(只刪檔案,資料夾略過並記錄).
-5. Windows 上刪除被開著之檔之錯誤碼隨 API 而異(`unlinkSync` 得 `EBUSY`、`rmSync` 得 `EPERM`;`rmSync` 失敗時另有內層等待,自行重試者明傳 `maxRetries: 0, retryDelay: 0`),驗證時逐一 API 實測,不以一個 API 之結果概括(見 role-command-windows §4).
+5. Windows 上刪除被開著之檔之錯誤碼隨 API 而異(`unlinkSync` 得 `EBUSY`、`rmSync` 得 `EPERM`;`rmSync` 失敗時另有內層等待,自行重試者明傳 `maxRetries: 0, retryDelay: 0`),驗證時逐一 API 實測,不以一個 API 之結果概括(見 role-handler-for-command-windows §4).
 
 ## 3. 列舉
 
@@ -52,7 +52,7 @@ description: |
 
 1. 正式檔一律同夾暫存名再改名;暫存名可由規則辨識,且被各列舉排除.二進位同理.
 2. 完成標記最後寫;多檔成果全部寫完才寫標記.
-3. 改名遇占用類錯誤有界重試(目標被他行程開著時 Windows 改名失敗,見 role-command-windows §2.6).
+3. 改名遇占用類錯誤有界重試(目標被他行程開著時 Windows 改名失敗,見 role-handler-for-command-windows §2.6).
 4. 讀取端之寬鬆解析(截斷之 JSON 回 `{}`)不得與非原子寫入並存;二者至少改其一.
 
 ## 5. 讀自身舊輸出與標記
@@ -69,7 +69,7 @@ description: |
 
 1. 殘留鎖(持有者已不存在)刪不掉時拋錯(本輪失敗而可見),不得當成「他方持鎖」而略過並寫成功.
 2. 釋放鎖失敗以 `warn` 記錄;下一輪見持有者已不存在即接手.
-3. 其餘推演(中止一致性、先查後寫、無法解析、等候上限、先檢查舊產物、心跳、持有者紀錄讀不到、兩方同時判定殘留、清理空夾)以 role-coder-for-validate Step 6〈標記與鎖〉為主處;並行接手之 `EPERM`、`EBUSY` 見 role-command-windows §4;鎖之測試見 role-coder-for-test §9.2.
+3. 其餘推演(中止一致性、先查後寫、無法解析、等候上限、先檢查舊產物、心跳、持有者紀錄讀不到、兩方同時判定殘留、清理空夾)以 role-coder-for-validate Step 6〈標記與鎖〉為主處;並行接手之 `EPERM`、`EBUSY` 見 role-handler-for-command-windows §4;鎖之測試見 role-coder-for-test §9.2.
 
 ## 8. 盤點與逐站政策表
 

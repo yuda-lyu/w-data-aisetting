@@ -23,21 +23,21 @@
 
 **觸發**:創建子代理(agent)時.
 
-- **依難度派發**:請視難度安排,基本難度之任務就是派sonnet5.5 xhigh,難度高的任務才派opus5.5 xhigh,節省token用量.**任務書必寫**(每次派工都貼,不只指向共同規範檔):①跑他套件複本或他專案之測試,一律以該複本之根為工作目錄(skill[role-coder-for-test] §5.1);②留在回合內完成:預估逾 2 分鐘之指令一開始即背景執行並等其完成,交回報告寫好前不得結束回合(skill[role-setup-scheduler-for-session] §1.3);③暫存檔守則與禁區(§3);④結論以回報文字交付,不要求子代理把報告寫成檔(工具會拒絕),實測腳本、原始輸出、diff 等產物可落檔於 `./tmp/`(以外部 CLI 派工者由派工腳本落檔,不在此限).
+- **依難度派發**:請視難度安排,基本難度之任務就是派sonnet5.5 xhigh,難度高的任務才派opus5.5 xhigh,節省token用量.**任務書必寫**(每次派工都貼,不只指向共同規範檔):①跑他套件複本或他專案之測試,一律以該複本之根為工作目錄(skill[role-coder-for-test] §5.1);②留在回合內完成:預估逾 2 分鐘之指令一開始即背景執行並等其完成,交回報告寫好前不得結束回合(skill[role-handler-for-schedule-session] §1.3);③暫存檔守則與禁區(§3);④結論以回報文字交付,不要求子代理把報告寫成檔(工具會拒絕),實測腳本、原始輸出、diff 等產物可落檔於 `./tmp/`(以外部 CLI 派工者由派工腳本落檔,不在此限).
 
 ### 2.2 語言/工具選用
 
 **觸發**:寫腳本,選用程式語言或 shell,寫 `.bat` 時.
 
 - **優先程式語言**:腳本優先 `.mjs`(ES modules),優先用專案內 `node_modules` 套件;非必要不寫 `.js`,`.py` 次之.
-- **避免使用**:避免 PowerShell;不得已要用先徵詢使用者.Windows 內建之 PowerShell 為 5.1(Win10、Win11 與 Server 皆然;PowerShell 7 須另裝),其已知雷區(中文之讀寫編碼、`&&`、`2>&1` 等)見 skill[role-command-windows].
-- **bat**:含中文一律 Big5(cp950)編碼,不要默默把現有 Big5 .bat 重存成 UTF-8(理由與實測見 skill[role-command-windows]).
+- **避免使用**:避免 PowerShell;不得已要用先徵詢使用者.Windows 內建之 PowerShell 為 5.1(Win10、Win11 與 Server 皆然;PowerShell 7 須另裝),其已知雷區(中文之讀寫編碼、`&&`、`2>&1` 等)見 skill[role-handler-for-command-windows].
+- **bat**:含中文一律 Big5(cp950)編碼,不要默默把現有 Big5 .bat 重存成 UTF-8(理由與實測見 skill[role-handler-for-command-windows]).
 
 ## 3. 暫存檔一律存放於`./tmp/`
 
 **觸發**:產生任何臨時,暫存,scratch 或探索 dump 檔時,含派工子代理.
 
-**臨時/暫存/scratch/探索 dump 檔一律落在主任務 cwd 下的 `./tmp/`**(錨點＝主 agent 啟動時的 `process.cwd()`;子代理在他處須用主 cwd 絕對路徑指向同一 `./tmp/`).不可用 `/tmp`,`$TMPDIR`,`$HOME`(Git Bash 的 `/tmp` 映射到使用者 Temp,檔案跑出專案外);cwd 根目錄雜檔(`./tmp_tree.txt`,`./debug.log`)與 `./.cache/` 也不行,集中單一 `./tmp/` 才能一鍵結案.**清 `./tmp/`(或遞迴刪除任何目錄)前先確認其下沒有目錄連結**(junction/symlink,如臨時副本之 `node_modules` 連回原專案):有則先逐一拆除並回驗連結目標完好,才遞迴刪除(列連結與拆除之法見 skill[role-command-windows]).子代理探索禁用 `tree > 檔案` dump-to-disk,改 Glob/Grep/讀 stdout.**派工子代理時 prompt 須明文加上此守則**.任務結束前驗證 `./tmp/` 已清乾淨(須保留則說明).
+**臨時/暫存/scratch/探索 dump 檔一律落在主任務 cwd 下的 `./tmp/`**(錨點＝主 agent 啟動時的 `process.cwd()`;子代理在他處須用主 cwd 絕對路徑指向同一 `./tmp/`).不可用 `/tmp`,`$TMPDIR`,`$HOME`(Git Bash 的 `/tmp` 映射到使用者 Temp,檔案跑出專案外);cwd 根目錄雜檔(`./tmp_tree.txt`,`./debug.log`)與 `./.cache/` 也不行,集中單一 `./tmp/` 才能一鍵結案.**清 `./tmp/`(或遞迴刪除任何目錄)前先確認其下沒有目錄連結**(junction/symlink,如臨時副本之 `node_modules` 連回原專案):有則先逐一拆除並回驗連結目標完好,才遞迴刪除(列連結與拆除之法見 skill[role-handler-for-command-windows]).子代理探索禁用 `tree > 檔案` dump-to-disk,改 Glob/Grep/讀 stdout.**派工子代理時 prompt 須明文加上此守則**.任務結束前驗證 `./tmp/` 已清乾淨(須保留則說明).
 
 ## 4. 撰寫程式碼之要點
 
@@ -72,19 +72,19 @@
 
 ### 6.1 「重新設計」是整體重做,不是微調既有 prop
 
-**觸發**:出現「重新設計」「重做」「redesign」「要有設計過 / 設計感」,或對美感 / 版面 / 比例 / 對齊 / 留白 / 風格表達不滿.命中即另加調用 skill[role-design-web-for-redesign].
+**觸發**:出現「重新設計」「重做」「redesign」「要有設計過 / 設計感」,或對美感 / 版面 / 比例 / 對齊 / 留白 / 風格表達不滿.命中即另加調用 skill[role-designer-for-web-redesign].
 
 ### 6.2 報告用亮點展示圖
 
-**觸發**:要把系統或專案成果做成一張放進報告之圖(期末或結案報告之亮點圖,成果總覽圖,成效示意圖,或委託方要拿去呈報之重點圖),或對這類圖之版面/配色/標題/圖內文字不滿或要求重新設計.命中即另加調用 skill[role-design-web-for-showcase];此類圖之「重新設計」依該技能,不適用 §6.1.
+**觸發**:要把系統或專案成果做成一張放進報告之圖(期末或結案報告之亮點圖,成果總覽圖,成效示意圖,或委託方要拿去呈報之重點圖),或對這類圖之版面/配色/標題/圖內文字不滿或要求重新設計.命中即另加調用 skill[role-designer-for-web-showcase];此類圖之「重新設計」依該技能,不適用 §6.1.
 
 ### 6.3 報告或手冊用功能指引圖
 
-**觸發**:要製作,修改,審查功能指引圖(網頁截圖上以紅框圈選功能區,以引線與功能文字標註;或稱操作說明圖,功能說明圖,畫面標註圖,callout 圖),或對其框,灰線,功能文字之位置與間距不滿.命中即另加調用 skill[role-design-web-for-guide];此類圖之「重新設計」依該技能,不適用 §6.1;操作手冊之逐步標準圖不適用.
+**觸發**:要製作,修改,審查功能指引圖(網頁截圖上以紅框圈選功能區,以引線與功能文字標註;或稱操作說明圖,功能說明圖,畫面標註圖,callout 圖),或對其框,灰線,功能文字之位置與間距不滿.命中即另加調用 skill[role-designer-for-web-guide];此類圖之「重新設計」依該技能,不適用 §6.1;操作手冊之逐步標準圖不適用.
 
 ## 7. 實作規範:路徑與檔案 I/O
 
-**觸發**:任何組裝路徑,寫檔,跨 shell/程式傳遞路徑的操作.細節與殷鑑見 skill[role-command-windows] §2;以檔案或資料夾為階段中介之專案(排程管線)之刪除、列舉、寫入與失敗政策,另調用 skill[role-coder-for-file-pipeline].
+**觸發**:任何組裝路徑,寫檔,跨 shell/程式傳遞路徑的操作.細節與殷鑑見 skill[role-handler-for-command-windows] §2;以檔案或資料夾為階段中介之專案(排程管線)之刪除、列舉、寫入與失敗政策,另調用 skill[role-coder-for-file-pipeline].
 
 - **原則**:路徑以最後解析它之程式看得懂之形式交出——使用者工作路徑之輸出用 cwd-relative(不用 `import.meta.url`),URL 轉路徑只用 `fileURLToPath()`(不用 `new URL(import.meta.url).pathname`),git-bash 之 `/c/...` 不交給 Windows 原生程式或 node;組裝後先印絕對路徑、寫入後確認落點.
 
@@ -121,18 +121,18 @@
 
 ### 8.3 Windows 之程序、大量檔案、子行程與殼層
 
-**觸發**:Windows 上殺程序、取 PID 或查行程之命令列/父行程;以 node 起 chrome/chromium(含一次性之截圖、繪圖、自檢;playwright、puppeteer、w-html2png 系)或清 chrome 殘留;刪除、複製數萬以上檔案或量其目錄大小、刪除可能含目錄連結之目錄、以 robocopy 部署或覆蓋目錄、判讀 Windows 指令之離開碼;撰寫或修改會以背景方式(detached、`nohup`、排程、常駐服務)執行且會再起子行程之腳本;node 之 `spawn`／`exec` 起外部程式失敗(如 `spawn UNKNOWN`);使用者剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 `EPERM`／`EBUSY`;Git Bash 之 `tar` 帶磁碟機代號;寫 `.bat`;須用 PowerShell 時(Windows 內建為 5.1).命中即先調用 skill[role-command-windows].
+**觸發**:Windows 上殺程序、取 PID 或查行程之命令列/父行程;以 node 起 chrome/chromium(含一次性之截圖、繪圖、自檢;playwright、puppeteer、w-html2png 系)或清 chrome 殘留;刪除、複製數萬以上檔案或量其目錄大小、刪除可能含目錄連結之目錄、以 robocopy 部署或覆蓋目錄、判讀 Windows 指令之離開碼;撰寫或修改會以背景方式(detached、`nohup`、排程、常駐服務)執行且會再起子行程之腳本;node 之 `spawn`／`exec` 起外部程式失敗(如 `spawn UNKNOWN`);使用者剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 `EPERM`／`EBUSY`;Git Bash 之 `tar` 帶磁碟機代號;寫 `.bat`;須用 PowerShell 時(Windows 內建為 5.1).命中即先調用 skill[role-handler-for-command-windows].
 
 - **原則**:照該技能之寫法並回驗——背景行程再起之每個子行程皆 `windowsHide: true`,未經專案 `CLAUDE.md` 或使用者授權不主動 taskkill(先回報),大量檔案不以檔案總管或 `Remove-Item -Recurse` 刪,離開碼依指令語意判讀(robocopy 0~7 皆正常、≥8 才是錯誤).
 - 以程式經 COM 驅動 Word／Excel／PowerPoint(轉檔器等)或寫其測試時,另先調用 skill[role-coder-for-office-com](`DispatchEx` 不用 `Dispatch`、只關自己之文件、隱藏實例仍會跳對話框、成敗不看離開碼).
 
 ### 8.4 刪除 / 殺程序 / 重啟後必「回驗」成功(勿假設)
 
-**觸發**:刪除、殺程序、重啟服務之後.**原則**:kill 與 rm 皆不保證成功,執行後必回頭驗證(PID 已消失、埠已釋放、目錄真的沒了、監聽該埠者為本次啟動之行程),健康檢查分不出新舊實例.各情境之驗法與陷阱見 skill[role-command-windows] §4.
+**觸發**:刪除、殺程序、重啟服務之後.**原則**:kill 與 rm 皆不保證成功,執行後必回頭驗證(PID 已消失、埠已釋放、目錄真的沒了、監聽該埠者為本次啟動之行程),健康檢查分不出新舊實例.各情境之驗法與陷阱見 skill[role-handler-for-command-windows] §4.
 
 ### 8.5 長任務:背景指令與 `Monitor` 皆有時限,逾 115 分鐘之工作一律 detached＋分段等待
 
-**觸發**:預估超過 2 分鐘之作業(測試全跑,批次重產,派工外部 CLI AI,下載/爬取,建置);或要「現在停下,之後被叫醒再繼續」——定時任務,延後執行,等背景指令/外部程序/排程輪次完成,等檔案或日誌變化,或用到 `Monitor`/`sleep`/`CronCreate`/`ScheduleWakeup` 任一者,不論使用者要求或 agent 自發.命中即先調用 skill[role-setup-scheduler-for-session];子代理結束回合即不再被叫醒,不得以背景任務收尾(該技能 §1.3).
+**觸發**:預估超過 2 分鐘之作業(測試全跑,批次重產,派工外部 CLI AI,下載/爬取,建置);或要「現在停下,之後被叫醒再繼續」——定時任務,延後執行,等背景指令/外部程序/排程輪次完成,等檔案或日誌變化,或用到 `Monitor`/`sleep`/`CronCreate`/`ScheduleWakeup` 任一者,不論使用者要求或 agent 自發.命中即先調用 skill[role-handler-for-schedule-session];子代理結束回合即不再被叫醒,不得以背景任務收尾(該技能 §1.3).
 
 ## 9. 版本控制(Git)
 
@@ -155,7 +155,7 @@
 **觸發**:所有任務回報.
 
 - 寫[全盤/完整/所有/全部檢查]之前,回報內必附輸入空間表或其統計(軸、格數、已測/刻意允許/已知不修/未填各幾格;表的作法見 skill[role-coder-for-validate]);沒有表不得用這些詞.只做了部分就寫[部分:做了 X,未做 Y].
-- 回報[完成]須通過完成判準:改程式依 skill[role-coder-for-validate],寫報告或文件依 skill[role-writer-validate],把以資料檢定假說之結果寫成結論依 skill[role-researcher-for-hypothesis];缺項要明寫缺哪一項.
+- 回報[完成]須通過完成判準:改程式依 skill[role-coder-for-validate],寫報告或文件依 skill[role-writer-for-validate],把以資料檢定假說之結果寫成結論依 skill[role-researcher-for-hypothesis];缺項要明寫缺哪一項.
 - 自身失敗之歸因先找自己:被指出反覆失敗時,第一段先寫自己流程漏做了哪一步;環境因素(工具,沙箱,context 壓縮,缺文件)只能列為次因,並回答[即使沒有該環境因素,我是否仍會失敗?].
 
 ### 12.1 每則回覆末尾固定附[需你決定]與[執行狀態]
@@ -174,7 +174,7 @@
 **觸發**:每個任務(或一輪派工)結束、交付報告之前;子代理與被派發之 agent 交回報告前亦同.
 
 - 回顧本次任務有無:①**自有套件**需調整(缺陷、不足、用法不順),或已有足夠多之功能應抽提為自有套件;②**全域技能**需調整,或已發現易出錯且重複性高之處理流程應抽提為新技能;③**全域設定**(本檔)需更正、擴充、抽提至全域技能或刪減.
-- **有則先落檔、再回報**:先寫入本次工作所在之套件或專案之 `sgud/feedback/feedback.md`(一條一列,欄位見 skill[role-writer-sgud]),再於回報中列〈回饋〉一節(置於[需你決定]之前);無則寫[回饋:無].回饋是紀錄與提案,實際修改仍走 §5.2、§13.
+- **有則先落檔、再回報**:先寫入本次工作所在之套件或專案之 `sgud/feedback/feedback.md`(一條一列,欄位見 skill[role-writer-for-sgud]),再於回報中列〈回饋〉一節(置於[需你決定]之前);無則寫[回饋:無].回饋是紀錄與提案,實際修改仍走 §5.2、§13.
 - **why**:回饋只留在對話裡,session 結束即消失;落在各 `sgud/` 才能事後跨套件核實與整合.**典型錯誤形狀**:已察覺同一處理流程在多個套件重複出錯,只在對話中順口一提,下一個 agent 再踩一次.
 
 ## 13. 全域技能與全域設定之通報
@@ -182,12 +182,12 @@
 **觸發**:發現全域技能(`~/.claude/skills/<技能名>`)或本檔(全域設定)有誤、過時、不足,或需要新增技能時.
 
 - 不要直接修改 `~/.claude/skills` 或 `~/.claude/CLAUDE.md`:兩者為同步產物,原稿在`自有ai全域技能與設定庫`(GitHub `https://github.com/yuda-lyu/w-data-aisetting`),下次同步即被覆蓋.
-- 與 §5.2 同一管道,讀`通知方請用gitea.md`之「AI設定庫」線後發 issue,標題用 `建議全域技能{技能名}修正/調整:`、`建議新增全域技能{技能名}:` 或 `建議全域設定修正/調整:`;主控修改原稿推上 GitHub 後,使用者於各電腦執行 `sync.bat` 同步.
+- 與 §5.2 同一管道,讀`通知方請用gitea.md`之「AI設定庫」線後發 issue,標題用 `建議全域技能{技能名}修正/調整:`、`建議新增全域技能{技能名}:` 或 `建議全域設定修正/調整:`;新技能名用 `role-<角色,英文 er 結尾>-for-<用途>`(`dispatch-*`、`fetch-*`、`update-pks` 除外);主控修改原稿推上 GitHub 後,使用者於各電腦執行 `sync.bat` 同步.
 - 只屬單一專案之要求寫進該專案之 `CLAUDE.md`,不要提到全域;自有套件之問題依 §5.2.
 
 ## 14. 專案/套件之指引要求文件(sgud)
 
-**觸發**:接手或接續專案/套件之工作;撰寫或更新其經驗、處理要點、規則帳本、狀態、回饋類文件;要寫入自動記憶,或見其內有專案/套件之資訊時.命中即先調用 skill[role-writer-sgud](各檔寫法、過長整理、舊制對應、版控與 npm 發布、`.npmignore`、自動記憶之提取).
+**觸發**:接手或接續專案/套件之工作;撰寫或更新其經驗、處理要點、規則帳本、狀態、回饋類文件;要寫入自動記憶,或見其內有專案/套件之資訊時.命中即先調用 skill[role-writer-for-sgud](各檔寫法、過長整理、舊制對應、版控與 npm 發布、`.npmignore`、自動記憶之提取).
 
 - **配置**:專案/套件根目錄之 `CLAUDE.md`(進入點,自動載入)＋ `./sgud/`:`exp/experience.md`(經驗)、`proc/process.md`(處理要點)、`rule/rulebook.md`(規則帳本＝藍圖)、`state/state.md`(狀態＝現況)、`feedback/feedback.md`(回饋,§12.2).
 - **接續工作先讀 `state.md`**,不必翻經驗檔;完成一項功能或結束一輪工作時即更新 `state.md`,只記現況、不寫過程(過程寫入經驗).
@@ -196,4 +196,4 @@
 
 ## 15. AI CLI 本機對話紀錄之盤查與清理
 
-**觸發**:使用者要求清理 AI 紀錄或釋放硬碟,查 Claude Code/Codex/OpenCode/Antigravity 之紀錄佔用空間;懷疑紀錄膨脹拖慢 AI CLI;決定派發呼叫是否加[不落紀錄]旗標(`--no-session-persistence`,`--ephemeral` 等);定期維護提醒.命中即先調用 skill[role-setup-ai-cli-logs].
+**觸發**:使用者要求清理 AI 紀錄或釋放硬碟,查 Claude Code/Codex/OpenCode/Antigravity 之紀錄佔用空間;懷疑紀錄膨脹拖慢 AI CLI;決定派發呼叫是否加[不落紀錄]旗標(`--no-session-persistence`,`--ephemeral` 等);定期維護提醒.命中即先調用 skill[role-handler-for-ai-cli-logs].

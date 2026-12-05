@@ -131,7 +131,7 @@ Claude Code 對每一種工具呼叫都有時限（Bash 前景最長 10 分鐘�
 
 ### 執行步驟（正式派工一律照做）
 
-步驟 1～3 之通用機制（以 detached 啟動、啟動前刪舊 `result.json`／`node.pid`、分段等待、`DONE`／`STILL-RUNNING`／`CRASHED` 之處置、session 中斷後接手、中止）之單一來源為 skill[role-setup-scheduler-for-session]〈配方 E〉，派工特有者見 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；以下為本家**步驟 1 範本**。
+步驟 1～3 之通用機制（以 detached 啟動、啟動前刪舊 `result.json`／`node.pid`、分段等待、`DONE`／`STILL-RUNNING`／`CRASHED` 之處置、session 中斷後接手、中止）之單一來源為 skill[role-handler-for-schedule-session]〈配方 E〉，派工特有者見 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；以下為本家**步驟 1 範本**。
 
 **步驟 1：寫派工腳本。** 提示詞先寫進 `./tmp/<案名>/prompt.md`，再寫 `./tmp/<案名>/dispatch.mjs`：
 
@@ -166,7 +166,7 @@ fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 
 提示詞預設不超過 30,000 字元走 `--print`、超過自動改走 stdin（`promptVia: 'auto'`，見〈提示詞傳輸〉）；更長的內容仍可寫成檔案，`prompt.md` 只放引用該路徑的短提示詞。
 
-**步驟 2（以 detached 啟動）、步驟 3（分段等待）、通知後之處置、session 中斷後接手與中止**：依 skill[role-setup-scheduler-for-session]〈配方 E〉（該技能 §6.2）與 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；`<工作腳本>` 即步驟 1 範本之 `dispatch.mjs`。派工特有之處置：`DONE` 後**再驗產物**——exit 0 與非空輸出都不是成功判準，agy 被權限擋下也是 exit 0（見〈權限〉與下節）；`STILL-RUNNING` 累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依〈逾時分層〉公式）才視為異常；`CRASHED` 找到原因前不要重派；**不要因為換了 session 就重派**。
+**步驟 2（以 detached 啟動）、步驟 3（分段等待）、通知後之處置、session 中斷後接手與中止**：依 skill[role-handler-for-schedule-session]〈配方 E〉（該技能 §6.2）與 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；`<工作腳本>` 即步驟 1 範本之 `dispatch.mjs`。派工特有之處置：`DONE` 後**再驗產物**——exit 0 與非空輸出都不是成功判準，agy 被權限擋下也是 exit 0（見〈權限〉與下節）；`STILL-RUNNING` 累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依〈逾時分層〉公式）才視為異常；`CRASHED` 找到原因前不要重派；**不要因為換了 session 就重派**。
 
 ### 逾時分層：五層都要放行
 
@@ -363,7 +363,7 @@ agy changelog     # 確認新版是否影響 headless 派工
 
 截至 2026-11-13 審查時，本機 agy 1.5.7 之即時 `agy models` 列出 `gemini-4-hydrogen-high`（本技能預設；另有 Hydrogen 其餘三檔、Gemini 4 Argon 三檔、仍在型錄之 `gemini-3.8-flash-high` 等），並已實跑驗證。無介面模式遇到不存在的指定模型時以 exit 1 結束（`errorType: 'exec'`），不會靜默退回其他模型。
 
-2026-11-30 套件以 agy 1.5.20 實查（本技能未重跑）：`agy models` 共 27 項，新增 Neon 四檔、Carbon 三檔與 Orchestrator (Neon)／(Carbon)，`gemini-4-hydrogen-high` 與既有五條 agy 條目之模型仍在型錄；`/usage` 只剩「Gemini Models」「Claude and GPT models」兩群組。`agy changelog` 載：1.5.13 修正 stream-json 於重試後成功仍報 `ERROR`；1.5.14 Auto 模式可不經詢問讀工作區外之檔（見〈權限〉，未驗）；1.5.15 起不再刪除 500 筆以外之舊對話（`~/.gemini/antigravity-cli/conversations` 會持續增長，見 skill[role-setup-ai-cli-logs]）。
+2026-11-30 套件以 agy 1.5.20 實查（本技能未重跑）：`agy models` 共 27 項，新增 Neon 四檔、Carbon 三檔與 Orchestrator (Neon)／(Carbon)，`gemini-4-hydrogen-high` 與既有五條 agy 條目之模型仍在型錄；`/usage` 只剩「Gemini Models」「Claude and GPT models」兩群組。`agy changelog` 載：1.5.13 修正 stream-json 於重試後成功仍報 `ERROR`；1.5.14 Auto 模式可不經詢問讀工作區外之檔（見〈權限〉，未驗）；1.5.15 起不再刪除 500 筆以外之舊對話（`~/.gemini/antigravity-cli/conversations` 會持續增長，見 skill[role-handler-for-ai-cli-logs]）。
 
 ## 派什麼、怎麼驗收：審計／複審／規劃審核類派工先審表，再審方案
 

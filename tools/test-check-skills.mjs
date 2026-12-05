@@ -60,7 +60,7 @@ let mkRepo = (name, files = {}) => {
         'sync.bat': '@echo off\r\nrem test\r\n',
         'settings_global.json': '{ "a": 1 }\n',
         'skills/dispatch-codex/SKILL.md': plainMd('dispatch-codex', L('Codex 假技能.')),
-        'skills/role-plain/SKILL.md': plainMd('role-plain', L('一般說明.')),
+        'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L('一般說明.')),
     }
     for (let m of MEMBERS) {
         all[fpMember(m)] = memberMd(m)
@@ -93,9 +93,9 @@ let warnAt = (r, rp) => {
 }
 let sameSet = (got, want) => JSON.stringify([...got].sort()) === JSON.stringify([...want].sort())
 let plainWarn = (name, body) => {
-    let txt = plainMd('role-plain', body)
-    let r = run(mkRepo(name, { 'skills/role-plain/SKILL.md': txt }))
-    return { r, txt, got: warnAt(r, 'skills/role-plain/SKILL.md') }
+    let txt = plainMd('role-tester-for-plain', body)
+    let r = run(mkRepo(name, { 'skills/role-tester-for-plain/SKILL.md': txt }))
+    return { r, txt, got: warnAt(r, 'skills/role-tester-for-plain/SKILL.md') }
 }
 
 //====== 基準 ======
@@ -168,26 +168,26 @@ r = run(mkRepo('s2-mismatch', { [fpMember('role-operator-docx')]: memberMd('role
 check('[S2][S4] 結束標記名稱不符 → error(名稱不符)＋未列於設定之名稱 error, 共 2 條', r.nErr === 2 && has(r.errors, 'officecli-engine', '名稱不符') && has(r.errors, 'officecli-instal', '未列於'), r.out)
 
 //[S4] 未列於設定之區塊名(任何 SKILL.md)
-r = run(mkRepo('s4-unlisted', { 'skills/role-plain/SKILL.md': plainMd('role-plain', L('一般說明.', '', blk('newname', '內容 A'))) }))
-check('[S4] 非成員技能出現未列於設定之區塊名 → error(區塊名、未列於、技能名)', r.code === 1 && r.nErr === 1 && has(r.errors, 'newname', '未列於', 'role-plain'), r.out)
+r = run(mkRepo('s4-unlisted', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L('一般說明.', '', blk('newname', '內容 A'))) }))
+check('[S4] 非成員技能出現未列於設定之區塊名 → error(區塊名、未列於、技能名)', r.code === 1 && r.nErr === 1 && has(r.errors, 'newname', '未列於', 'role-tester-for-plain'), r.out)
 r = run(mkRepo('s4-unlisted-member', { [fpMember('role-operator-docx')]: memberMd('role-operator-docx', { extra: blk('another-name', 'x') + '\n' }) }))
 check('[S4] 成員技能出現未列於設定之區塊名 → error(區塊名、未列於、技能名)', r.nErr === 1 && has(r.errors, 'another-name', '未列於', 'role-operator-docx'), r.out)
 
 //[S4] 設定中之區塊名出現於非成員
-r = run(mkRepo('s4-nonmember', { 'skills/role-plain/SKILL.md': plainMd('role-plain', L('一般說明.', '', blk('officecli-install', INSTALL))) }))
-check('[S4] 設定中之區塊名出現於非成員 → error(非成員、區塊名、技能名), 只此一條', r.nErr === 1 && has(r.errors, 'officecli-install', '非成員', 'role-plain'), r.out)
+r = run(mkRepo('s4-nonmember', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L('一般說明.', '', blk('officecli-install', INSTALL))) }))
+check('[S4] 設定中之區塊名出現於非成員 → error(非成員、區塊名、技能名), 只此一條', r.nErr === 1 && has(r.errors, 'officecli-install', '非成員', 'role-tester-for-plain'), r.out)
 
 //[S4] 圍欄程式碼區塊內與行內程式碼之標記字樣(說明文件)不算標記: 兩個對照
 let doc = L('標記寫法如 `<!-- sync-block:newname -->` 與結束標記.', '', `${F}markdown`, '<!-- sync-block:newname -->', '內容', '<!-- /sync-block:newname -->', F)
 let docMember = L('', `${F}markdown`, '<!-- sync-block:officecli-install -->', '範例', '<!-- /sync-block:officecli-install -->', F)
-r = run(mkRepo('s4-fence', { 'skills/role-plain/SKILL.md': plainMd('role-plain', doc), [fpMember('role-operator-docx')]: memberMd('role-operator-docx', { extra: docMember }) }))
+r = run(mkRepo('s4-fence', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', doc), [fpMember('role-operator-docx')]: memberMd('role-operator-docx', { extra: docMember }) }))
 check('[S4] 圍欄內與行內程式碼之標記字樣不算: errors=0 warnings=0(成員檔內之範例亦不致變成第 2 組)', r.code === 0 && r.nErr === 0 && r.nWarn === 0, r.out)
-r = run(mkRepo('s4-fence-ctl', { 'skills/role-plain/SKILL.md': plainMd('role-plain', L('標記寫法:', '', '<!-- sync-block:newname -->', '內容', '<!-- /sync-block:newname -->')) }))
+r = run(mkRepo('s4-fence-ctl', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L('標記寫法:', '', '<!-- sync-block:newname -->', '內容', '<!-- /sync-block:newname -->')) }))
 check('[S4] 對照: 同樣之標記放在圍欄外 → error(證明上一案之不報來自圍欄判斷)', r.nErr === 1 && has(r.errors, 'newname', '未列於'), r.out)
 
 //[S4] 四個反引號之圍欄內含三個反引號之範例: 圍欄不因內層之三個反引號而結束, 其內標記仍不算
 let doc4 = L('````markdown', '<!-- sync-block:newname -->', `${F}bash`, 'x', F, '<!-- /sync-block:newname -->', '````')
-r = run(mkRepo('s4-fence4', { 'skills/role-plain/SKILL.md': plainMd('role-plain', doc4) }))
+r = run(mkRepo('s4-fence4', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', doc4) }))
 check('[S4] 四個反引號之圍欄含內層三個反引號之範例: 其內標記不算(errors=0)', r.code === 0 && r.nErr === 0 && r.nWarn === 0, r.out)
 
 //[S1] 成員資料夾不存在 / 缺 SKILL.md
@@ -204,7 +204,7 @@ let t1 = plainWarn('t1-fence', L('一般說明.', '', `${F}bash`,
 let t1Want = [['c1', 'jq'], ['c2', 'rg'], ['c3', 'jq'], ['c4', 'rg'], ['c5', 'jq'], ['c6', 'rg'], ['c7', 'jq'], ['c8', 'jq'], ['c9', 'rg']].map(([k, t]) => `${lineOf(t1.txt, `.${k}`)}:${t}`)
 check('[T1] 圍欄內指令位置(行首/縮排/管線/&&/;/括號/$()/$ 提示)各報一條, 且非指令位置(echo、註解、引號內、路徑、which)不報', sameSet(t1.got, t1Want) && t1.r.code === 0, `${t1.got.join(' ')} <> ${t1Want.join(' ')}\n${t1.r.out}`)
 let w1 = t1.r.warns.find((s) => s.includes(`:${lineOf(t1.txt, '.c3')}:`))
-check('[T1] 訊息格式: WARN <檔>:<行>: 用到本機沒有之工具 jq(替代);確屬條件式者於同段寫明「若有／本機未必有 jq」', w1 === `WARN  skills/role-plain/SKILL.md:${lineOf(t1.txt, '.c3')}: 用到本機沒有之工具 jq(以 node 解析 JSON);確屬條件式者於同段寫明「若有／本機未必有 jq」`, w1)
+check('[T1] 訊息格式: WARN <檔>:<行>: 用到本機沒有之工具 jq(替代);確屬條件式者於同段寫明「若有／本機未必有 jq」', w1 === `WARN  skills/role-tester-for-plain/SKILL.md:${lineOf(t1.txt, '.c3')}: 用到本機沒有之工具 jq(以 node 解析 JSON);確屬條件式者於同段寫明「若有／本機未必有 jq」`, w1)
 check('[T1] 提示不計入錯誤(離開碼 0、errors=0)', t1.r.code === 0 && t1.r.nErr === 0 && t1.r.nWarn === 9, t1.r.first)
 
 //[T1] 單一指令之基本案: curl ... | jq -r .x
@@ -254,26 +254,26 @@ check('[Tc] dispatch-codex 之 SKILL.md 與 references 內之 rg(行內與圍欄
 let tcTxt = plainMd('dispatch-codex', L('Codex 假技能.', '', `${F}bash`, 'curl x | jq .k2', F))
 r = run(mkRepo('tc-jq', { 'skills/dispatch-codex/SKILL.md': tcTxt }))
 check('[Tc] 例外只放行 rg: dispatch-codex 內之 jq 仍報', sameSet(warnAt(r, 'skills/dispatch-codex/SKILL.md'), [`${lineOf(tcTxt, '.k2')}:jq`]), r.out)
-r = run(mkRepo('tc-other', { 'skills/role-plain/SKILL.md': plainMd('role-plain', codexRg) }))
-check('[Tc] 對照: 同樣內容放在他技能(role-plain) → 報(證明上上案之不報來自路徑例外)', warnAt(r, 'skills/role-plain/SKILL.md').length === 2 && r.nWarn === 2, r.out)
+r = run(mkRepo('tc-other', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', codexRg) }))
+check('[Tc] 對照: 同樣內容放在他技能(role-tester-for-plain) → 報(證明上上案之不報來自路徑例外)', warnAt(r, 'skills/role-tester-for-plain/SKILL.md').length === 2 && r.nWarn === 2, r.out)
 
 //[T1][T2] 掃描範圍: references 之 .md 與 CLAUDE_global.md 要掃, node_modules 內之 .md 不掃
 let refTxt = L('# 參考', '', '用 `jq .r1` 解析.')
 let glTxt = L('# 全域設定', '', '以 `rg x.g1` 搜尋.')
 r = run(mkRepo('scope', {
-    'skills/role-plain/references/r.md': refTxt,
+    'skills/role-tester-for-plain/references/r.md': refTxt,
     'CLAUDE_global.md': glTxt,
     'skills/node_modules/pkg/README.md': L('用 `jq .nm` 解析.', '', `${F}bash`, 'jq .nm2', F),
 }))
-check('[T1][T2] 掃描範圍: references/*.md 與 CLAUDE_global.md 各報一條, skills/node_modules 內不掃', sameSet(warnAt(r, 'skills/role-plain/references/r.md'), [`${lineOf(refTxt, '.r1')}:jq`]) && sameSet(warnAt(r, 'CLAUDE_global.md'), [`${lineOf(glTxt, '.g1')}:rg`]) && r.nWarn === 2, r.out)
+check('[T1][T2] 掃描範圍: references/*.md 與 CLAUDE_global.md 各報一條, skills/node_modules 內不掃', sameSet(warnAt(r, 'skills/role-tester-for-plain/references/r.md'), [`${lineOf(refTxt, '.r1')}:jq`]) && sameSet(warnAt(r, 'CLAUDE_global.md'), [`${lineOf(glTxt, '.g1')}:rg`]) && r.nWarn === 2, r.out)
 
 //[T1] CRLF 檔之行號正確
 let crlfTxt = L('一般說明.', '', `${F}bash`, 'curl x | jq .z1', F).replace(/\n/g, '\r\n')
-r = run(mkRepo('crlf', { 'skills/role-plain/SKILL.md': plainMd('role-plain').replace(/\n/g, '\r\n') + crlfTxt }))
-check('[T1] SKILL.md 為 CRLF 時行號仍正確', sameSet(warnAt(r, 'skills/role-plain/SKILL.md'), [`${lineOf(plainMd('role-plain') + crlfTxt, '.z1')}:jq`]), r.out)
+r = run(mkRepo('crlf', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain').replace(/\n/g, '\r\n') + crlfTxt }))
+check('[T1] SKILL.md 為 CRLF 時行號仍正確', sameSet(warnAt(r, 'skills/role-tester-for-plain/SKILL.md'), [`${lineOf(plainMd('role-tester-for-plain') + crlfTxt, '.z1')}:jq`]), r.out)
 
 //--quiet: 首行之 warnings 計數保留, 但不印 WARN 行
-r = run(mkRepo('quiet', { 'skills/role-plain/SKILL.md': plainMd('role-plain', L('用 `jq .q1` 解析.')) }), ['--quiet'])
+r = run(mkRepo('quiet', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L('用 `jq .q1` 解析.')) }), ['--quiet'])
 check('[T2] --quiet: 首行仍計 warnings=1, 不印 WARN 行', r.nWarn === 1 && r.warns.length === 0, r.out)
 
 //====== 檢查三: [工具] 清單加入 pwsh、wmic ======
@@ -298,8 +298,8 @@ check('[Tw4] 散文與表格中無反引號之 pwsh/wmic 字樣 → 不報', tw4
 
 //====== 檢查四: [連結] 略過行內程式碼 ======
 let linkRun = (name, body) => {
-    let txt = plainMd('role-plain', body)
-    let r = run(mkRepo(name, { 'skills/role-plain/SKILL.md': txt }))
+    let txt = plainMd('role-tester-for-plain', body)
+    let r = run(mkRepo(name, { 'skills/role-tester-for-plain/SKILL.md': txt }))
     return { r, txt, gone: r.errors.filter((s) => s.includes('連結目標不存在')).map((s) => /連結目標不存在: (\S+)/.exec(s)[1]).sort() }
 }
 let l1 = linkRun('l1-inline', L('正規式寫成行內程式碼: `[x](missing.md)` 與 `a](b.md`, 不是連結.'))
@@ -319,16 +319,16 @@ let sectWarnAt = (r, rp) => {
     return r.warns.map((s) => re.exec(s)).filter(Boolean).map((m) => `${m[1]}:${m[2]}`).sort()
 }
 let plainSect = (name, body, extra = {}) => {
-    let txt = plainMd('role-plain', body)
-    let r = run(mkRepo(name, { 'skills/role-plain/SKILL.md': txt, ...extra }))
-    return { r, txt, got: sectWarnAt(r, 'skills/role-plain/SKILL.md') }
+    let txt = plainMd('role-tester-for-plain', body)
+    let r = run(mkRepo(name, { 'skills/role-tester-for-plain/SKILL.md': txt, ...extra }))
+    return { r, txt, got: sectWarnAt(r, 'skills/role-tester-for-plain/SKILL.md') }
 }
 //[N1] 引用對得到標題(含上層由子標題滿足、`## §N` 與 `## N` 寫法)
 let n1 = plainSect('n1-ok', L('## 1. 甲', '見 §1.1、§2 與 §3(上層由 3.1 滿足)、§4、§5.', '### 1.1 乙', '## 2. 丙', '### 3.1 丁', '## §4 戊', '## 5 己'))
 check('[N1] 引用對得到標題(N.M、N、上層由子標題滿足、`## §4`、`## 5`) → 不報(warnings=0)', n1.got.length === 0 && n1.r.nWarn === 0 && n1.r.nErr === 0, n1.r.out)
 //[N2] 對不到: N.M 與頂層 N
 let n2 = plainSect('n2-missing', L('## 1. 甲', '### 1.1 乙', '見 §1.2 與 §9.', '另見 §1.1.'))
-check('[N2] 引用之 §1.2(無此標題)與 §9(無此節)各報一條, 存在之 §1.1 不報; 訊息含 檔:行、「本技能內找不到」', sameSet(n2.got, [`${lineOf(n2.txt, '§1.2')}:1.2`, `${lineOf(n2.txt, '§1.2')}:9`]) && has(n2.r.warns, `skills/role-plain/SKILL.md:${lineOf(n2.txt, '§1.2')}:`, '「§1.2」在本技能內找不到對應之編號標題'), `${n2.got.join(' ')}\n${n2.r.out}`)
+check('[N2] 引用之 §1.2(無此標題)與 §9(無此節)各報一條, 存在之 §1.1 不報; 訊息含 檔:行、「本技能內找不到」', sameSet(n2.got, [`${lineOf(n2.txt, '§1.2')}:1.2`, `${lineOf(n2.txt, '§1.2')}:9`]) && has(n2.r.warns, `skills/role-tester-for-plain/SKILL.md:${lineOf(n2.txt, '§1.2')}:`, '「§1.2」在本技能內找不到對應之編號標題'), `${n2.got.join(' ')}\n${n2.r.out}`)
 check('[N2] 提示不計入錯誤(離開碼 0)', n2.r.code === 0 && n2.r.nErr === 0 && n2.r.nWarn === 2, n2.r.first)
 //[N3] 圍欄內之 § 與標題不算
 let n3 = plainSect('n3-fence', L('## 1. 甲', `${F}text`, '見 §9.9(圍欄內)', '## 7. 假標題(圍欄內)', F, '見 §7 與 §8.'))
@@ -348,43 +348,83 @@ check('[N4] 前綴為他技能(skill[名]/裸名)、全域設定、全域、READ
 //[N5] 最近之指向為準: 本技能字樣在他技能名之後 → 自我(要查); 全域設定在本技能字樣之後 → 跨文件
 let n5 = plainSect('n5-nearest', L('## 1. 甲', '見 skill[dispatch-codex] 之作法;本技能 §77.1 另述.', '本技能與之不符時以套件為準(全域設定 §13.2).'))
 check('[N5] 最近之指向為準: 「skill[他技能] … 本技能 §77.1」要查(報), 「本技能 … 全域設定 §13.2」不查', sameSet(n5.got, [`${lineOf(n5.txt, '§77.1')}:77.1`]), `${n5.got.join(' ')}\n${n5.r.out}`)
-//[N6] 自己之技能名為自我引用(skill[role-plain]、裸名)
-let n6 = plainSect('n6-ownname', L('## 1. 甲', '見 skill[role-plain] §66.1.', '見 role-plain §66.2.', '見 skill[role-plain] §1.'))
+//[N6] 自己之技能名為自我引用(skill[role-tester-for-plain]、裸名)
+let n6 = plainSect('n6-ownname', L('## 1. 甲', '見 skill[role-tester-for-plain] §66.1.', '見 role-tester-for-plain §66.2.', '見 skill[role-tester-for-plain] §1.'))
 check('[N6] 前綴為本技能名者仍屬自我引用: 無此標題之 §66.1、§66.2 報, 存在之 §1 不報', sameSet(n6.got, [`${lineOf(n6.txt, '§66.1')}:66.1`, `${lineOf(n6.txt, '§66.2')}:66.2`]), `${n6.got.join(' ')}\n${n6.r.out}`)
 //[N7] 緊鄰 <檔名>.md 者查該檔(而非聯集); 本技能內無此檔名者為他技能之檔, 不查
 let n7 = plainSect('n7-file', L('## 3. 甲(SKILL.md 有 3)', '見 `references/b.md` §3 與 `references/a.md` §3.', '見 `references/other.md` §55.'), {
-    'skills/role-plain/references/a.md': L('# a', '', '## 3. 有第 3 節'),
-    'skills/role-plain/references/b.md': L('# b', '', '## 1. 只有第 1 節'),
+    'skills/role-tester-for-plain/references/a.md': L('# a', '', '## 3. 有第 3 節'),
+    'skills/role-tester-for-plain/references/b.md': L('# b', '', '## 1. 只有第 1 節'),
 })
 check('[N7] 緊鄰 .md 檔名者查該檔: b.md 無 §3 → 報(即使 SKILL.md 有 §3); a.md 有 §3 → 不報; 本技能內無 other.md → 不查', sameSet(n7.got, [`${lineOf(n7.txt, 'b.md')}:3`]) && n7.r.nWarn === 1 && has(n7.r.warns, '「§3」在b.md內找不到'), `${n7.got.join(' ')}\n${n7.r.out}`)
 //[N8] references 內之 § 以本技能全部 .md 之標題聯集查(SKILL.md 之節亦算)
-let n8 = plainSect('n8-union', L('## 2. 主檔第 2 節'), { 'skills/role-plain/references/r.md': L('# r', '', '見 §2 與 §88.') })
-check('[N8] references/r.md 內之 §2 對得到 SKILL.md 之標題(不報), §88 哪裡都沒有(報)', sameSet(sectWarnAt(n8.r, 'skills/role-plain/references/r.md'), [`3:88`]) && n8.r.nWarn === 1, n8.r.out)
-//[N9] 路徑例外 SECTION_REF_SKIP(role-writer-validate 之產物範本)只放行該檔
+let n8 = plainSect('n8-union', L('## 2. 主檔第 2 節'), { 'skills/role-tester-for-plain/references/r.md': L('# r', '', '見 §2 與 §88.') })
+check('[N8] references/r.md 內之 §2 對得到 SKILL.md 之標題(不報), §88 哪裡都沒有(報)', sameSet(sectWarnAt(n8.r, 'skills/role-tester-for-plain/references/r.md'), [`3:88`]) && n8.r.nWarn === 1, n8.r.out)
+//[N9] 路徑例外 SECTION_REF_SKIP(role-writer-for-validate 之產物範本)只放行該檔
 let tmplTxt = L('# 範本', '', '| 範例 | §4.2、§2.1 |')
 let n9 = plainSect('n9-skip', L('## 1. 甲'), {
-    'skills/role-writer-validate/SKILL.md': plainMd('role-writer-validate', L('主檔.')),
-    'skills/role-writer-validate/references/產物範本.md': tmplTxt,
-    'skills/role-plain/references/產物範本.md': tmplTxt,
+    'skills/role-writer-for-validate/SKILL.md': plainMd('role-writer-for-validate', L('主檔.')),
+    'skills/role-writer-for-validate/references/產物範本.md': tmplTxt,
+    'skills/role-tester-for-plain/references/產物範本.md': tmplTxt,
 })
-check('[N9] 路徑例外: role-writer-validate 之 references/產物範本.md 內之示意章節號不報; 同檔名放在他技能 → 報 2 條', n9.r.nWarn === 2 && sameSet(sectWarnAt(n9.r, 'skills/role-plain/references/產物範本.md'), ['3:2.1', '3:4.2']) && sectWarnAt(n9.r, 'skills/role-writer-validate/references/產物範本.md').length === 0, n9.r.out)
+check('[N9] 路徑例外: role-writer-for-validate 之 references/產物範本.md 內之示意章節號不報; 同檔名放在他技能 → 報 2 條', n9.r.nWarn === 2 && sameSet(sectWarnAt(n9.r, 'skills/role-tester-for-plain/references/產物範本.md'), ['3:2.1', '3:4.2']) && sectWarnAt(n9.r, 'skills/role-writer-for-validate/references/產物範本.md').length === 0, n9.r.out)
 //[N11] 標題編號須整段相符: §1 不被 10.1 滿足、§1.1 不被 1.10 滿足、「## 3rd 方」之 3 不算編號
 let n11 = plainSect('n11-prefix', L('## 10. 甲', '### 10.1 乙', '## 2. 丙', '### 2.10 丁', '## 3rd 方', '見 §1、§2.1、§3.'))
 check('[N11] 標題編號整段相符: §1(只有 10.1)、§2.1(只有 2.10)、§3(只有「3rd 方」)皆報', sameSet(n11.got, [`${lineOf(n11.txt, '見 §1')}:1`, `${lineOf(n11.txt, '見 §1')}:2.1`, `${lineOf(n11.txt, '見 §1')}:3`]), `${n11.got.join(' ')}\n${n11.r.out}`)
 //[N10] CRLF 檔之行號正確; --quiet 保留計數
-let n10txt = plainMd('role-plain', L('## 1. 甲', '見 §31.2.')).replace(/\n/g, '\r\n')
-r = run(mkRepo('n10-crlf', { 'skills/role-plain/SKILL.md': n10txt }), ['--quiet'])
+let n10txt = plainMd('role-tester-for-plain', L('## 1. 甲', '見 §31.2.')).replace(/\n/g, '\r\n')
+r = run(mkRepo('n10-crlf', { 'skills/role-tester-for-plain/SKILL.md': n10txt }), ['--quiet'])
 check('[N10] CRLF 檔: 行號正確(§31.2 在第 ' + lineOf(n10txt, '§31.2') + ' 行); --quiet 首行仍計 warnings=1 而不印 WARN 行', r.nWarn === 1 && r.warns.length === 0 && /warnings=1 /.test(r.first), r.out)
-r = run(mkRepo('n10-crlf2', { 'skills/role-plain/SKILL.md': n10txt }))
-check('[N10] CRLF 檔: WARN 訊息之行號正確', sameSet(sectWarnAt(r, 'skills/role-plain/SKILL.md'), [`${lineOf(n10txt, '§31.2')}:31.2`]), r.out)
+r = run(mkRepo('n10-crlf2', { 'skills/role-tester-for-plain/SKILL.md': n10txt }))
+check('[N10] CRLF 檔: WARN 訊息之行號正確', sameSet(sectWarnAt(r, 'skills/role-tester-for-plain/SKILL.md'), [`${lineOf(n10txt, '§31.2')}:31.2`]), r.out)
 
 //====== 既有行為回歸 ======
-r = run(mkRepo('reg-link', { 'skills/role-plain/SKILL.md': plainMd('role-plain', L('見 [說明](missing.md).')) }))
-check('[R] 連結目標不存在仍為 error(連結目標不存在: missing.md), 離開碼 1', r.code === 1 && r.nErr === 1 && has(r.errors, 'role-plain', '連結目標不存在: missing.md'), r.out)
-r = run(mkRepo('reg-ref', { 'skills/role-plain/SKILL.md': plainMd('role-plain', L('見 skill[no-such-skill].')) }))
+r = run(mkRepo('reg-link', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L('見 [說明](missing.md).')) }))
+check('[R] 連結目標不存在仍為 error(連結目標不存在: missing.md), 離開碼 1', r.code === 1 && r.nErr === 1 && has(r.errors, 'role-tester-for-plain', '連結目標不存在: missing.md'), r.out)
+r = run(mkRepo('reg-ref', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L('見 skill[no-such-skill].')) }))
 check('[R] 引用之技能不存在仍為 error', r.code === 1 && r.nErr === 1 && has(r.errors, '引用之技能不存在: skill[no-such-skill]'), r.out)
 r = run(mkRepo('reg-bat', { 'sync.bat': '@echo off\nrem lf\n' }))
 check('[R] sync.bat 含 LF 仍為 error(須全為 CRLF)', r.code === 1 && has(r.errors, 'sync.bat', '須全為 CRLF'), r.out)
+
+//====== [命名] 技能名之規則 ======
+//合規、例外與待裁示者不報;違規者各報一條(訊息含資料夾名與「不合命名規則」)
+let skillFiles = (...names) => Object.fromEntries(names.map((nm) => [`skills/${nm}/SKILL.md`, plainMd(nm)]))
+r = run(mkRepo('m-ok', skillFiles('role-maker-for-a-b', 'role-reviewer-for-a1','dispatch-foo-bar', 'fetch-web', 'update-pks')))
+check('[M1] 合規(role-<er>-for-<用途>)與例外(dispatch-*、fetch-*、update-pks)、待裁示之 role-operator-* 皆不報', r.code === 0 && r.nErr === 0, r.out)
+let mBad = ['role-make-for-x', 'role-er-for-x', 'role-maker-x', 'role-maker-for', 'maker-for-x', 'convert-x', 'update-pks-x', 'dispatch', 'role-operator-doc']
+r = run(mkRepo('m-bad', skillFiles(...mBad)))
+check('[M2] 違規者各報一條: 第 2 字非 er 結尾或只有 er、缺 for、for 後無用途、非 role 開頭、update-pks 加字尾、dispatch 無用途、role-operator 非 docx/pdf/pptx/xlsx', r.code === 1 && r.nErr === mBad.length && mBad.every((s) => has(r.errors, `skills/${s}:`, `技能名「${s}」不合命名規則`)), r.out)
+
+//====== [舊名] tools/renamed-skills.json ======
+let RN = JSON.stringify({ renamed: { 'old-skill': 'role-maker-for-new' }, retiredPrefixes: { 'old-fam-': 'role-maker-for-fam-' } })
+let o1txt = L('見 skill[role-maker-for-new].', '舊稱 old-skill 已廢.', 'my-old-skill 與 old-skill_x 與 xold-skill 不算.', '改名紀錄: old-skill → role-maker-for-new.', '家族 old-fam-abc 已退役.')
+r = run(mkRepo('o-hit', {
+    ...skillFiles('role-maker-for-new'),
+    'tools/renamed-skills.json': RN,
+    'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', o1txt),
+    'CLAUDE_global.md': L('# 全域設定', '', '用 old-skill.'),
+    'sgud/state/state.md': L('# 狀態', 'old-skill-ext 亦算.'),
+    'skillsOld/x/SKILL.md': L('old-skill'),
+    'skillsTemp/y.md': L('old-skill'),
+    'CLAUDE_temp1.md': L('old-skill'),
+    'g_note.md': L('old-skill'),
+    'sgud/exp/experience_20261205.md': L('old-skill'),
+}))
+let pl = 'skills/role-tester-for-plain/SKILL.md'
+let o1at = (rp, txt, tok) => `${rp}:${lineOf(txt, tok)}:`
+check('[O1] 舊名出現於技能、全域設定、sgud 各報一條(含檔:行與新名); 舊名之後接連字號者亦報', r.code === 1 &&
+    has(r.errors, o1at(pl, plainMd('role-tester-for-plain', o1txt), '舊稱 old-skill'), '舊技能名 old-skill', '已改名為 role-maker-for-new') &&
+    has(r.errors, 'CLAUDE_global.md:3:', '舊技能名 old-skill') && has(r.errors, 'sgud/state/state.md:2:', '舊技能名 old-skill'), r.out)
+check('[O2] 已退役之前綴(old-fam-*)報一條', has(r.errors, o1at(pl, plainMd('role-tester-for-plain', o1txt), 'old-fam-abc'), '舊技能名 old-fam-*', 'role-maker-for-fam-*'), r.out)
+check('[O3] 不報: 前接連字號／後接底線／前接英數者、同行寫出新名之改名紀錄、skillsOld/、skillsTemp/、使用者草稿、日期歸檔、renamed-skills.json 本身', r.nErr === 4 &&
+    !has(r.errors, 'skillsOld/') && !has(r.errors, 'skillsTemp/') && !has(r.errors, 'CLAUDE_temp1.md') && !has(r.errors, 'g_note.md') && !has(r.errors, 'experience_20261205.md') &&
+    !has(r.errors, 'ERROR tools/renamed-skills.json') && !has(r.errors, o1at(pl, plainMd('role-tester-for-plain', o1txt), 'my-old-skill')) && !has(r.errors, o1at(pl, plainMd('role-tester-for-plain', o1txt), '改名紀錄')), r.out)
+r = run(mkRepo('o-none', { ...skillFiles('role-maker-for-new'), 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', o1txt) }))
+check('[O4] 無 tools/renamed-skills.json 時不查舊名(對照組: 同一內容 errors=0)', r.code === 0 && r.nErr === 0, r.out)
+r = run(mkRepo('o-cfg', { 'tools/renamed-skills.json': JSON.stringify({ renamed: { 'role-tester-for-plain': 'role-maker-for-gone' } }) }))
+check('[O5] 設定自檢: 舊名仍為技能資料夾、新名不是技能,各報一條(該技能自身 SKILL.md 之舊名亦報)', r.code === 1 && has(r.errors, '舊名 role-tester-for-plain 仍為 skills/ 下之技能資料夾') && has(r.errors, '新名 role-maker-for-gone 不是 skills/ 下之技能'), r.out)
+r = run(mkRepo('o-badjson', { 'tools/renamed-skills.json': '{ bad' }))
+check('[O6] renamed-skills.json 非合法 JSON 為 error', r.code === 1 && has(r.errors, 'tools/renamed-skills.json', '不是合法 JSON'), r.out)
 
 fs.rmSync(fdT, { recursive: true, force: true })
 console.log(`RESULT cases=${n} fail=${bad}`)

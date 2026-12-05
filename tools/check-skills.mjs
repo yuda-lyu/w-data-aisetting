@@ -18,6 +18,11 @@
 //  [節號] 技能內「§N.M」自我引用須對得到本技能內某份 .md 之編號標題(找不到即提示); 前綴指向他技能(skill[名]、技能名)、全域設定、他份文件
 //         (含 .md 檔名者改查該檔)或文獻引用(年份)者為跨文件引用,不在此限; 範例表之示意章節號列於 SECTION_REF_SKIP
 //  [連結] 另: 行內程式碼內之 ](…) 字樣不算連結(說明文件常以行內程式碼寫出正規式或範例)
+//  [命名] 技能名(資料夾名)須為 role-<角色,英文 er 結尾>-for-<用途>(使用者 2026-12-05 定; README〈技能命名規則〉);
+//         dispatch-*、fetch-*、update-pks 除外; NAMING_PENDING 所列者待使用者裁示, 暫不報
+//  [舊名] tools/renamed-skills.json 之舊名(renamed 之鍵)與已退役之前綴(retiredPrefixes 之鍵)不得再出現於追蹤檔;
+//         同一行同時寫出其新名者視為改名紀錄而不報; 略過 skillsOld/、skillsTemp/、tmp/、使用者草稿(CLAUDE_temp*.md、g_*.md)、
+//         日期歸檔(*_YYYYMMDD.md)與 renamed-skills.json 本身
 //結果: 第一行為 CHECK-SKILLS errors=<n> warnings=<m>; 有錯誤離開碼 1, 只有提示離開碼 0
 import fs from 'fs'
 import path from 'path'
@@ -44,9 +49,17 @@ const MISSING_TOOL_ALLOW = [
     { tool: 'rg', re: /^skills\/dispatch-codex\//, why: 'Codex 沙箱自帶 rg,指令在 Codex 內執行' },
 ]
 
+//[命名] 技能名之規則與例外(使用者 2026-12-05: 第 1 字 role、第 2 字為角色〔暫定英文 er 結尾之名詞〕、第 3 字 for、其後為用途)
+const NAMING_RULE = /^role-[a-z]+er-for-[a-z0-9]+(-[a-z0-9]+)*$/
+const NAMING_EXEMPT = [/^dispatch-[a-z0-9]+(-[a-z0-9]+)*$/, /^fetch-[a-z0-9]+(-[a-z0-9]+)*$/, /^update-pks$/]
+//待使用者裁示者(暫不報; 裁示後改名或移入 NAMING_EXEMPT, 並刪此列)
+const NAMING_PENDING = [
+    { re: /^role-operator-(docx|pdf|pptx|xlsx)$/, why: '第 3 字非 for;是否改為 role-operator-for-*,待使用者裁示(2026-12-05)' },
+]
+
 //[節號]例外: 整份檔之「§N.M」不是自我引用(依路徑)
 const SECTION_REF_SKIP = [
-    { re: /^skills\/role-writer-validate\/references\/產物範本\.md$/, why: '範本之範例列以示意章節號演示欄位(假想文件之章節),非本技能之引用' },
+    { re: /^skills\/role-writer-for-validate\/references\/產物範本\.md$/, why: '範本之範例列以示意章節號演示欄位(假想文件之章節),非本技能之引用' },
 ]
 
 let quiet = process.argv.includes('--quiet')
@@ -232,6 +245,10 @@ for (let d of dirs) {
         if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(fm.name) || fm.name.length > 64) {
             err(`${where}/SKILL.md`, `name「${fm.name}」須為小寫英數與連字號、至多 64 字`)
         }
+    }
+    //[命名] 依資料夾名判定(name 與資料夾名不同者已於上方報錯)
+    if (!NAMING_RULE.test(d.name) && !NAMING_EXEMPT.some((re) => re.test(d.name)) && !NAMING_PENDING.some((p) => p.re.test(d.name))) {
+        err(where, `技能名「${d.name}」不合命名規則 role-<角色,英文 er 結尾>-for-<用途>(dispatch-*、fetch-*、update-pks 除外;見 README〈技能命名規則〉)`)
     }
     if (!fm.description) {
         err(`${where}/SKILL.md`, 'frontmatter 缺 description 或為空')
@@ -626,6 +643,58 @@ for (let f of files) {
             }
         }
     })
+}
+
+//[舊名] 已改名技能之舊名與已退役之前綴不得再出現(tools/renamed-skills.json; 無此檔則不查)
+let fpRenamed = path.join(root, 'tools', 'renamed-skills.json')
+if (fs.existsSync(fpRenamed)) {
+    let rn = null
+    try {
+        rn = JSON.parse(fs.readFileSync(fpRenamed, 'utf8'))
+    }
+    catch (e) {
+        err('tools/renamed-skills.json', `不是合法 JSON: ${e.message}`)
+    }
+    if (rn) {
+        //olds: [{ old, neu, re }]; 舊名前後不得接英數、底線、連字號(前)或英數、底線(後), 前綴只限前方
+        let olds = []
+        for (let [o, nn] of Object.entries(rn.renamed || {})) {
+            if (skillNames.has(o)) {
+                err('tools/renamed-skills.json', `舊名 ${o} 仍為 skills/ 下之技能資料夾(改名未完成或誤列)`)
+            }
+            if (!skillNames.has(nn)) {
+                err('tools/renamed-skills.json', `新名 ${nn} 不是 skills/ 下之技能(舊名 ${o})`)
+            }
+            olds.push({ old: o, neu: nn, re: new RegExp(`(?<![A-Za-z0-9_-])${escRe(o)}(?![A-Za-z0-9_])`) })
+        }
+        for (let [p, np] of Object.entries(rn.retiredPrefixes || {})) {
+            olds.push({ old: `${p}*`, neu: `${np}*`, neuText: np, re: new RegExp(`(?<![A-Za-z0-9_-])${escRe(p)}`) })
+        }
+        let skipOld = (f) => /^(skillsOld|skillsTemp|tmp)\//.test(f) || f.includes('node_modules/') || /^CLAUDE_temp[^/]*\.md$/.test(f) || /^g_[^/]*\.md$/.test(f) ||
+            /_\d{8}\.md$/.test(f) || f === 'tools/renamed-skills.json'
+        for (let f of files) {
+            if (skipOld(f)) {
+                continue
+            }
+            let buf
+            try {
+                buf = fs.readFileSync(path.join(root, f))
+            }
+            catch (e) {
+                continue
+            }
+            if (buf.includes(0) || buf.length > 2 * 1024 * 1024) {
+                continue
+            }
+            buf.toString('utf8').split(/\r?\n/).forEach((ln, i) => {
+                for (let o of olds) {
+                    if (o.re.test(ln) && !ln.includes(o.neuText || o.neu)) {
+                        err(`${f}:${i + 1}`, `舊技能名 ${o.old}(已改名為 ${o.neu};見 tools/renamed-skills.json;同一行寫出新名者視為改名紀錄)`)
+                    }
+                }
+            })
+        }
+    }
 }
 
 console.log(`CHECK-SKILLS errors=${errs.length} warnings=${warns.length} skills=${dirs.length} md=${mdFiles.length}`)

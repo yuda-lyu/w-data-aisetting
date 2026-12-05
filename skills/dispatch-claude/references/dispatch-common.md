@@ -62,7 +62,7 @@ Claude Code 對每一種工具呼叫都有時限，到期即終止整個行程�
 
 ### 執行步驟（正式派工一律照做）
 
-**通用機制之單一來源是 skill[role-setup-scheduler-for-session]〈配方 E〉**（該技能 §6.2，檔案 [role-setup-scheduler-for-session/SKILL.md](../../role-setup-scheduler-for-session/SKILL.md)）：以 detached 啟動（前景 Bash `nohup`、PID 檔）、**啟動前刪上一輪之 `result.json` 與 `node.pid` 並回驗不存在**、分段等待之指令（背景 Bash，`timeout` 明給 `7200000`，每段至多 6900 秒）、`DONE`／`STILL-RUNNING`／`CRASHED` 之通用處置、換 session 後之接手、中止之 `taskkill`，指令與理由皆依該處，本檔與各家 SKILL.md 不再重述。本節其餘只列派工特有者；`<工作腳本>` 即步驟 1 之 `./tmp/<案名>/dispatch.mjs`。
+**通用機制之單一來源是 skill[role-handler-for-schedule-session]〈配方 E〉**（該技能 §6.2，檔案 [role-handler-for-schedule-session/SKILL.md](../../role-handler-for-schedule-session/SKILL.md)）：以 detached 啟動（前景 Bash `nohup`、PID 檔）、**啟動前刪上一輪之 `result.json` 與 `node.pid` 並回驗不存在**、分段等待之指令（背景 Bash，`timeout` 明給 `7200000`，每段至多 6900 秒）、`DONE`／`STILL-RUNNING`／`CRASHED` 之通用處置、換 session 後之接手、中止之 `taskkill`，指令與理由皆依該處，本檔與各家 SKILL.md 不再重述。本節其餘只列派工特有者；`<工作腳本>` 即步驟 1 之 `./tmp/<案名>/dispatch.mjs`。
 
 **步驟 1：寫派工腳本**（各家範本在其 SKILL.md 之本節）：提示詞先寫進 `./tmp/<案名>/prompt.md`，再寫 `./tmp/<案名>/dispatch.mjs`。腳本須：①開頭寫 `./tmp/<案名>/node.pid`（`process.pid`；步驟 3 判斷存活、中止時樹狀終止都靠它）；②以 `try`／`catch` 包住呼叫，例外也寫成結果；③結束時不論成敗寫 `./tmp/<案名>/result.json`；④掛 `onStdout` 邊跑邊落檔（`stdout.log`）——失敗結果只留 500 字元，過程靠這份，被砍時才不會什麼都不剩。
 

@@ -127,7 +127,7 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 
 - **盤點各測試檔之案數**(如核對 README 之測試表):`mocha --dry-run --reporter json --reporter-option output=<檔>` 不實跑即得全部案,每案帶所屬檔 `file`,依 `file` 分組計數(實測 mocha 12.0.3);與 README 測試表逐檔對照,可一併查出案數過時、缺列之檔(非本輪所致者只報告,不順手補).**`--dry-run` 只做收集**:`describe` 本體照常執行,案本體與全部 hook(`before`、`beforeEach`、`afterEach`、`after`)皆不跑(實測 mocha 12.0.3);於 `describe` 本體建暫存夾、靠 `after` 刪除之測試檔,每盤點一次即殘留一個夾——暫存夾改在 `before` 內建;尚未改寫之測試檔,盤點後清掉它留下之暫存夾並回驗.典型錯誤形狀:只為數案數跑一次 `--dry-run`,`test/_tmp/` 留下一批空夾.
 
-- 預估超過 2 分鐘之測試執行(全跑,長鏈)依全域規範之長任務規則,先調用 skill[role-setup-scheduler-for-session]:背景指令一律明給 `timeout`,超過 115 分鐘者 detached 執行.
+- 預估超過 2 分鐘之測試執行(全跑,長鏈)依全域規範之長任務規則,先調用 skill[role-handler-for-schedule-session]:背景指令一律明給 `timeout`,超過 115 分鐘者 detached 執行.
 
 ### 5.1 跑他套件(複本、沙箱、發布包解開之目錄)之測試
 
@@ -141,7 +141,7 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 4. **要證明沒有向上解析**:以 `NODE_OPTIONS=--import=<守門模組>` 加 `module.registerHooks` 掛解析守門,凡解析到沙箱之外即拋錯(寫法與實測見 references;ESM 與 CJS 皆擋).
 5. 於**發布包解開之目錄**跑全套:`npm pack` 之發布包不含 `.gitignore`,依賴它之測試於此配置必敗,驗證步驟須寫明哪些測試因此排除;安裝相依產生之 `package-lock.json` 視 npm 版本可能含倉庫位址,跑「發布內容不含內網位址」類之測試前先檢查並刪除.每輪之步驟(pack → 解開 → 複製 lockfile → `npm ci` → 移除真實外部 CLI 之 PATH 並驗證 → 限制平行度)、新版冷卻期之 `ETARGET`,以及解開目錄可兼作變異之鏡像根,見 references §3 第 5 點.
 6. **跑全套前先查有無會安裝瀏覽器或外部執行檔之測試**(Grep `ensureChromium`、`chromium`、`install`、下載外部執行檔之函式名):有則以環境變數把快取指到沙箱內(如 `PLAYWRIGHT_BROWSERS_PATH`,同 §5.3 第 6 點),或排除該類測試並於報告寫明;不寫入使用者共用之快取——沙箱所裝之版本與共用快取所配者不同時,即在共用快取另裝一版,中途逾時則留下鎖目錄(Playwright 為 `__dirlock`),使用者之其他套件其後安裝瀏覽器時受阻.事後檢查共用快取無新增之鎖或安裝目錄,有則回報.
-7. **乾淨目錄安裝後原生模組沒有建置**:npm 12 擋未列入 `allowScripts` 之安裝腳本(警告 `npm warn install-scripts … had install scripts blocked`,離開碼仍為 0),原生模組(如 `sqlite3`)要到執行時才報 `Could not locate the bindings file`.先看安裝紀錄有無該警告;審過其腳本內容後以 `npm --prefix <乾淨目錄> install-scripts approve <套件>` 放行(寫入該目錄 `package.json` 之 `allowScripts`,只放行、不執行),再 `npm --prefix <乾淨目錄> rebuild <套件>`(不帶 `--prefix` 即作用到當前專案)——專案範圍之安裝不收命令列之 `--allow-scripts`(報 `EALLOWSCRIPTS`;以上 npm 12.1.0 實測,以本機 tarball 相依為例).不要執行任何腳本者,改自本套件之 `node_modules` 複製同版之建置產物並於報告寫明.建乾淨目錄之 `package.json` 以寫檔建立(skill[role-command-windows] §2.7).典型錯誤形狀:乾淨目錄實跑缺 binding,被當成發布包缺檔去查 `files`.
+7. **乾淨目錄安裝後原生模組沒有建置**:npm 12 擋未列入 `allowScripts` 之安裝腳本(警告 `npm warn install-scripts … had install scripts blocked`,離開碼仍為 0),原生模組(如 `sqlite3`)要到執行時才報 `Could not locate the bindings file`.先看安裝紀錄有無該警告;審過其腳本內容後以 `npm --prefix <乾淨目錄> install-scripts approve <套件>` 放行(寫入該目錄 `package.json` 之 `allowScripts`,只放行、不執行),再 `npm --prefix <乾淨目錄> rebuild <套件>`(不帶 `--prefix` 即作用到當前專案)——專案範圍之安裝不收命令列之 `--allow-scripts`(報 `EALLOWSCRIPTS`;以上 npm 12.1.0 實測,以本機 tarball 相依為例).不要執行任何腳本者,改自本套件之 `node_modules` 複製同版之建置產物並於報告寫明.建乾淨目錄之 `package.json` 以寫檔建立(skill[role-handler-for-command-windows] §2.7).典型錯誤形狀:乾淨目錄實跑缺 binding,被當成發布包缺檔去查 `files`.
 8. **`npm pack --json` 之回傳形狀隨 npm 版本而異**:npm 12 回以套件名為鍵之物件(12.1.0 實測),之前版本為陣列(舊版之形狀未另實測);解析腳本兩種皆收(`Array.isArray(o) ? o[0] : Object.values(o)[0]`).典型錯誤形狀:驗證發布包之腳本取 `o[0].filename`,升 npm 12 後 `o[0]` 為 `undefined` 而拋 `TypeError`.
 
 ### 5.2 會起外部程式或送外部請求之測試(外部 CLI、付費 API)
@@ -174,12 +174,12 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 
 **觸發**:宣稱或被要求「預設全套 0 次有頭瀏覽器、0 次安裝版瀏覽器、0 次外連」;寫或審查這類守門.
 
-**why**:讀碼與全套全綠都證不了:產品吞掉啟動錯誤時照樣通過,依賴套件自行起行程、查名、連線,`npm` 自己也會做更新檢查(§5.2 第 5 點).起安裝版瀏覽器另有鎖帳號之風險——該規則與一律經 `w-playwright` 啟動見 skill[role-command-windows] §5,本節只寫如何以執行期證明.
+**why**:讀碼與全套全綠都證不了:產品吞掉啟動錯誤時照樣通過,依賴套件自行起行程、查名、連線,`npm` 自己也會做更新檢查(§5.2 第 5 點).起安裝版瀏覽器另有鎖帳號之風險——該規則與一律經 `w-playwright` 啟動見 skill[role-handler-for-command-windows] §5,本節只寫如何以執行期證明.
 
 1. **以預載攔截器量,不以讀碼推論**:`NODE_OPTIONS=--import=<攔截器之 file URL>`(只想涵蓋 npm script 內之行程者用 `npm_config_node_options`);包 `child_process` 之 `spawn`、`spawnSync`、`execFile`、`execFileSync`、`exec`、`execSync`(含 shell 指令字串;`util.promisify.custom` 之自訂實作一併包)與 `fork`(它不經已包之 `spawn`),包完呼叫 `module.syncBuiltinESMExports()` 使 ESM 具名匯入也走包裝;連線包 `net.Socket.prototype.connect`(只包 `net.connect` 攔不到 `tls.connect`);查名包 `dns` 與 `dns.promises` 兩者(`fork`、`tls.connect`、`dns.promises` 三處漏攔為 Node v24.22.1 實測).違規即**拒絕並記錄**——只記錄不拒絕,驗證本身就會開出視窗、送出請求.
 2. **先以正例自驗攔得到**:不存在路徑之 `chrome`／`msedge`、`.invalid` 主機之連線與查名皆被擋且有紀錄,否則「0 筆」可能只是沒記到.瀏覽器自身之連線 node 端看不到:放行之 headless shell 另以 `--host-resolver-rules` 加 `--log-net-log`,或以 `--proxy-server` 指向本機記錄代理(一律 403、不轉送),各附一個正向對照.
 3. **攔截器除同步拋錯拒絕外,另以 `setImmediate` 拋未捕捉例外使當前案例失敗,不用 `process.nextTick`**:只同步拋錯時,產品吞掉啟動錯誤即照樣通過;使用端實測,Playwright 啟動路徑內 `nextTick` 之回呼有執行,`uncaughtException` 卻沒發出,案例照樣通過.此現象以最小案例重現不出,故守門須在產品實際觸發之同一路徑上驗.
-4. **假造 Windows 程式安裝路徑**(使系統瀏覽器找不到,或指到假執行檔)時,`PROGRAMFILES` 須與 `ProgramW6432` 一併指定(實測與擋系統瀏覽器之作法見 skill[role-command-windows] §5).
+4. **假造 Windows 程式安裝路徑**(使系統瀏覽器找不到,或指到假執行檔)時,`PROGRAMFILES` 須與 `ProgramW6432` 一併指定(實測與擋系統瀏覽器之作法見 skill[role-handler-for-command-windows] §5).
 5. **報告寫明涵蓋限制**:只及於載入攔截器之 node 行程;自行移除 `NODE_OPTIONS` 之子行程、經 `cmd /c` 等包裝起之非 node 程式、原生子行程之網路行為不在內.
 
 典型錯誤形狀:守門以 `process.nextTick` 拋未捕捉例外,啟動雖被擋、錯誤被產品吞掉而案例照樣通過,沒有人知道測試試圖起瀏覽器;守門之夾具只把 `PROGRAMFILES` 指到假目錄,子行程仍看到真路徑,守門測試因此對真的安裝版瀏覽器發出啟動嘗試.
@@ -295,7 +295,7 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 
 ### 9.2 鎖、互斥檔、單例資源之測試
 
-除[逾時]與[殘留清除]外,須有**[另一方持有後釋放,等候者成功]**之案(以事件或可觀察條件同步,不以延時,§8).**典型錯誤形狀**:鎖之測試只有逾時與殘留清除;審查者之變異[一遇占用即拋、不等候]存活,以該變異跑兩行程並行寫入 15 回合有 7 回合出錯(提案端實測).Windows 上並行接手殘留鎖遇 `EPERM`／`EBUSY` 之處理(與 `EEXIST` 同視為占用而重試)見 skill[role-command-windows] §4.
+除[逾時]與[殘留清除]外,須有**[另一方持有後釋放,等候者成功]**之案(以事件或可觀察條件同步,不以延時,§8).**典型錯誤形狀**:鎖之測試只有逾時與殘留清除;審查者之變異[一遇占用即拋、不等候]存活,以該變異跑兩行程並行寫入 15 回合有 7 回合出錯(提案端實測).Windows 上並行接手殘留鎖遇 `EPERM`／`EBUSY` 之處理(與 `EEXIST` 同視為占用而重試)見 skill[role-handler-for-command-windows] §4.
 
 **被外部程式占用時之刪除、改名之測試**(Windows):以子行程持檔,**不用一般 `fs.openSync`**——libuv 開檔帶 `FILE_SHARE_DELETE`,持檔期間 `unlinkSync` 照樣成功,測試全綠而看不到占用;改以 `fs.openSync(fp, fs.constants.O_RDONLY | 0x10000000)`(`UV_FS_O_EXLOCK`,不共用)持檔,可重現 `unlinkSync` 之 `EBUSY`、`rmSync` 之 `EPERM`(2026-11-30 實測,Node v24.22.1),不必依賴他程式.「重試足夠則成功」之案於第一個重試事件(觀察回調)時放開持檔,不以持有時間與重試預算對賭(§8);「用盡則失敗」之案持檔至斷言之後才放開.子行程於測試結束時確實結束並回驗.
 
@@ -323,7 +323,7 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
    - **結果層等價之最佳化路徑,其退回路徑仍須有案**:批次處理與逐一處理之結果相同時,批次失敗後退回逐一之路徑原本無測試,改壞它之變異照樣存活;補「批次中途失敗而退回」之案後才可殺.
    - **提前判定與下游同一判定互為備援時,以「零次啟動」觀察**:拿掉提前判定,結果相同、只多起一次子行程,結果層測不出.改斷言外部程式一次都沒被啟動:①記號假執行檔(每被啟動即附加一字元於測試暫存檔,斷言該檔不存在;並以有效輸入為對照,證明確會啟動);②對 git 子行程設 `GIT_TRACE=<檔>`(以暫存 repo 為 `cwd`;於 repo 外執行之 git 在寫 trace 前即失敗,得不到紀錄);③兩道檢查各自之變異皆存活時,加「成對移除即紅」之變異,證明兩道確屬互為備援.
    - **新增之通用檢查使既有之檢查成為死碼時,舊檢查之變異轉為存活**(訊息逐字相同,既有測試全綠):新增通用檢查後,立即重跑與被重疊之舊檢查有關之變異;存活且無可觀察之差異(含上一點之零次啟動)者,即舊檢查已不可達——刪除舊檢查並把變異改指新檢查,不去補一個不存在之「只有舊檢查抓得到」之案.
-2. **變異腳本之錨點不存在或不唯一須報失敗**,不得靜默略過:程式改動使錨點文字消失時,腳本若略過該項,全體看似通過.錨點含換行者,依被改檔之實際換行(CRLF／LF)組錨點與取代文(如檔內 `includes('\r\n')` 時把錨點之 `\n` 換成 `\r\n`),或錨點不含換行——被改檔為 CRLF 時含 `\n` 之錨點命中 0 次(由本條攔下、未靜默略過,但整批須重跑);判斷檔案換行之法見 skill[role-command-windows] §2.5.續跑或只跑部分變異之選項以**完整 id** 比對,不以前綴(`S1` 會誤含 `S10`).**每次改碼後重跑全部變異**,不只重跑存活者——錨點因改碼而消失者,只有重跑全部才現形.
+2. **變異腳本之錨點不存在或不唯一須報失敗**,不得靜默略過:程式改動使錨點文字消失時,腳本若略過該項,全體看似通過.錨點含換行者,依被改檔之實際換行(CRLF／LF)組錨點與取代文(如檔內 `includes('\r\n')` 時把錨點之 `\n` 換成 `\r\n`),或錨點不含換行——被改檔為 CRLF 時含 `\n` 之錨點命中 0 次(由本條攔下、未靜默略過,但整批須重跑);判斷檔案換行之法見 skill[role-handler-for-command-windows] §2.5.續跑或只跑部分變異之選項以**完整 id** 比對,不以前綴(`S1` 會誤含 `S10`).**每次改碼後重跑全部變異**,不只重跑存活者——錨點因改碼而消失者,只有重跑全部才現形.
 3. **修改既有行為時,另以改前之測試檔重跑同一批變異**(對破壞性函數之保護案跑變異或修前版前,先確認該案之 fs 替身涵蓋全部寫入類方法,見 §6.3 第 4 點):改前測試全綠而新測試轉紅,才證明新測試補到洞;否則[新測試只是換寫法]與[新測試確實補到洞]無從分辨.
 4. **未入版控之檔之先紅後綠**:無法以版本控制還原改前版,依 skill[role-coder-for-validate] Step 2 先把改前檔複製到 `./tmp/<案名>/pre/`(保持相對路徑);再以**鏡像根**(只複製檔案、不建目錄連結)覆蓋改前檔得[紅],覆蓋單點變異得各變異之結果.**已入版控之檔**之修前基準(含接續輪:工作樹已含前一輪成果)、`git archive` 之換行陷阱、新增之具名匯出須以命名空間匯入、載入失敗與斷言失敗之分列,以及**修前版會懸置、耗盡記憶體或起真實外部呼叫之輸入**(子行程加逾時、排除、守門),見 [references/pre-red-baseline.md](references/pre-red-baseline.md).
 5. 新舊版輸出對拍(重構前後比對)之工具與其鑑別力驗證,見 skill[role-coder-for-validate] L3.
@@ -352,7 +352,7 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 
 **why**:這類缺陷只在特定時區、特定時刻現形:時刻全取冬令、離午夜遠、全程只在本機時區跑,錯的實作照樣全綠.
 
-1. **多時區以 node 子行程之 `env.TZ` 指定,並斷言偏移確已生效**:`spawnSync(process.execPath, [runner], { env: { ...process.env, TZ: 'America/New_York' }, windowsHide: true })`,子行程先斷言 `new Date(<時刻>).getTimezoneOffset()` 等於該時區應有之值再跑案,父行程斷言 `status === 0`(失敗時附 `stderr`).時區名打錯時 node 靜默當 UTC,故斷言所用時刻取應有偏移不為 0 者.Git Bash 之 `TZ=<區>/<城> node …` 傳不到 node(實測與對策見 skill[role-command-windows] §2.3).**被測碼在瀏覽器端執行者**(頁內腳本、圖表之格式化回呼),node 之 `env.TZ` 只管 Node 端,瀏覽器之時區另以 context 之 `timezoneId`(Playwright `browser.newContext({ timezoneId })`)指定,並在頁內以 `page.evaluate` 斷言偏移確已生效.**典型錯誤形狀**:在 Git Bash 迴圈換多個 `TZ` 跑測試全綠,實際每次都在本機時區;或只設子行程之 `env.TZ` 驗頁內之日期,瀏覽器仍在本機時區.
+1. **多時區以 node 子行程之 `env.TZ` 指定,並斷言偏移確已生效**:`spawnSync(process.execPath, [runner], { env: { ...process.env, TZ: 'America/New_York' }, windowsHide: true })`,子行程先斷言 `new Date(<時刻>).getTimezoneOffset()` 等於該時區應有之值再跑案,父行程斷言 `status === 0`(失敗時附 `stderr`).時區名打錯時 node 靜默當 UTC,故斷言所用時刻取應有偏移不為 0 者.Git Bash 之 `TZ=<區>/<城> node …` 傳不到 node(實測與對策見 skill[role-handler-for-command-windows] §2.3).**被測碼在瀏覽器端執行者**(頁內腳本、圖表之格式化回呼),node 之 `env.TZ` 只管 Node 端,瀏覽器之時區另以 context 之 `timezoneId`(Playwright `browser.newContext({ timezoneId })`)指定,並在頁內以 `page.evaluate` 斷言偏移確已生效.**典型錯誤形狀**:在 Git Bash 迴圈換多個 `TZ` 跑測試全綠,實際每次都在本機時區;或只設子行程之 `env.TZ` 驗頁內之日期,瀏覽器仍在本機時區.
 2. **時刻須含夏令跨日點與午夜前後**:所涉時區有夏令時間者,至少一例是「忽略夏令(固定冬令偏移)換算會得到另一日」之時刻;另含午夜前一分與午夜後一分(跨月、跨年、閏日依規格).**典型錯誤形狀**:時刻全在冬令、離午夜 2 小時以上,固定偏移之錯誤實作全綠.
 3. **「同一次執行只取一次現在」以假時鐘於流程中途推過午夜驗**:首次取得之後把假時鐘加一日,斷言其後各輸出仍為同一日.**典型錯誤形狀**:寫出結果時又取一次今日,測試每次呼叫都固定同一時刻,看不出來.
 4. **規格指定由某函式取今日者,以替身斷言確實呼叫它**(接線案,§1 第 6 點):輸出與該函式逐字相同之自寫實作,以輸出斷言分不出來.**典型錯誤形狀**:把呼叫換回自寫的補零日期字串函數,全部輸出案仍綠.

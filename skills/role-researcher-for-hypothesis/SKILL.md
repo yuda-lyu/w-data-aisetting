@@ -134,5 +134,5 @@ description: |
 | role-researcher-for-calculation | 計算方法本身之正確性：統計量、指標、特徵之定義、演算法與實作三層，對抗案例與參考解。本技能假定計算已對，管「算對之數字能否當成結論」 |
 | role-researcher-for-validate | 以外部文獻、官方文件為依據時之證據規範 |
 | role-coder-for-test | 檢定程式本身之測試：以重算核對統計量（計數、p 值、排名）時之合成資料規範與鑑別前提（§6.2 第 6～8 點）。本技能管檢定之設計與結論，該技能管檢定程式是否算對 |
-| role-writer-validate | 把檢定結論寫成報告時之主張溯源與因果審閱 |
+| role-writer-for-validate | 把檢定結論寫成報告時之主張溯源與因果審閱 |
 | dispatch-* | 派獨立複審重驗結論時之派工、權限與逾時 |

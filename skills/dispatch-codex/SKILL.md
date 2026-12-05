@@ -84,7 +84,7 @@ await wda.dispatchCodex(prompt, {
 
 **更正舊記載與非沙箱重現之陷阱**（原文移至 [references/codex-win-nonascii-log.md](references/codex-win-nonascii-log.md)）：原載「`Get-Content -Encoding utf8` 與 `ReadAllText` 兩種寫法皆通過（2026-09-08 於 0.153.4）」於 2026-09-27、0.156.1 之沙箱不成立——前者輸出端仍被編成 950 而失真，後者被受限語言模式拒絕；原載「LanguageMode 為 FullLanguage」亦不成立（沙箱內為 ConstrainedLanguage）。**非沙箱重現時**：FullLanguage 下 `[Console]::OutputEncoding=UTF8` 改的是**整個主控台**之輸出代碼頁，會污染其後啟動之行程；重現實驗每種讀法都要在乾淨主控台或以輸出位元組比對，不要讓前一個命令污染後一個。
 
-**寫入方向同樣有坑**（未於 2026-09-27 重驗）：PS 5.1 的 `Out-File` 與 `>`（即 `Out-File`）預設 UTF-16LE（帶 BOM），`Set-Content`／`Add-Content` 走系統 ANSI 碼頁（中文 Windows 為 Big5）——與 skill[role-command-windows] §1 之雷區⑤同一事實，以該處為準。要 Codex 以 shell 寫出含中文的檔案時一律明寫 `-Encoding utf8`，收回後驗檔案內容；能不經 shell 寫檔（`apply_patch` 或 `--output-last-message`）就不經 shell。
+**寫入方向同樣有坑**（未於 2026-09-27 重驗）：PS 5.1 的 `Out-File` 與 `>`（即 `Out-File`）預設 UTF-16LE（帶 BOM），`Set-Content`／`Add-Content` 走系統 ANSI 碼頁（中文 Windows 為 Big5）——與 skill[role-handler-for-command-windows] §1 之雷區⑤同一事實，以該處為準。要 Codex 以 shell 寫出含中文的檔案時一律明寫 `-Encoding utf8`，收回後驗檔案內容；能不經 shell 寫檔（`apply_patch` 或 `--output-last-message`）就不經 shell。
 
 **不要拿這些當解**：
 
@@ -249,7 +249,7 @@ Claude Code 對每一種工具呼叫都有時限（Bash 前景最長 10 分鐘�
 
 ### 執行步驟（正式派工一律照做）
 
-步驟 1～3 之通用機制（以 detached 啟動、啟動前刪舊 `result.json`／`node.pid`、分段等待、`DONE`／`STILL-RUNNING`／`CRASHED` 之處置、session 中斷後接手、中止）之單一來源為 skill[role-setup-scheduler-for-session]〈配方 E〉，派工特有者見 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；以下為本家**步驟 1 範本**。
+步驟 1～3 之通用機制（以 detached 啟動、啟動前刪舊 `result.json`／`node.pid`、分段等待、`DONE`／`STILL-RUNNING`／`CRASHED` 之處置、session 中斷後接手、中止）之單一來源為 skill[role-handler-for-schedule-session]〈配方 E〉，派工特有者見 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；以下為本家**步驟 1 範本**。
 
 **步驟 1：寫派工腳本。** 提示詞先寫進 `./tmp/<案名>/prompt.md`，再寫 `./tmp/<案名>/dispatch.mjs`：
 
@@ -284,7 +284,7 @@ catch (err) {
 fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 ```
 
-**步驟 2（以 detached 啟動）、步驟 3（分段等待）、通知後之處置、session 中斷後接手與中止**：依 skill[role-setup-scheduler-for-session]〈配方 E〉（該技能 §6.2）與 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；`<工作腳本>` 即步驟 1 範本之 `dispatch.mjs`。派工特有之處置：`DONE` 後**再驗產物**——exit 0 與非空輸出都不是成功判準（見〈沙箱與網路〉）；`STILL-RUNNING` 累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依〈逾時分層〉公式）才視為異常；`CRASHED` 找到原因前不要重派；**不要因為換了 session 就重派**。
+**步驟 2（以 detached 啟動）、步驟 3（分段等待）、通知後之處置、session 中斷後接手與中止**：依 skill[role-handler-for-schedule-session]〈配方 E〉（該技能 §6.2）與 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；`<工作腳本>` 即步驟 1 範本之 `dispatch.mjs`。派工特有之處置：`DONE` 後**再驗產物**——exit 0 與非空輸出都不是成功判準（見〈沙箱與網路〉）；`STILL-RUNNING` 累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依〈逾時分層〉公式）才視為異常；`CRASHED` 找到原因前不要重派；**不要因為換了 session 就重派**。
 
 ### 逾時分層：五層都要放行
 

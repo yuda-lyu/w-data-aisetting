@@ -18,15 +18,25 @@ let check = (name, ok, info = '') => {
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` → ${String(info).slice(-400)}`}`)
 }
 
-//mkRepo, 建假 repo;tpl 為 settings_global.json 之內容
-let mkRepo = (name, tpl) => {
+//mkRepo, 建假 repo;tpl 為 settings_global.json 之內容;renamed 給字串時寫為 tools/renamed-skills.json(未給則無此檔)
+let mkRepo = (name, tpl, renamed) => {
     let r = path.join(fdT, name)
     fs.mkdirSync(path.join(r, 'tools'), { recursive: true })
     fs.mkdirSync(path.join(r, 'hooks'), { recursive: true })
     fs.copyFileSync(path.join(root, 'tools', 'install-settings.mjs'), path.join(r, 'tools', 'install-settings.mjs'))
     fs.writeFileSync(path.join(r, 'hooks', 'h1.mjs'), 'console.log(1)\n')
     fs.writeFileSync(path.join(r, 'settings_global.json'), tpl)
+    if (typeof renamed === 'string') {
+        fs.writeFileSync(path.join(r, 'tools', 'renamed-skills.json'), renamed)
+    }
     return r
+}
+//mkSkill, 於 home 之 ~/.claude/skills 建技能資料夾(含 SKILL.md)
+let mkSkill = (home, name) => {
+    let fd = path.join(home, '.claude', 'skills', name)
+    fs.mkdirSync(fd, { recursive: true })
+    fs.writeFileSync(path.join(fd, 'SKILL.md'), `---\nname: ${name}\n---\n`)
+    return fd
 }
 let run = (repo, home, args = []) => {
     let r = spawnSync(process.execPath, [path.join(repo, 'tools', 'install-settings.mjs'), ...args], { encoding: 'utf8', env: { ...process.env, USERPROFILE: home, HOME: home } })
@@ -89,6 +99,67 @@ let home7 = path.join(fdT, 'home7')
 fs.mkdirSync(home7, { recursive: true })
 r = run(repo1, home7, ['--dry'])
 check('--dry 只印不寫', r.code === 0 && /settings\.json →/.test(r.out) && !fs.existsSync(path.join(home7, '.claude')), r.out)
+
+//8. 已改名技能之舊名資料夾(tools/renamed-skills.json)
+//   old-a:新名已裝 → 刪;old-b:新名未裝 → 不刪並提示;old-c:目錄連結 → 只拆連結、目標完好;
+//   old-d:內含目錄連結 → 不刪並提示、連結目標完好;「../outside」不是合法名 → 略過、外部資料夾完好
+let renamed8 = JSON.stringify({ renamed: { 'old-a': 'new-a', 'old-b': 'new-b', 'old-c': 'new-c', 'old-d': 'new-d', '../outside': 'new-x' } })
+let repo8 = mkRepo('repo8', tplOk, renamed8)
+let mkHome8 = (name) => {
+    let h = path.join(fdT, name)
+    let fdA = mkSkill(h, 'old-a')
+    fs.mkdirSync(path.join(fdA, 'references'), { recursive: true })
+    fs.writeFileSync(path.join(fdA, 'references', 'x.md'), 'x')
+    mkSkill(h, 'new-a')
+    mkSkill(h, 'old-b')
+    let target = path.join(fdT, `${name}-linktarget`)
+    fs.mkdirSync(target, { recursive: true })
+    fs.writeFileSync(path.join(target, 'keep.txt'), 'keep')
+    fs.symlinkSync(target, path.join(h, '.claude', 'skills', 'old-c'), 'junction')
+    mkSkill(h, 'new-c')
+    let fdD = mkSkill(h, 'old-d')
+    fs.symlinkSync(target, path.join(fdD, 'node_modules'), 'junction')
+    mkSkill(h, 'new-d')
+    let outside = path.join(h, '.claude', 'outside')
+    fs.mkdirSync(outside, { recursive: true })
+    mkSkill(h, 'new-x')
+    return { h, target, outside }
+}
+let sk8 = (h, n) => path.join(h, '.claude', 'skills', n)
+let { h: home8, target: target8, outside: outside8 } = mkHome8('home8')
+r = run(repo8, home8)
+check('舊名資料夾於新名已裝時刪除(含子目錄)', r.code === 0 && !fs.existsSync(sk8(home8, 'old-a')) && fs.existsSync(path.join(sk8(home8, 'new-a'), 'SKILL.md')) && /已刪除舊名技能 .*old-a/.test(r.out), r.out)
+check('新名未裝時不刪舊名並提示', fs.existsSync(path.join(sk8(home8, 'old-b'), 'SKILL.md')) && /old-b 未刪:新名 new-b 尚未安裝/.test(r.out), r.out)
+let lc = (() => {
+    try {
+        fs.lstatSync(sk8(home8, 'old-c'))
+        return true
+    }
+    catch (err) {
+        return false
+    }
+})()
+check('舊名為目錄連結時只拆連結、目標完好', !lc && fs.readFileSync(path.join(target8, 'keep.txt'), 'utf8') === 'keep', r.out)
+check('舊名資料夾內含連結時不刪並提示、連結目標完好', fs.existsSync(path.join(sk8(home8, 'old-d'), 'SKILL.md')) && /old-d 內含連結/.test(r.out) && fs.existsSync(path.join(target8, 'keep.txt')), r.out)
+check('不合法之技能名略過、外部資料夾完好', fs.existsSync(outside8) && /「\.\.\/outside → new-x」不是合法技能名/.test(r.out), r.out)
+check('清理舊名後 settings.json 照常寫入', JSON.parse(fs.readFileSync(path.join(home8, '.claude', 'settings.json'), 'utf8')).a === 1, r.out)
+//拆除測試內建立之目錄連結(old-d/node_modules),再由末尾 rmSync 清理
+fs.unlinkSync(path.join(sk8(home8, 'old-d'), 'node_modules'))
+
+//9. --dry:列出將刪除之舊名資料夾、不刪
+let { h: home9 } = mkHome8('home9')
+r = run(repo8, home9, ['--dry'])
+check('--dry 列出將刪除之舊名技能且不刪', r.code === 0 && /將刪除舊名技能 .*old-a/.test(r.out) && /將刪除舊名技能 .*old-c\(目錄連結,只拆連結\)/.test(r.out) && fs.existsSync(path.join(sk8(home9, 'old-a'), 'SKILL.md')), r.out)
+fs.unlinkSync(sk8(home9, 'old-c'))
+fs.unlinkSync(path.join(sk8(home9, 'old-d'), 'node_modules'))
+
+//10. renamed-skills.json 壞掉:提示並略過清理,settings.json 照常寫入
+let home10 = path.join(fdT, 'home10')
+mkSkill(home10, 'old-a')
+mkSkill(home10, 'new-a')
+let repo10 = mkRepo('repo10', tplOk, '{ bad json')
+r = run(repo10, home10)
+check('renamed-skills.json 解析失敗時略過清理而不中止', r.code === 0 && /解析失敗/.test(r.out) && fs.existsSync(path.join(sk8(home10, 'old-a'), 'SKILL.md')) && fs.existsSync(path.join(home10, '.claude', 'settings.json')), r.out)
 
 fs.rmSync(fdT, { recursive: true, force: true })
 console.log(`RESULT cases=${n} fail=${bad}`)

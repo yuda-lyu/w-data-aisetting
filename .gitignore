@@ -9,6 +9,6 @@ zAI*.md
 tmp
 package-lock.json
 
-skills/role-writer-report/res
-skills/role-writer-report/test
+skills/role-writer-for-report/res
+skills/role-writer-for-report/test
 skills/download-baidu-pdf/tmp

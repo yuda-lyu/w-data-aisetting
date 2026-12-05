@@ -2,7 +2,7 @@
 name: role-coder-for-spec
 description: |
   規格（spec）先行規範：spec 是實作、測試與手冊之上游真理源。通用部分：什麼算 spec（舊文件、草稿、註解、推論都不算）；讀 spec 衍生可斷言之觀察值，不把整份丟回給使用者審；與現況不符時先確認是產品事實再分類處置（spec 描述錯／缺陷待修／設計事實／待裁示／已修復）；缺漏或歧義時補 spec、留痕；交付前七項自檢；呼叫鏈文件之調研步驟與輸出格式（references/call-chain-doc.md）。e2e 流程 spec 專章（以「重要流程」之 `E2E-NNN` 案例為核心）：三種讀者、動工前盤查（程式入口、元件庫原始碼、實機探測、權限與資料主從、帳號矩陣、可自動化性、裁決紀錄）、由系統列舉案例、案例三點結構（title 四限制、description 六問、flow 契約等級）、與實作／標準圖／手冊之往返、已知落差判定樹、派工與一次回報、陷阱索引；附完成前勾選。
-  觸發條件：從 spec 衍生 predicate、實作、文件或測試斷言；spec 有歧義或缺漏；實作、實測、產圖或撰寫手冊時發現與 spec 不符；新寫、改寫、擴充、複審任何 spec（含 e2e 流程 spec 與因實作、產圖、手冊、升版、產品修復而回頭修 spec）；撰寫流程文件、設計文件、呼叫鏈文件——必先調用本技能，整篇入 context 逐項比對後才動工；看到 `E2E-NNN`、「重要流程」、「已知落差」即觸發。依 spec 寫測試另加 role-coder-for-test 與 role-coder-for-test-e2e；由 spec 與標準圖產手冊另加 role-writer-report-e2e-to-manual。
+  觸發條件：從 spec 衍生 predicate、實作、文件或測試斷言；spec 有歧義或缺漏；實作、實測、產圖或撰寫手冊時發現與 spec 不符；新寫、改寫、擴充、複審任何 spec（含 e2e 流程 spec 與因實作、產圖、手冊、升版、產品修復而回頭修 spec）；撰寫流程文件、設計文件、呼叫鏈文件——必先調用本技能，整篇入 context 逐項比對後才動工；看到 `E2E-NNN`、「重要流程」、「已知落差」即觸發。依 spec 寫測試另加 role-coder-for-test 與 role-coder-for-test-e2e；由 spec 與標準圖產手冊另加 role-writer-for-report-e2e-to-manual。
 ---
 
 # 規格(spec)先行規範
@@ -20,7 +20,7 @@ description: |
 | 什麼算 spec,怎麼讀,怎麼補,與現況不符時怎麼處置;撰寫,改寫,複審任何 spec(含 e2e 流程 spec)與流程/設計/呼叫鏈文件 | 本技能 |
 | 依 spec 寫測試(全層級共通:斷言是 spec 之翻譯,語意斷言與 pixel baseline,分層,目錄,執行) | skill[role-coder-for-test] |
 | 依 spec 制定 e2e 測試與標準圖 | skill[role-coder-for-test-e2e] |
-| 由 spec 與標準圖產製操作手冊 | skill[role-writer-report-e2e-to-manual] |
+| 由 spec 與標準圖產製操作手冊 | skill[role-writer-for-report-e2e-to-manual] |
 
 ## 1. 名詞錨:什麼算 spec
 

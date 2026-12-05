@@ -40,7 +40,7 @@
 
 1. 輸出順序、分段與「已啟動」不以子行程內計時器隔開,改**事件閘門**:子行程輸出一段後輪詢標記檔,父行程於資料事件見到該段才建立標記檔放行下一段,順序由因果決定.
 2. 就緒改等可觀察條件(子行程先輸出就緒標記、檔案已存在且確被鎖定、串流 `close`／`finish`、`exit`);條件輪詢之防懸置上限用真實計時器.
-3. 驗證樹殺須孫行程 detached(Windows 下 libuv 把非 detached 之子行程放入 KILL_ON_JOB_CLOSE 之 job,只殺父亦連孫一起結束而無法分辨).實測條件與各情形(detached、非 node 父行程、`taskkill /T` 之時機)見 skill[role-command-windows] §3.
+3. 驗證樹殺須孫行程 detached(Windows 下 libuv 把非 detached 之子行程放入 KILL_ON_JOB_CLOSE 之 job,只殺父亦連孫一起結束而無法分辨).實測條件與各情形(detached、非 node 父行程、`taskkill /T` 之時機)見 skill[role-handler-for-command-windows] §3.
 4. **無計時器之函數**(複製、合併、tree-kill 包裝):其固定等待在測試端,改等被測物事件或可觀察條件;**不必為了測試在 src 硬塞計時器或回調**.
 
 ## 6. 否定斷言之觀察窗

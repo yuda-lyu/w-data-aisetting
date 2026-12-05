@@ -1,0 +1,26 @@
+{
+    "note": "已改名之技能(舊名 → 新名).install-settings.mjs 於各台刪除 ~/.claude/skills 內之舊名資料夾(新名已存在時);check-skills.mjs 擋舊名與已退役之前綴(retiredPrefixes,如家族萬用字)之殘留引用,同一行寫出新名者視為改名紀錄.命名規則見 README〈技能命名規則〉.",
+    "retiredPrefixes": {
+        "role-design-web-": "role-designer-for-web-",
+        "role-setup-": "role-handler-for-"
+    },
+    "renamed": {
+        "role-design-web-for-guide": "role-designer-for-web-guide",
+        "role-design-web-for-magazine": "role-designer-for-web-magazine",
+        "role-design-web-for-prototype": "role-designer-for-web-prototype",
+        "role-design-web-for-redesign": "role-designer-for-web-redesign",
+        "role-design-web-for-showcase": "role-designer-for-web-showcase",
+        "role-design-web-for-spec": "role-designer-for-web-spec",
+        "role-setup-ai-cli-logs": "role-handler-for-ai-cli-logs",
+        "role-setup-scheduler-for-session": "role-handler-for-schedule-session",
+        "role-setup-scheduler-for-windows": "role-handler-for-schedule-windows",
+        "convert-chinese": "role-handler-for-convert-chinese",
+        "role-command-windows": "role-handler-for-command-windows",
+        "role-writer-report": "role-writer-for-report",
+        "role-writer-report-convert-to-docx": "role-writer-for-report-convert-to-docx",
+        "role-writer-report-e2e-to-manual": "role-writer-for-report-e2e-to-manual",
+        "role-writer-report-final": "role-writer-for-report-final",
+        "role-writer-sgud": "role-writer-for-sgud",
+        "role-writer-validate": "role-writer-for-validate"
+    }
+}
