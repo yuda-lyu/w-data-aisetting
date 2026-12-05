@@ -289,10 +289,12 @@ async function outsideClickRegion(page, opt) {
 產品缺陷出現在結果畫面（未捕捉例外、空白表格、開發伺服器的全頁錯誤覆蓋層）時：
 
 1. **先排除測試環境**：以未注入任何測試 hook（真時鐘、不改設定）的環境重現一次；重現才算產品缺陷，寫進 spec〈已知落差〉附 `檔案:行號`。
-2. **案例走到缺陷徵狀為止**：徵狀可偵測（列內容全空白、pageerror 訊息）→ `throw Object.assign(new Error('已知缺陷: …; 不產 <圖名>, 修復後補產'), { knownDefect: true })`。
-3. **mocha 端**：`it()` 內 catch 到 `err.knownDefect` → 印一行 `[pending]` 訊息後 `this.skip()`（不綠不紅）。
-4. **regen 端**：迴圈 catch 到 `knownDefect` → 印「已知缺陷，該步不產圖」後 `continue`，不列入失敗。
-5. **修復後自動翻紅**：缺陷修好時徵狀消失 → 走到截圖 → 因缺標準圖而失敗 → 此時才補產。
+2. **案例走到缺陷徵狀為止**：徵狀可偵測（列內容全空白、pageerror 訊息）即拋套件 `createKnownDefect` 之錯誤，經 `runBaselineCase` 分流（不手寫 `knownDefect` 標記與 catch）：
+   - **整案缺陷**（缺陷在第一張圖之前，或整案無可用前段；run 或掛鉤拋出皆可）：`throw createKnownDefect('…; 不產 <圖名>, 修復後補產', { ref: '<spec 檔> 已知落差 <日期>' })`。
+   - **部分缺陷**（缺陷落在後段、前段畫面正常；只能由 run 拋出）：`throw createKnownDefect('…', { ref, shots })`，`shots` 為缺陷之前已取得之截圖（格式同 run 之回傳），並於 `runBaselineCase` 給 `stages`（全部圖鍵）與 `defectStages`（缺陷步圖鍵）。`shots`、`stages`、`defectStages` 須三向相符——多（`shots` 有而 `stages` 沒有）、重疊（`shots` 含缺陷步圖鍵）、少（`stages` 有而兩者皆無）任一成立即拋錯、一張不寫。前段照常先過 `semantic`／`verify`，該兩掛鉤以 `ctx.knownDefect` 分流（部分缺陷路徑也會呼叫它們，`ctx.shots` 只有前段）。
+3. **比對端**：`runBaselineCase({ mode: 'compare', …, onKnownDefect: () => this.skip() })`（未給 `onKnownDefect` 則原樣拋出）。部分缺陷先逐張比對前段，**全部一致才**呼叫 `onKnownDefect`；前段任一張不符或缺檔即拋比對錯誤，不呼叫 `onKnownDefect`。收集模式下已收集到不符者亦不呼叫，改拋彙整錯誤。
+4. **產製端**：整案缺陷不寫圖並印原因；部分缺陷前段依 gate 寫出、印 `[known-defect]` 與未產圖鍵；兩者回傳 `status` 皆為 `'knownDefect'`，不列入失敗。有給 gate 時 `runBaselineCase` 自動呼叫 `gate.noteKnownDefect`（自寫包裝不經 `runBaselineCase` 者須自行呼叫），`gate.finalize()` 不把這些 `--names` 項當未命中，回傳 `{ knownDefects }` 並印〈已知缺陷未產〉摘要；案例根本未執行、圖鍵拼錯仍照常拋錯。
+5. **修復後自動翻紅**：缺陷修好時徵狀消失 → run 走完全部階段 → 缺陷步因缺標準圖而失敗 → 此時才補產。缺陷步之既有凍結圖保留、不再比對，修復後依 SKILL §7.9 判定是否重產。
 6. 不用 `allowPageErrors` 放行、不把錯誤畫面當現況凍結——「標準圖凍結的是現況畫面」這句話本身就是錯的：現況壞掉的部分不是規格。
 7. **修正（含上游升版）之後**：徵狀偵測保留為回歸守門並改為**直接判失敗**（已修正之缺陷再現是回歸；標 pending 會被當成略過而漏看）；偵測條件放寬到徵狀之整個類別，不留在當初撞到的那一個文字或元素（殷鑑：只認「儲存變更」之提示框偵測，漏掉對話框標題列 Save 鈕之同型殘留，已凍結進 6 張標準圖，升版後比對才揭露）。已凍結缺陷之標準圖以 `--write-mode changed` 只重產超出容差者，並以新舊差異範圍審圖（差異應只落在徵狀處）。
 
