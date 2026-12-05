@@ -99,6 +99,11 @@ let home7 = path.join(fdT, 'home7')
 fs.mkdirSync(home7, { recursive: true })
 r = run(repo1, home7, ['--dry'])
 check('--dry 只印不寫', r.code === 0 && /settings\.json →/.test(r.out) && !fs.existsSync(path.join(home7, '.claude')), r.out)
+//7b. 不認得之參數(--help、打錯之 --dryrun、與 --dry 並給亦然):只印用法、離開碼 2、不寫入
+for (let args of [['--help'], ['--dryrun'], ['--dry', '-h']]) {
+    r = run(repo1, home7, args)
+    check(`不認得之參數 ${args.join(' ')} 只印用法不寫`, r.code === 2 && /用法/.test(r.out) && !fs.existsSync(path.join(home7, '.claude')), r.out)
+}
 
 //8. 已改名技能之舊名資料夾(tools/renamed-skills.json)
 //   old-a:新名已裝 → 刪;old-b:新名未裝 → 不刪並提示;old-c:目錄連結 → 只拆連結、目標完好;

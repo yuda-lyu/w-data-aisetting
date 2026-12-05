@@ -18,8 +18,8 @@
 //  [節號] 技能內「§N.M」自我引用須對得到本技能內某份 .md 之編號標題(找不到即提示); 前綴指向他技能(skill[名]、技能名)、全域設定、他份文件
 //         (含 .md 檔名者改查該檔)或文獻引用(年份)者為跨文件引用,不在此限; 範例表之示意章節號列於 SECTION_REF_SKIP
 //  [連結] 另: 行內程式碼內之 ](…) 字樣不算連結(說明文件常以行內程式碼寫出正規式或範例)
-//  [命名] 技能名(資料夾名)須為 role-<角色,英文 er 結尾>-for-<用途>(使用者 2026-12-05 定; README〈技能命名規則〉);
-//         dispatch-*、fetch-*、update-pks 除外; NAMING_PENDING 所列者待使用者裁示, 暫不報
+//  [命名] 技能名(資料夾名)須為 role-<角色,英文 er 或 or 結尾>-for-<用途>(使用者 2026-12-05 定, 同日裁示放寬 or; README〈技能命名規則〉);
+//         dispatch-*、fetch-*、update-pks 除外
 //  [舊名] tools/renamed-skills.json 之舊名(renamed 之鍵)與已退役之前綴(retiredPrefixes 之鍵)不得再出現於追蹤檔;
 //         同一行同時寫出其新名者視為改名紀錄而不報; 略過 skillsOld/、skillsTemp/、tmp/、使用者草稿(CLAUDE_temp*.md、g_*.md)、
 //         日期歸檔(*_YYYYMMDD.md)與 renamed-skills.json 本身
@@ -33,8 +33,8 @@ import { fileURLToPath } from 'url'
 //同步區塊: 同名區塊在各成員技能之 SKILL.md 須逐字相同(三份 officecli 技能之共同段落,使用者 2026-11-30 裁示指定一份為準、逐字同步)
 //  標記(獨立成行,圍欄程式碼區塊內者不算): <!-- sync-block:名 --> 開始, <!-- /sync-block:名 --> 結束; 清單之第一個成員為比對基準
 const SYNC_BLOCKS = {
-    'officecli-install': ['role-operator-docx', 'role-operator-pptx', 'role-operator-xlsx'],
-    'officecli-engine': ['role-operator-docx', 'role-operator-pptx', 'role-operator-xlsx'],
+    'officecli-install': ['role-operator-for-docx', 'role-operator-for-pptx', 'role-operator-for-xlsx'],
+    'officecli-engine': ['role-operator-for-docx', 'role-operator-for-pptx', 'role-operator-for-xlsx'],
 }
 
 //本機沒有之工具(技能內之指令不得依賴; 已明寫替代或「若有」者排除)
@@ -49,13 +49,9 @@ const MISSING_TOOL_ALLOW = [
     { tool: 'rg', re: /^skills\/dispatch-codex\//, why: 'Codex 沙箱自帶 rg,指令在 Codex 內執行' },
 ]
 
-//[命名] 技能名之規則與例外(使用者 2026-12-05: 第 1 字 role、第 2 字為角色〔暫定英文 er 結尾之名詞〕、第 3 字 for、其後為用途)
-const NAMING_RULE = /^role-[a-z]+er-for-[a-z0-9]+(-[a-z0-9]+)*$/
+//[命名] 技能名之規則與例外(使用者 2026-12-05: 第 1 字 role、第 2 字為角色〔英文 er 結尾之名詞;同日裁示 role-operator-for-* 而放寬為 er 或 or〕、第 3 字 for、其後為用途)
+const NAMING_RULE = /^role-[a-z]+(er|or)-for-[a-z0-9]+(-[a-z0-9]+)*$/
 const NAMING_EXEMPT = [/^dispatch-[a-z0-9]+(-[a-z0-9]+)*$/, /^fetch-[a-z0-9]+(-[a-z0-9]+)*$/, /^update-pks$/]
-//待使用者裁示者(暫不報; 裁示後改名或移入 NAMING_EXEMPT, 並刪此列)
-const NAMING_PENDING = [
-    { re: /^role-operator-(docx|pdf|pptx|xlsx)$/, why: '第 3 字非 for;是否改為 role-operator-for-*,待使用者裁示(2026-12-05)' },
-]
 
 //[節號]例外: 整份檔之「§N.M」不是自我引用(依路徑)
 const SECTION_REF_SKIP = [
@@ -247,8 +243,8 @@ for (let d of dirs) {
         }
     }
     //[命名] 依資料夾名判定(name 與資料夾名不同者已於上方報錯)
-    if (!NAMING_RULE.test(d.name) && !NAMING_EXEMPT.some((re) => re.test(d.name)) && !NAMING_PENDING.some((p) => p.re.test(d.name))) {
-        err(where, `技能名「${d.name}」不合命名規則 role-<角色,英文 er 結尾>-for-<用途>(dispatch-*、fetch-*、update-pks 除外;見 README〈技能命名規則〉)`)
+    if (!NAMING_RULE.test(d.name) && !NAMING_EXEMPT.some((re) => re.test(d.name))) {
+        err(where, `技能名「${d.name}」不合命名規則 role-<角色,英文 er 或 or 結尾>-for-<用途>(dispatch-*、fetch-*、update-pks 除外;見 README〈技能命名規則〉)`)
     }
     if (!fm.description) {
         err(`${where}/SKILL.md`, 'frontmatter 缺 description 或為空')

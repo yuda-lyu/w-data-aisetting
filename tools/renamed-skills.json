@@ -21,6 +21,10 @@
         "role-writer-report-e2e-to-manual": "role-writer-for-report-e2e-to-manual",
         "role-writer-report-final": "role-writer-for-report-final",
         "role-writer-sgud": "role-writer-for-sgud",
-        "role-writer-validate": "role-writer-for-validate"
+        "role-writer-validate": "role-writer-for-validate",
+        "role-operator-docx": "role-operator-for-docx",
+        "role-operator-pdf": "role-operator-for-pdf",
+        "role-operator-pptx": "role-operator-for-pptx",
+        "role-operator-xlsx": "role-operator-for-xlsx"
     }
 }

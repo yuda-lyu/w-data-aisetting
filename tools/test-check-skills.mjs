@@ -31,7 +31,7 @@ let lineOf = (txt, token) => txt.split(/\r?\n/).findIndex((s) => s.includes(toke
 let has = (list, ...subs) => list.some((s) => subs.every((x) => s.includes(x)))
 
 //假技能之內容
-let MEMBERS = ['role-operator-docx', 'role-operator-pptx', 'role-operator-xlsx']
+let MEMBERS = ['role-operator-for-docx', 'role-operator-for-pptx', 'role-operator-for-xlsx']
 let INSTALL = L('安裝 officecli 之共同段落第 1 行.', '第 2 行含中文與 `code`.', '', `${F}bash`, 'officecli --version', F, '最後一行.').trimEnd()
 let ENGINE = L('引擎共同段落第 1 行.', '引擎共同段落第 2 行.').trimEnd()
 let blk = (name, body) => `<!-- sync-block:${name} -->\n${body}\n<!-- /sync-block:${name} -->`
@@ -104,74 +104,74 @@ check('[基準] 合格之假 repo: errors=0 warnings=0 離開碼 0, 且掃到 5 
 
 //====== 檢查一: 同步區塊 ======
 //[S3] 某成員之區塊內容改一字 → error, 訊息含區塊名/技能名/相異行/兩邊內容/雜湊
-let txtXlsx = memberMd('role-operator-xlsx', { install: INSTALL.replace('含中文與', '含英文與') })
-let r = run(mkRepo('s3-oneword', { [fpMember('role-operator-xlsx')]: txtXlsx }))
-let e = r.errors.find((s) => s.includes('officecli-install') && s.includes('role-operator-xlsx'))
+let txtXlsx = memberMd('role-operator-for-xlsx', { install: INSTALL.replace('含中文與', '含英文與') })
+let r = run(mkRepo('s3-oneword', { [fpMember('role-operator-for-xlsx')]: txtXlsx }))
+let e = r.errors.find((s) => s.includes('officecli-install') && s.includes('role-operator-for-xlsx'))
 check('[S3] 區塊內容改一字 → error(含區塊名、技能名、不一致), 只此一條', r.code === 1 && r.nErr === 1 && !!e && e.includes('不一致'), r.out)
 check('[S3] 訊息指出相異行(區塊內第 2 行)與兩邊內容', !!e && e.includes('區塊內第 2 行') && e.includes('含英文與') && e.includes('含中文與'), e)
-check('[S3] 訊息之 檔:行 指向 xlsx 之相異行', !!e && e.startsWith(`ERROR ${fpMember('role-operator-xlsx')}:${lineOf(txtXlsx, '含英文與')}:`), e)
-let mh = e && /role-operator-docx=([0-9a-f]{8}) role-operator-pptx=([0-9a-f]{8}) role-operator-xlsx=([0-9a-f]{8})/.exec(e)
+check('[S3] 訊息之 檔:行 指向 xlsx 之相異行', !!e && e.startsWith(`ERROR ${fpMember('role-operator-for-xlsx')}:${lineOf(txtXlsx, '含英文與')}:`), e)
+let mh = e && /role-operator-for-docx=([0-9a-f]{8}) role-operator-for-pptx=([0-9a-f]{8}) role-operator-for-xlsx=([0-9a-f]{8})/.exec(e)
 check('[S3] 訊息列各成員雜湊前 8 碼: docx=pptx 且 ≠ xlsx', !!mh && mh[1] === mh[2] && mh[1] !== mh[3], e)
 check('[S3] 另一區塊(officecli-engine)不受影響', !has(r.errors, 'officecli-engine'), r.out)
 
 //[S3] 基準為清單第一個成員: 改 docx → pptx 與 xlsx 皆與之不一致
-r = run(mkRepo('s3-ref', { [fpMember('role-operator-docx')]: memberMd('role-operator-docx', { engine: ENGINE.replace('第 2 行', '第 2 列') }) }))
-check('[S3] 以清單第一個成員(docx)為基準: 其餘兩成員各報一條', r.nErr === 2 && has(r.errors, 'role-operator-pptx', '基準 role-operator-docx', 'officecli-engine') && has(r.errors, 'role-operator-xlsx', '基準 role-operator-docx', 'officecli-engine'), r.out)
+r = run(mkRepo('s3-ref', { [fpMember('role-operator-for-docx')]: memberMd('role-operator-for-docx', { engine: ENGINE.replace('第 2 行', '第 2 列') }) }))
+check('[S3] 以清單第一個成員(docx)為基準: 其餘兩成員各報一條', r.nErr === 2 && has(r.errors, 'role-operator-for-pptx', '基準 role-operator-for-docx', 'officecli-engine') && has(r.errors, 'role-operator-for-xlsx', '基準 role-operator-for-docx', 'officecli-engine'), r.out)
 
 //[S3] 只差行尾空白、CRLF、區塊首尾空行 → 不報
-let txtPptx = memberMd('role-operator-pptx', {
+let txtPptx = memberMd('role-operator-for-pptx', {
     install: '\n\n' + INSTALL.split('\n').map((s) => `${s}  \t`).join('\n') + '\n\n',
     engine: ENGINE.split('\n').map((s) => `${s} `).join('\n'),
 }).replace(/\n/g, '\r\n')
-let txtXlsx2 = memberMd('role-operator-xlsx', { install: '\n' + INSTALL.split('\n').map((s) => `${s}\t`).join('\n') })
-r = run(mkRepo('s3-ws', { [fpMember('role-operator-pptx')]: txtPptx, [fpMember('role-operator-xlsx')]: txtXlsx2 }))
+let txtXlsx2 = memberMd('role-operator-for-xlsx', { install: '\n' + INSTALL.split('\n').map((s) => `${s}\t`).join('\n') })
+r = run(mkRepo('s3-ws', { [fpMember('role-operator-for-pptx')]: txtPptx, [fpMember('role-operator-for-xlsx')]: txtXlsx2 }))
 check('[S3] 只差行尾空白/CRLF/區塊首尾空行 → 不報(errors=0 warnings=0)', r.code === 0 && r.nErr === 0 && r.nWarn === 0 && /skills=5 /.test(r.first), r.out)
 check('[S3] 前項之夾具確實含 CRLF 與行尾空白(非空轉)', txtPptx.includes('\r\n') && txtPptx.includes('  \t\r\n') && txtXlsx2.includes('code`.\t\n'), JSON.stringify(txtPptx.slice(0, 200)))
 
 //[S3] 行中空白不同 → 報(只放行行尾空白, 不放行行內)
-r = run(mkRepo('s3-inner', { [fpMember('role-operator-pptx')]: memberMd('role-operator-pptx', { engine: ENGINE.replace('第 1 行', '第  1 行') }) }))
-check('[S3] 行內多一個空白 → error(officecli-engine、role-operator-pptx)', r.nErr === 1 && has(r.errors, 'officecli-engine', 'role-operator-pptx', '不一致', '區塊內第 1 行'), r.out)
+r = run(mkRepo('s3-inner', { [fpMember('role-operator-for-pptx')]: memberMd('role-operator-for-pptx', { engine: ENGINE.replace('第 1 行', '第  1 行') }) }))
+check('[S3] 行內多一個空白 → error(officecli-engine、role-operator-for-pptx)', r.nErr === 1 && has(r.errors, 'officecli-engine', 'role-operator-for-pptx', '不一致', '區塊內第 1 行'), r.out)
 
 //[S3] 相異處在長行之後段: 訊息之窗口須含相異處(不只前 60 字)
 let longA = (c) => 'A'.repeat(70) + c + '尾'
 let engLong = (c) => L(longA(c), '引擎共同段落第 2 行.').trimEnd()
 r = run(mkRepo('s3-long', {
-    [fpMember('role-operator-docx')]: memberMd('role-operator-docx', { engine: engLong('X') }),
-    [fpMember('role-operator-pptx')]: memberMd('role-operator-pptx', { engine: engLong('X') }),
-    [fpMember('role-operator-xlsx')]: memberMd('role-operator-xlsx', { engine: engLong('Y') }),
+    [fpMember('role-operator-for-docx')]: memberMd('role-operator-for-docx', { engine: engLong('X') }),
+    [fpMember('role-operator-for-pptx')]: memberMd('role-operator-for-pptx', { engine: engLong('X') }),
+    [fpMember('role-operator-for-xlsx')]: memberMd('role-operator-for-xlsx', { engine: engLong('Y') }),
 }))
 e = r.errors.find((s) => s.includes('officecli-engine'))
 check('[S3] 相異處在第 70 欄: 訊息窗口含兩邊之相異字元(Y vs X)', r.nErr === 1 && !!e && e.includes(`「…${'A'.repeat(20)}Y`) && e.includes(`「…${'A'.repeat(20)}X`), r.out)
 
 //[S2] 某成員缺區塊
-r = run(mkRepo('s2-missing', { [fpMember('role-operator-xlsx')]: memberMd('role-operator-xlsx', { engine: null }) }))
-check('[S2] 成員缺區塊 → error(區塊名、技能名、缺此區塊), 只此一條', r.code === 1 && r.nErr === 1 && has(r.errors, 'officecli-engine', 'role-operator-xlsx', '缺此區塊'), r.out)
+r = run(mkRepo('s2-missing', { [fpMember('role-operator-for-xlsx')]: memberMd('role-operator-for-xlsx', { engine: null }) }))
+check('[S2] 成員缺區塊 → error(區塊名、技能名、缺此區塊), 只此一條', r.code === 1 && r.nErr === 1 && has(r.errors, 'officecli-engine', 'role-operator-for-xlsx', '缺此區塊'), r.out)
 
 //[S2] 同名區塊出現兩組
-r = run(mkRepo('s2-dup', { [fpMember('role-operator-docx')]: memberMd('role-operator-docx', { extra: blk('officecli-install', INSTALL) + '\n' }) }))
-check('[S2] 同名區塊兩組 → error(出現 2 組、技能名、區塊名), 只此一條', r.nErr === 1 && has(r.errors, 'officecli-install', 'role-operator-docx', '出現 2 組'), r.out)
+r = run(mkRepo('s2-dup', { [fpMember('role-operator-for-docx')]: memberMd('role-operator-for-docx', { extra: blk('officecli-install', INSTALL) + '\n' }) }))
+check('[S2] 同名區塊兩組 → error(出現 2 組、技能名、區塊名), 只此一條', r.nErr === 1 && has(r.errors, 'officecli-install', 'role-operator-for-docx', '出現 2 組'), r.out)
 
 //[S2] 開始標記無結束標記
-r = run(mkRepo('s2-noend', { [fpMember('role-operator-docx')]: memberMd('role-operator-docx').replace('<!-- /sync-block:officecli-install -->\n', '') }))
-check('[S2] 開始標記無結束標記 → error(標記不成對), 且不另報缺區塊', r.nErr === 1 && has(r.errors, 'officecli-install', 'role-operator-docx', '標記不成對') && !has(r.errors, '缺此區塊'), r.out)
+r = run(mkRepo('s2-noend', { [fpMember('role-operator-for-docx')]: memberMd('role-operator-for-docx').replace('<!-- /sync-block:officecli-install -->\n', '') }))
+check('[S2] 開始標記無結束標記 → error(標記不成對), 且不另報缺區塊', r.nErr === 1 && has(r.errors, 'officecli-install', 'role-operator-for-docx', '標記不成對') && !has(r.errors, '缺此區塊'), r.out)
 
 //[S2] 最後一組之結束標記缺漏(開始標記直到檔尾)
-r = run(mkRepo('s2-eof', { [fpMember('role-operator-docx')]: memberMd('role-operator-docx').replace('<!-- /sync-block:officecli-engine -->\n', '') }))
-check('[S2] 開始標記直到檔尾無結束標記 → error(直到檔尾、標記不成對), 且不另報缺區塊', r.nErr === 1 && has(r.errors, 'officecli-engine', 'role-operator-docx', '直到檔尾', '標記不成對') && !has(r.errors, '缺此區塊'), r.out)
+r = run(mkRepo('s2-eof', { [fpMember('role-operator-for-docx')]: memberMd('role-operator-for-docx').replace('<!-- /sync-block:officecli-engine -->\n', '') }))
+check('[S2] 開始標記直到檔尾無結束標記 → error(直到檔尾、標記不成對), 且不另報缺區塊', r.nErr === 1 && has(r.errors, 'officecli-engine', 'role-operator-for-docx', '直到檔尾', '標記不成對') && !has(r.errors, '缺此區塊'), r.out)
 
 //[S2] 結束標記無開始標記
-r = run(mkRepo('s2-nobegin', { [fpMember('role-operator-docx')]: memberMd('role-operator-docx').replace('<!-- sync-block:officecli-engine -->\n', '') }))
-check('[S2] 結束標記無開始標記 → error(標記不成對), 且不另報缺區塊', r.nErr === 1 && has(r.errors, 'officecli-engine', 'role-operator-docx', '沒有對應之開始標記') && !has(r.errors, '缺此區塊'), r.out)
+r = run(mkRepo('s2-nobegin', { [fpMember('role-operator-for-docx')]: memberMd('role-operator-for-docx').replace('<!-- sync-block:officecli-engine -->\n', '') }))
+check('[S2] 結束標記無開始標記 → error(標記不成對), 且不另報缺區塊', r.nErr === 1 && has(r.errors, 'officecli-engine', 'role-operator-for-docx', '沒有對應之開始標記') && !has(r.errors, '缺此區塊'), r.out)
 
 //[S2][S4] 結束標記名稱與開始標記不符(其中一個名稱未列於設定)
-r = run(mkRepo('s2-mismatch', { [fpMember('role-operator-docx')]: memberMd('role-operator-docx').replace('<!-- /sync-block:officecli-engine -->', '<!-- /sync-block:officecli-instal -->') }))
+r = run(mkRepo('s2-mismatch', { [fpMember('role-operator-for-docx')]: memberMd('role-operator-for-docx').replace('<!-- /sync-block:officecli-engine -->', '<!-- /sync-block:officecli-instal -->') }))
 check('[S2][S4] 結束標記名稱不符 → error(名稱不符)＋未列於設定之名稱 error, 共 2 條', r.nErr === 2 && has(r.errors, 'officecli-engine', '名稱不符') && has(r.errors, 'officecli-instal', '未列於'), r.out)
 
 //[S4] 未列於設定之區塊名(任何 SKILL.md)
 r = run(mkRepo('s4-unlisted', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L('一般說明.', '', blk('newname', '內容 A'))) }))
 check('[S4] 非成員技能出現未列於設定之區塊名 → error(區塊名、未列於、技能名)', r.code === 1 && r.nErr === 1 && has(r.errors, 'newname', '未列於', 'role-tester-for-plain'), r.out)
-r = run(mkRepo('s4-unlisted-member', { [fpMember('role-operator-docx')]: memberMd('role-operator-docx', { extra: blk('another-name', 'x') + '\n' }) }))
-check('[S4] 成員技能出現未列於設定之區塊名 → error(區塊名、未列於、技能名)', r.nErr === 1 && has(r.errors, 'another-name', '未列於', 'role-operator-docx'), r.out)
+r = run(mkRepo('s4-unlisted-member', { [fpMember('role-operator-for-docx')]: memberMd('role-operator-for-docx', { extra: blk('another-name', 'x') + '\n' }) }))
+check('[S4] 成員技能出現未列於設定之區塊名 → error(區塊名、未列於、技能名)', r.nErr === 1 && has(r.errors, 'another-name', '未列於', 'role-operator-for-docx'), r.out)
 
 //[S4] 設定中之區塊名出現於非成員
 r = run(mkRepo('s4-nonmember', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L('一般說明.', '', blk('officecli-install', INSTALL))) }))
@@ -180,7 +180,7 @@ check('[S4] 設定中之區塊名出現於非成員 → error(非成員、區塊
 //[S4] 圍欄程式碼區塊內與行內程式碼之標記字樣(說明文件)不算標記: 兩個對照
 let doc = L('標記寫法如 `<!-- sync-block:newname -->` 與結束標記.', '', `${F}markdown`, '<!-- sync-block:newname -->', '內容', '<!-- /sync-block:newname -->', F)
 let docMember = L('', `${F}markdown`, '<!-- sync-block:officecli-install -->', '範例', '<!-- /sync-block:officecli-install -->', F)
-r = run(mkRepo('s4-fence', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', doc), [fpMember('role-operator-docx')]: memberMd('role-operator-docx', { extra: docMember }) }))
+r = run(mkRepo('s4-fence', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', doc), [fpMember('role-operator-for-docx')]: memberMd('role-operator-for-docx', { extra: docMember }) }))
 check('[S4] 圍欄內與行內程式碼之標記字樣不算: errors=0 warnings=0(成員檔內之範例亦不致變成第 2 組)', r.code === 0 && r.nErr === 0 && r.nWarn === 0, r.out)
 r = run(mkRepo('s4-fence-ctl', { 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L('標記寫法:', '', '<!-- sync-block:newname -->', '內容', '<!-- /sync-block:newname -->')) }))
 check('[S4] 對照: 同樣之標記放在圍欄外 → error(證明上一案之不報來自圍欄判斷)', r.nErr === 1 && has(r.errors, 'newname', '未列於'), r.out)
@@ -191,10 +191,10 @@ r = run(mkRepo('s4-fence4', { 'skills/role-tester-for-plain/SKILL.md': plainMd('
 check('[S4] 四個反引號之圍欄含內層三個反引號之範例: 其內標記不算(errors=0)', r.code === 0 && r.nErr === 0 && r.nWarn === 0, r.out)
 
 //[S1] 成員資料夾不存在 / 缺 SKILL.md
-r = run(mkRepo('s1-nodir', { [fpMember('role-operator-xlsx')]: null }))
-check('[S1] 成員技能資料夾不存在 → 每個區塊各一條 error(資料夾不存在、區塊名、技能名)', r.code === 1 && r.nErr === 2 && has(r.errors, 'officecli-install', 'role-operator-xlsx', '資料夾不存在') && has(r.errors, 'officecli-engine', 'role-operator-xlsx', '資料夾不存在'), r.out)
-r = run(mkRepo('s1-noskillmd', { [fpMember('role-operator-xlsx')]: null, 'skills/role-operator-xlsx/note.txt': 'x' }))
-check('[S1] 成員資料夾在而缺 SKILL.md → 同步區塊亦報(缺 SKILL.md,無法含此區塊)', has(r.errors, 'officecli-install', 'role-operator-xlsx', '缺 SKILL.md,無法含此區塊') && has(r.errors, 'officecli-engine', 'role-operator-xlsx', '缺 SKILL.md,無法含此區塊'), r.out)
+r = run(mkRepo('s1-nodir', { [fpMember('role-operator-for-xlsx')]: null }))
+check('[S1] 成員技能資料夾不存在 → 每個區塊各一條 error(資料夾不存在、區塊名、技能名)', r.code === 1 && r.nErr === 2 && has(r.errors, 'officecli-install', 'role-operator-for-xlsx', '資料夾不存在') && has(r.errors, 'officecli-engine', 'role-operator-for-xlsx', '資料夾不存在'), r.out)
+r = run(mkRepo('s1-noskillmd', { [fpMember('role-operator-for-xlsx')]: null, 'skills/role-operator-for-xlsx/note.txt': 'x' }))
+check('[S1] 成員資料夾在而缺 SKILL.md → 同步區塊亦報(缺 SKILL.md,無法含此區塊)', has(r.errors, 'officecli-install', 'role-operator-for-xlsx', '缺 SKILL.md,無法含此區塊') && has(r.errors, 'officecli-engine', 'role-operator-for-xlsx', '缺 SKILL.md,無法含此區塊'), r.out)
 
 //====== 檢查二: 技能內指令用到本機沒有之工具 ======
 //[T1] 圍欄程式碼區塊內之指令位置(行首、縮排、管線、&&、;、括號、$()、提示字元 $)
@@ -340,7 +340,7 @@ let n4 = plainSect('n4-cross', L('## 1. 甲',
     '見全域設定 §99.1.',
     '見全域 §98.2.',
     '見 README §97.3 與 CLAUDE.md §96.4.',
-    '見 skill[role-operator-docx] 之 `references/x.md`（§95.5、§94.6、§93.7）.',
+    '見 skill[role-operator-for-docx] 之 `references/x.md`（§95.5、§94.6、§93.7）.',
     '作法見該技能 §92.8.',
     '依 Liang & Hale 2010，§2.2.',
     '原全域 §14 與 §12.2.'))
@@ -387,13 +387,13 @@ r = run(mkRepo('reg-bat', { 'sync.bat': '@echo off\nrem lf\n' }))
 check('[R] sync.bat 含 LF 仍為 error(須全為 CRLF)', r.code === 1 && has(r.errors, 'sync.bat', '須全為 CRLF'), r.out)
 
 //====== [命名] 技能名之規則 ======
-//合規、例外與待裁示者不報;違規者各報一條(訊息含資料夾名與「不合命名規則」)
+//合規與例外者不報;違規者各報一條(訊息含資料夾名與「不合命名規則」);第 2 字 er 或 or 結尾皆合規(使用者 2026-12-05 裁示 role-operator-for-*)
 let skillFiles = (...names) => Object.fromEntries(names.map((nm) => [`skills/${nm}/SKILL.md`, plainMd(nm)]))
-r = run(mkRepo('m-ok', skillFiles('role-maker-for-a-b', 'role-reviewer-for-a1','dispatch-foo-bar', 'fetch-web', 'update-pks')))
-check('[M1] 合規(role-<er>-for-<用途>)與例外(dispatch-*、fetch-*、update-pks)、待裁示之 role-operator-* 皆不報', r.code === 0 && r.nErr === 0, r.out)
-let mBad = ['role-make-for-x', 'role-er-for-x', 'role-maker-x', 'role-maker-for', 'maker-for-x', 'convert-x', 'update-pks-x', 'dispatch', 'role-operator-doc']
+r = run(mkRepo('m-ok', skillFiles('role-maker-for-a-b', 'role-reviewer-for-a1', 'role-editor-for-x', 'dispatch-foo-bar', 'fetch-web', 'update-pks')))
+check('[M1] 合規(role-<er 或 or>-for-<用途>,含夾具之 role-operator-for-*)與例外(dispatch-*、fetch-*、update-pks)皆不報', r.code === 0 && r.nErr === 0, r.out)
+let mBad = ['role-make-for-x', 'role-er-for-x', 'role-or-for-x', 'role-operat-for-x', 'role-maker-x', 'role-maker-for', 'maker-for-x', 'convert-x', 'update-pks-x', 'dispatch', 'role-operator-doc']
 r = run(mkRepo('m-bad', skillFiles(...mBad)))
-check('[M2] 違規者各報一條: 第 2 字非 er 結尾或只有 er、缺 for、for 後無用途、非 role 開頭、update-pks 加字尾、dispatch 無用途、role-operator 非 docx/pdf/pptx/xlsx', r.code === 1 && r.nErr === mBad.length && mBad.every((s) => has(r.errors, `skills/${s}:`, `技能名「${s}」不合命名規則`)), r.out)
+check('[M2] 違規者各報一條: 第 2 字非 er／or 結尾或只有 er／or、缺 for(含 role-operator-doc 舊式)、for 後無用途、非 role 開頭、update-pks 加字尾、dispatch 無用途', r.code === 1 && r.nErr === mBad.length && mBad.every((s) => has(r.errors, `skills/${s}:`, `技能名「${s}」不合命名規則`)), r.out)
 
 //====== [舊名] tools/renamed-skills.json ======
 let RN = JSON.stringify({ renamed: { 'old-skill': 'role-maker-for-new' }, retiredPrefixes: { 'old-fam-': 'role-maker-for-fam-' } })

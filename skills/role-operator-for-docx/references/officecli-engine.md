@@ -1,6 +1,6 @@
 # officecli 引擎層參考(docx / pptx / xlsx 共用)
 
-本檔是三份 officecli 技能(role-operator-docx、role-operator-pptx、role-operator-xlsx)之〈CLI 機制〉共用參考,三份 SKILL.md 之同步區塊皆指向本檔,只此一份.內容是 CLI 本身之行為,與文件格式之工藝無關.呼叫 officecli 之函式與版本驗證見各技能之〈安裝與呼叫〉.
+本檔是三份 officecli 技能(role-operator-for-docx、role-operator-for-pptx、role-operator-for-xlsx)之〈CLI 機制〉共用參考,三份 SKILL.md 之同步區塊皆指向本檔,只此一份.內容是 CLI 本身之行為,與文件格式之工藝無關.呼叫 officecli 之函式與版本驗證見各技能之〈安裝與呼叫〉.
 
 **與 help 衝突時以 help 為準**(`officecli help …`,`officecli <子命令> --help`).已對 1.0.161 核對(2026-11-30)者於各處標明;未標者沿用原文(原依 1.0.153 至 1.0.159 之查核),尚未於 1.0.161 重驗.
 
@@ -51,7 +51,7 @@ officecli close "$FILE"     # 存檔並釋放
 
 各格式補充:
 
-- **docx**:run, 表格列與儲存格沒有穩定 ID, 退回位置索引.他人產製文件之 `w14:paraId` 不一定唯一,以 paraId 定位前之檢查見 role-operator-docx 之〈穩定 ID 與 paraId 之唯一性(docx)〉.
+- **docx**:run, 表格列與儲存格沒有穩定 ID, 退回位置索引.他人產製文件之 `w14:paraId` 不一定唯一,以 paraId 定位前之檢查見 role-operator-for-docx 之〈穩定 ID 與 paraId 之唯一性(docx)〉.
 - **pptx**:PPT 亦接受 `@name=`, 並能辨識 morph 之 `!!` 前綴.投影片, run 與表格列/儲存格沒有穩定 ID, 退回位置索引.
 - **xlsx**:**xlsx 主要依賴原生定址**(`/Sheet1/A1`, `/Sheet1/A1:D100`, `Sheet1!row[Salary>5000]`)而非穩定 ID——列與儲存格退回位置 / A1 參照.
 
@@ -76,7 +76,7 @@ officecli close "$FILE"     # 存檔並釋放
 
 各格式補充:
 
-- **docx**:`screenshot` 於 Windows + Word 預設走 Word 原生渲染, 輸出固定 794 × 1123, `--screenshot-width/-height` 只作用於 `--render html`;`pdf` 需匯出外掛, 未裝時失敗.細判之替代作法見 role-operator-docx 之〈以 Word 另存 PDF 作細判〉.`view forms` 不需外掛, 回文字(`Document Protection: …` 與欄位清單;無欄位時印 `No form fields or content controls found.`;1.0.161 實測).
+- **docx**:`screenshot` 於 Windows + Word 預設走 Word 原生渲染, 輸出固定 794 × 1123, `--screenshot-width/-height` 只作用於 `--render html`;`pdf` 需匯出外掛, 未裝時失敗.細判之替代作法見 role-operator-for-docx 之〈以 Word 另存 PDF 作細判〉.`view forms` 不需外掛, 回文字(`Document Protection: …` 與欄位清單;無欄位時印 `No form fields or content controls found.`;1.0.161 實測).
 
 ## watch 與互動選取
 
@@ -139,8 +139,8 @@ officecli plugins list               # 擴充支援 .doc, .hwpx, .pdf 匯出
 
 各格式補充:
 
-- **docx**:`dump` 為完整涵蓋.`refresh` 依 1.0.161 之 `refresh --help` 須 Windows + Word(`Word + Windows required for .docx`),以 Word 為後端(驅動 Word 之守則見 skill[role-coder-for-office-com]);role-operator-docx 本文之目錄與欄位流程採 `officecli set "$FILE" /settings --prop updateFields=true`.
-- **pptx**:`--best-effort` 對 pptx 常為正確選擇之說明,見 role-operator-pptx 之〈batch 與 dump 重播(pptx 補充)〉.**pptx 之 `dump` 涵蓋範圍:** 文字 / 表格 / 圖片 / 圖表 / 備忘稿 / 佈景主題為原生支援;OLE, 3D 模型, 視訊/音訊, SmartArt, morph 與 p15 轉場則透過 `raw-set` 直通往返.
+- **docx**:`dump` 為完整涵蓋.`refresh` 依 1.0.161 之 `refresh --help` 須 Windows + Word(`Word + Windows required for .docx`),以 Word 為後端(驅動 Word 之守則見 skill[role-coder-for-office-com]);role-operator-for-docx 本文之目錄與欄位流程採 `officecli set "$FILE" /settings --prop updateFields=true`.
+- **pptx**:`--best-effort` 對 pptx 常為正確選擇之說明,見 role-operator-for-pptx 之〈batch 與 dump 重播(pptx 補充)〉.**pptx 之 `dump` 涵蓋範圍:** 文字 / 表格 / 圖片 / 圖表 / 備忘稿 / 佈景主題為原生支援;OLE, 3D 模型, 視訊/音訊, SmartArt, morph 與 p15 轉場則透過 `raw-set` 直通往返.
 - **xlsx**:**xlsx 之 `dump` 涵蓋範圍:** 儲存格 / 公式 / 樣式, 以及表格, 條件式格式, 驗證, 註解, 圖表, 走勢圖, 圖片, 圖形與樞紐分析表;交叉分析篩選器, chartEx 與 OLE 透過原樣載體往返.
 
 ## 複製, 移動, 交換
@@ -158,7 +158,7 @@ officecli swap "$FILE" <path1> <path2>
 
 各格式補充:
 
-- **docx**:複製段落(`--from "/body/p[@paraId=…]" --after …`)之用法, 以及含圖之段落複本與原段共用影像部件之限制, 見 role-operator-docx 之〈於既有文件內插入與改寫〉.
+- **docx**:複製段落(`--from "/body/p[@paraId=…]" --after …`)之用法, 以及含圖之段落複本與原段共用影像部件之限制, 見 role-operator-for-docx 之〈於既有文件內插入與改寫〉.
 - **pptx**:複製投影片是維持整份簡報視覺一致最快的方法.
 - **xlsx**:重新排序**工作表**要用 `move`, 不是 `swap`.
 
@@ -174,7 +174,7 @@ officecli add "$FILE" "/body/p[1]" --type table --after "find:First sentence." -
 各格式補充:
 
 - **pptx**:以文字比對定位插入點.**PPT 僅支援行內類型**(run, picture, hyperlink)——區塊層級之自動切分是 docx 專屬.範例:`officecli add "$FILE" "/slide[1]/shape[2]" --type run --after find:Revenue --prop text=" (preliminary)"`
-- **xlsx**:不適用;xlsx 之文字取代見 role-operator-xlsx 之〈find / replace 限制〉.
+- **xlsx**:不適用;xlsx 之文字取代見 role-operator-for-xlsx 之〈find / replace 限制〉.
 
 ## 格式別名與 MCP
 
@@ -187,4 +187,4 @@ officecli add "$FILE" "/body/p[1]" --type table --after "find:First sentence." -
 
 各格式補充:
 
-- **xlsx**:只有 `add --type col` 之 `--index` 為例外(1 起算,`--index 0` 回無效路徑 `col[]`);`add --type row` 照一般規則(0 起算).已對 1.0.161 夾具實測(2026-11-30),見 role-operator-xlsx 之〈索引基準(xlsx 例外)〉.
+- **xlsx**:只有 `add --type col` 之 `--index` 為例外(1 起算,`--index 0` 回無效路徑 `col[]`);`add --type row` 照一般規則(0 起算).已對 1.0.161 夾具實測(2026-11-30),見 role-operator-for-xlsx 之〈索引基準(xlsx 例外)〉.

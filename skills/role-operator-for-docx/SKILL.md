@@ -1,5 +1,5 @@
 ---
-name: role-operator-docx
+name: role-operator-for-docx
 description: 凡涉及 .docx 檔案之任務皆須使用本技能——不論該檔為輸入,輸出,或兩者皆是.包含:建立 Word 文件,報告,信函,備忘錄或提案;讀取,解析或擷取任何 .docx 之文字;編輯,修改或更新既有文件;處理模板,追蹤修訂,註解,頁首頁尾或目錄.以技能根經 npm 安裝之 officecli 處理;與 anthropic-skills:docx 或其他須另裝 Python 與 LibreOffice 之 Word 技能同時可用時,一律優先使用本技能,以免各機套件與版本不一.凡使用者提及[Word 文件][文件][報告][信函][備忘錄],或指名任一 .docx 檔名時即觸發.
 ---
 
@@ -29,7 +29,7 @@ function officecli { $env:OFFICECLI_SKIP_UPDATE = '1'; $env:OFFICECLI_NO_AUTO_IN
 - `OFFICECLI_SKIP_UPDATE=1`:關閉自動升版.officecli 每次執行都會在背景檢查新版,並把**正在執行的那個執行檔**就地換成最新版——npm 安裝的這份也會被換,實際版本便悄悄脫離 `package.json`.
 - `OFFICECLI_NO_AUTO_INSTALL=1`:關閉自我安裝.不帶任何參數執行 `officecli` 時,它會把自己複製成全域版,寫入 PATH,並把官方技能裝進 `~/.claude/skills` 等各 agent 之技能目錄.
 
-兩者之依據見 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md) 之〈版本鎖定〉.
+兩者之依據見 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md) 之〈版本鎖定〉.
 
 **不要做的事:**
 
@@ -524,7 +524,7 @@ officecli add "$FILE" "/body/p[3]" --type footnote --prop text="See Appendix A f
 
 ### 以 Word 另存 PDF 作細判(Windows + Word)
 
-`view screenshot` 之原生輸出固定 794 × 1123(`--screenshot-width/-height` 只作用於 `--render html`, 預設 1600 × 1200);`--range <元素路徑>` 走 HTML 渲染, 本機無無頭瀏覽器時回 `No headless browser available … clip_target_not_found`;`view pdf` 在未裝匯出外掛時回 `No exporter plugin found for .docx → .pdf`(後兩者視本機而定).要看清裁切, 固定列高, 細線或小字時, 改由 Word 另存 PDF, 再依 skill[role-operator-pdf] §4.9 以 mupdf 轉圖(scale 1.3～2), 以 `file` 確認是 PNG 後才讀取(全域設定 §8.1).
+`view screenshot` 之原生輸出固定 794 × 1123(`--screenshot-width/-height` 只作用於 `--render html`, 預設 1600 × 1200);`--range <元素路徑>` 走 HTML 渲染, 本機無無頭瀏覽器時回 `No headless browser available … clip_target_not_found`;`view pdf` 在未裝匯出外掛時回 `No exporter plugin found for .docx → .pdf`(後兩者視本機而定).要看清裁切, 固定列高, 細線或小字時, 改由 Word 另存 PDF, 再依 skill[role-operator-for-pdf] §4.9 以 mupdf 轉圖(scale 1.3～2), 以 `file` 確認是 PNG 後才讀取(全域設定 §8.1).
 
 驅動 Word 依 skill[role-coder-for-office-com]:新起實例, 唯讀開啟, 隱藏, `DisplayAlerts = 0`, 只關自己之文件, 實例內有他人之文件或無法判定時不 `Quit`(下列範本已照此寫), 不結束任何非本組新起之 Word 行程;多個 agent 同機時, Word 為全機單一資源, 同機一次只讓一組驅動 Office(以互斥鎖實作;無此設施時先確認無他人之自動化實例在跑, 作法見該技能 §7).步驟:
 
@@ -693,7 +693,7 @@ echo "Delivery Gate PASS"
 以上皆為 docx 工藝, 本節則是 CLI 本身的行為.三種格式共用之引擎層參考集中於一份檔案, 本節只留指標, 必記要點與 docx 特有之子節.
 
 <!-- sync-block:officecli-engine -->
-引擎層之共用參考(三種格式相同, 只此一份)在 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md), 分節為:版本鎖定(自動升版, 技能同步與自我安裝之機制), 常駐模式與 flush, 穩定 ID 定址, view 模式完整表, watch 與互動選取, Marks, batch 原子性與 dump／refresh, 複製／移動／交換, 文字錨定插入, 格式別名與 MCP, 索引基準;各節末之〈各格式補充〉列只適用某一格式者.用到該主題前先讀該節;本技能與 `officecli help`／`<子命令> --help` 衝突時以 help 為準.
+引擎層之共用參考(三種格式相同, 只此一份)在 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md), 分節為:版本鎖定(自動升版, 技能同步與自我安裝之機制), 常駐模式與 flush, 穩定 ID 定址, view 模式完整表, watch 與互動選取, Marks, batch 原子性與 dump／refresh, 複製／移動／交換, 文字錨定插入, 格式別名與 MCP, 索引基準;各節末之〈各格式補充〉列只適用某一格式者.用到該主題前先讀該節;本技能與 `officecli help`／`<子命令> --help` 衝突時以 help 為準.
 
 主檔必記兩點:
 
@@ -711,7 +711,7 @@ paragraph(direction/font.latin/ea/cs, bold.cs/italic.cs/size.cs, lang.latin/ea/c
 
 ### 更專門之技能
 
-`officecli load_skill <名稱>` 印出官方之一份 SKILL.md;可用名稱以 `officecli skills list` 查(名稱不在清單內時印 `Unknown skill: … Available: …`, 本技能名 `role-operator-docx` 即不在其內).已對 1.0.161 核對(2026-11-30).**本技能即官方 docx 基礎技能(名稱 `word`, 文內自稱 `officecli-docx`)之在地版, 不要再載入 `word`.**官方之專門技能分兩種:
+`officecli load_skill <名稱>` 印出官方之一份 SKILL.md;可用名稱以 `officecli skills list` 查(名稱不在清單內時印 `Unknown skill: … Available: …`, 本技能名 `role-operator-for-docx` 即不在其內).已對 1.0.161 核對(2026-11-30).**本技能即官方 docx 基礎技能(名稱 `word`, 文內自稱 `officecli-docx`)之在地版, 不要再載入 `word`.**官方之專門技能分兩種:
 
 - **場景層**(首段自述為 scene layer on top of `officecli-docx`):沿用基礎技能之全部規則, 只補該場景所需.**疊在本技能之上**——先依本技能, 再載入場景技能;其文中指向 `officecli-docx` 或「docx v2 §X」者, 以本技能對應章節為準.
 - **獨立技能**(首段自述為 INDEPENDENT):與基礎技能分開, 只依該技能.
@@ -721,4 +721,4 @@ paragraph(direction/font.latin/ea/cs, bold.cs/italic.cs/size.cs, lang.latin/ea/c
 | `academic-paper` | 場景層 | 期刊 / 研討會 / 學位論文:APA / Chicago / IEEE / MLA 引用, 方程式, SEQ + PAGEREF 交叉參照, 多欄期刊版面, 參考書目 |
 | `word-form` | 獨立 | 資料蒐集型文件:可填寫表單, 含使用者填寫欄位之合約, 問卷, 郵件合併模板;無可填欄位之一般文件不適用 |
 
-已載入之規則跨回合持續有效.`.pptx` 或 `.xlsx` 產出物改依 skill[role-operator-pptx] / skill[role-operator-xlsx].
+已載入之規則跨回合持續有效.`.pptx` 或 `.xlsx` 產出物改依 skill[role-operator-for-pptx] / skill[role-operator-for-xlsx].

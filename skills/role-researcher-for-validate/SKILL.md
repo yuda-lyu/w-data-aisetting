@@ -55,7 +55,7 @@ description: |
 
 ### Step 3 取原文
 
-- 論文：取 PDF 並抽成文字（PDF 處理依 skill[role-operator-pdf]），存 `refsrc/`，以 Grep 定位段落。抽出之文字常使公式與圖內數字錯亂或殘缺，關鍵公式與圖表之數字回 PDF 頁面（可轉圖）核對；摘錄之頁碼同時記文獻印刷頁碼與 PDF 頁序。
+- 論文：取 PDF 並抽成文字（PDF 處理依 skill[role-operator-for-pdf]），存 `refsrc/`，以 Grep 定位段落。抽出之文字常使公式與圖內數字錯亂或殘缺，關鍵公式與圖表之數字回 PDF 頁面（可轉圖）核對；摘錄之頁碼同時記文獻印刷頁碼與 PDF 頁序。
 - 原始碼：取上游 repo 之 raw 檔（記下分支、標籤或提交與取用日期），不用他人內附之複本；要查某已發布版本之行為時，取該版本之發布包或對應標籤（見 §2）。
 - 網頁文章：用 skill[fetch-web] 取純文字。它以 Readability 抽出文章主體，側欄、警語框、表格可能被丟掉；要讀之段落不在抽出之文字內時，改取原始 HTML 核對。
 - **先弄清楚抓取工具回的是原文還是模型作答**：有些工具抓取頁面後，由小模型依你給的提示詞作答（例：Claude Code 內建之 WebFetch，其工具說明原文為 “Fetches a URL, converts the page to markdown, and answers `prompt` against it using a small fast model.”；fetch-web 則回 Readability 抽出之純文字）。模型作答型工具之輸出是改寫過之摘要，視同線索；要引用時要求逐字引文，並回到下載之原文用 Grep 核對，核對不到之句子視為線索。
@@ -127,7 +127,7 @@ description: |
 | 技能 | 分工 |
 |---|---|
 | fetch-web | 抓取網頁文章內容之方法；本技能管抓到之內容能否當證據 |
-| role-operator-pdf | PDF 抽文字、轉圖 |
+| role-operator-for-pdf | PDF 抽文字、轉圖 |
 | role-researcher-for-calculation | 數值、幾何、統計與領域計算方法之調研：定義、算法、實作三層、對抗案例、參考解、領域適用性 |
 | role-researcher-for-hypothesis | 以資料檢定假說並寫成結論之紀律：判準先寫、對照、相依之單位、族內校正、換期確認；本技能管外部來源之證據 |
 | role-writer-for-validate | 報告之主張溯源；報告引用外部文獻時，其證據依本技能之一手來源與摘錄（其 L0a 只驗連結存在）。報告內各主張之判定值依該技能 Step 3；本技能之判定值只用於調研帳冊 |

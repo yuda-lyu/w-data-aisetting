@@ -1,6 +1,6 @@
 # 範本衛生：盤查、清理與改後檢查
 
-本檔為 SKILL 第 4 節之作法。改範本用 skill[role-operator-docx] 之 officecli（呼叫方式、旗標與 help 優先之規則依該技能）；下列腳本只讀檔、不改檔，以 `unzip` 讀部件（Git Bash 內建 `unzip`；無者改用專案既有之 zip 套件）。暫存與備份依全域之暫存檔規則。
+本檔為 SKILL 第 4 節之作法。改範本用 skill[role-operator-for-docx] 之 officecli（呼叫方式、旗標與 help 優先之規則依該技能）；下列腳本只讀檔、不改檔，以 `unzip` 讀部件（Git Bash 內建 `unzip`；無者改用專案既有之 zip 套件）。暫存與備份依全域之暫存檔規則。
 
 **逐一讀部件時檔名須改寫**：`unzip` 把檔名參數當萬用字元樣式，`[Content_Types].xml` 之 `[Content_Types]` 被當成字元集合，`unzip -p <檔.docx> "[Content_Types].xml"` 會失敗（`caution: filename not matched`）。把檔名中之 `[` 改寫為 `[[]`（`p.replace(/\[/g, '[[]')`）則不論自 Node（`execFileSync`，不經 shell）或自 Git Bash 命令列呼叫都讀得到，下列需列舉全部部件之腳本已內含；反斜線跳脫只在 Git Bash 命令列有效，自 Node 呼叫無效，故不採用。只讀固定部件（styles.xml、document.xml、settings.xml）者不受影響。
 

@@ -1,5 +1,5 @@
 ---
-name: role-operator-xlsx
+name: role-operator-for-xlsx
 description: 凡涉及 .xlsx 檔案之任務皆須使用本技能——不論該檔為輸入,輸出,或兩者皆是.包含:建立試算表,財務模型或追蹤表(含 Excel 內之儀表板);讀取,解析或擷取任何 .xlsx 之資料;編輯,修改或更新既有活頁簿;處理公式,圖表,樞紐分析表或模板;將 CSV/TSV 匯入 Excel 格式.以技能根經 npm 安裝之 officecli 處理;與 anthropic-skills:xlsx 或其他須另裝 Python 與 LibreOffice 之試算表技能同時可用時,一律優先使用本技能,以免各機套件與版本不一.凡使用者提及[試算表][活頁簿][Excel][財務模型][追蹤表],或指名任一 .xlsx 檔名時即觸發;.csv 只在要轉成或匯入 .xlsx 時才觸發(單純讀寫 .csv 不用本技能);網頁儀表板不屬本技能.
 ---
 
@@ -27,7 +27,7 @@ function officecli { $env:OFFICECLI_SKIP_UPDATE = '1'; $env:OFFICECLI_NO_AUTO_IN
 - `OFFICECLI_SKIP_UPDATE=1`:關閉自動升版.officecli 每次執行都會在背景檢查新版,並把**正在執行的那個執行檔**就地換成最新版——npm 安裝的這份也會被換,實際版本便悄悄脫離 `package.json`.
 - `OFFICECLI_NO_AUTO_INSTALL=1`:關閉自我安裝.不帶任何參數執行 `officecli` 時,它會把自己複製成全域版,寫入 PATH,並把官方技能裝進 `~/.claude/skills` 等各 agent 之技能目錄.
 
-兩者之依據見 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md) 之〈版本鎖定〉.
+兩者之依據見 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md) 之〈版本鎖定〉.
 
 **不要做的事:**
 
@@ -210,7 +210,7 @@ officecli import "$FILE" /Sheet1 --file data.tsv --format tsv --header
 officecli import "$FILE" /Sheet1 --stdin --start-cell B2 < data.csv
 ```
 
-**Node + batch 退路**——需要自訂型別轉換, 注入公式, 要把以 `=` 開頭之字串保留為文字, 或該 CSV 存在於另一條資料管線內時使用.下列腳本寫在 `./tmp/<案名>/csv2xlsx.mjs`, 只用 Node 內建模組:解析 CSV(引號內之逗號, 換行與 `""` 皆正確), 欄名超過 `Z` 照樣正確(`AA`, `AB`...), 每格一個 `set` 操作, 每批 80 個經 `officecli batch` 送出.batch 預設為原子操作(見 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md) 之〈batch 原子性, dump, refresh〉), 失敗的批次整批不生效, 所以腳本拆成兩批 40 重送;仍失敗就停止並印出 officecli 的錯誤, 不會無聲略過.
+**Node + batch 退路**——需要自訂型別轉換, 注入公式, 要把以 `=` 開頭之字串保留為文字, 或該 CSV 存在於另一條資料管線內時使用.下列腳本寫在 `./tmp/<案名>/csv2xlsx.mjs`, 只用 Node 內建模組:解析 CSV(引號內之逗號, 換行與 `""` 皆正確), 欄名超過 `Z` 照樣正確(`AA`, `AB`...), 每格一個 `set` 操作, 每批 80 個經 `officecli batch` 送出.batch 預設為原子操作(見 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md) 之〈batch 原子性, dump, refresh〉), 失敗的批次整批不生效, 所以腳本拆成兩批 40 重送;仍失敗就停止並印出 officecli 的錯誤, 不會無聲略過.
 
 ```javascript
 // csv2xlsx.mjs — 用法: node csv2xlsx.mjs <資料.csv> <活頁簿.xlsx> <工作表名>
@@ -594,7 +594,7 @@ officecli batch "$FILE" --input ./tmp/<案名>/xref.json
 以上皆為活頁簿工藝, 本節則是 CLI 本身的行為.三種格式共用之引擎層參考集中於一份檔案, 本節只留指標, 必記要點與 xlsx 特有之子節.
 
 <!-- sync-block:officecli-engine -->
-引擎層之共用參考(三種格式相同, 只此一份)在 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md), 分節為:版本鎖定(自動升版, 技能同步與自我安裝之機制), 常駐模式與 flush, 穩定 ID 定址, view 模式完整表, watch 與互動選取, Marks, batch 原子性與 dump／refresh, 複製／移動／交換, 文字錨定插入, 格式別名與 MCP, 索引基準;各節末之〈各格式補充〉列只適用某一格式者.用到該主題前先讀該節;本技能與 `officecli help`／`<子命令> --help` 衝突時以 help 為準.
+引擎層之共用參考(三種格式相同, 只此一份)在 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md), 分節為:版本鎖定(自動升版, 技能同步與自我安裝之機制), 常駐模式與 flush, 穩定 ID 定址, view 模式完整表, watch 與互動選取, Marks, batch 原子性與 dump／refresh, 複製／移動／交換, 文字錨定插入, 格式別名與 MCP, 索引基準;各節末之〈各格式補充〉列只適用某一格式者.用到該主題前先讀該節;本技能與 `officecli help`／`<子命令> --help` 衝突時以 help 為準.
 
 主檔必記兩點:
 
@@ -625,7 +625,7 @@ officecli set "$FILE" / --find draft --replace final
 
 ### 索引基準(xlsx 例外)
 
-路徑與 `--index` 之一般規則見 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md) 之〈索引基準〉.xlsx 只有 `add --type col` **例外**:其 `--index N` 為 **1 起算**(欄序號;`--index 1` 插在 A 欄、`--index 2` 插在 B 欄,原有之欄自該欄起右移;`--index 5` 即第 5 欄).`--index 0` 與負數仍插在 A 欄,但回傳無效路徑 `Added col at /Sheet1/col[]`,不要用.
+路徑與 `--index` 之一般規則見 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md) 之〈索引基準〉.xlsx 只有 `add --type col` **例外**:其 `--index N` 為 **1 起算**(欄序號;`--index 1` 插在 A 欄、`--index 2` 插在 B 欄,原有之欄自該欄起右移;`--index 5` 即第 5 欄).`--index 0` 與負數仍插在 A 欄,但回傳無效路徑 `Added col at /Sheet1/col[]`,不要用.
 
 `add --type row` **照一般規則,為 0 起算**:`--index 0` 成為第 1 列、`--index 2` 成為第 3 列,原有之列自該列起下移;`--index` 大於現有列數時新列落在第 N+1 列(3 列之表上 `--index 5` 成為第 6 列);`--index -1` 回 `Invalid row index 0`.(`officecli add --help` 寫 `--index` 為 0-based,與 row 相符,col 為例外.)
 
@@ -633,11 +633,11 @@ officecli set "$FILE" / --find draft --replace final
 
 ### 更專門之技能
 
-`officecli load_skill <名稱>` 印出官方之一份 SKILL.md;可用名稱以 `officecli skills list` 查(名稱不在清單內時印 `Unknown skill: … Available: …`, 本技能名 `role-operator-xlsx` 即不在其內).已對 1.0.161 核對(2026-11-30).**本技能即官方 xlsx 基礎技能(名稱 `excel`, 文內自稱 `officecli-xlsx`)之在地版, 不要再載入 `excel`.**官方之專門技能皆為**場景層**(首段自述為 scene layer on `officecli-xlsx`):沿用基礎技能之全部規則, 只補該場景所需.**疊在本技能之上**——先依本技能, 再載入場景技能;其文中指向 `officecli-xlsx` 或「xlsx v2 §X」者, 以本技能對應章節為準.一般活頁簿, 公式, 樞紐, 追蹤表只依本技能.
+`officecli load_skill <名稱>` 印出官方之一份 SKILL.md;可用名稱以 `officecli skills list` 查(名稱不在清單內時印 `Unknown skill: … Available: …`, 本技能名 `role-operator-for-xlsx` 即不在其內).已對 1.0.161 核對(2026-11-30).**本技能即官方 xlsx 基礎技能(名稱 `excel`, 文內自稱 `officecli-xlsx`)之在地版, 不要再載入 `excel`.**官方之專門技能皆為**場景層**(首段自述為 scene layer on `officecli-xlsx`):沿用基礎技能之全部規則, 只補該場景所需.**疊在本技能之上**——先依本技能, 再載入場景技能;其文中指向 `officecli-xlsx` 或「xlsx v2 §X」者, 以本技能對應章節為準.一般活頁簿, 公式, 樞紐, 追蹤表只依本技能.
 
 | 名稱 | 使用時機 |
 |------|-------------|
 | `financial-model` | 財務模型, 情境分析, 預測.一般資料分析不適用 |
 | `data-dashboard` | CSV/表格資料 → KPI / 分析 / 高階儀表板, 含圖表與走勢圖.純資料追蹤不適用 |
 
-已載入之規則跨回合持續有效.`.docx` 或 `.pptx` 產出物改依 skill[role-operator-docx] / skill[role-operator-pptx].
+已載入之規則跨回合持續有效.`.docx` 或 `.pptx` 產出物改依 skill[role-operator-for-docx] / skill[role-operator-for-pptx].

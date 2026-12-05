@@ -2,12 +2,12 @@
 name: role-coder-for-office-com
 description: |
   以程式經 COM 驅動本機 Microsoft Office(Word 為主;Excel、PowerPoint 同理而未實測者標明)之規範:取得實例一律 DispatchEx 不用 Dispatch(ROT 借用他人之實例、Quit 關掉他人文件)、只結束自己之文件且有他人文件或無法判定時不 Quit、例外路徑經 finally 收尾、輸入唯讀開啟(輸出即輸入時例外)、隱藏實例仍會跳出可見對話框(檔案使用中、安全性注意事項、上次開啟發生嚴重錯誤;DisplayAlerts 擋不住)、強制結束後之 Resiliency\DisabledItems 與擁有者檔 ~$、轉檔器成敗不看離開碼而依輸出 fail-closed 判定並驗輸出檔、PowerShell 讀 COM 屬性之寫法;測試:全機單一資源集中同檔、測試閘、跑修前版本先起可見視窗看門狗、只結束本組新起之 /Automation 實例、清除自己造成之停用項目並回驗、以可觀察條件扣住「轉檔進行中」之時點.
-  觸發條件:撰寫、修改、審查以 COM(pywin32 之 win32com、PowerShell 之 New-Object -ComObject、VBScript、.NET Interop)驅動 Word／Excel／PowerPoint 之程式或其測試;轉檔器(docx、html、pdf 互轉、分割、目錄更新)出現「Word 被關掉、文件遺失、跳出對話框卡住、轉檔失敗卻回成功、殘留 WINWORD」任一症狀;要強制結束 Office 程序——必先調用本技能,整篇入 context 逐項比對後才動工.只讀寫 .docx／.pptx／.xlsx 檔案內容而不驅動 Office 者用 role-operator-docx／pptx／xlsx,非本技能.
+  觸發條件:撰寫、修改、審查以 COM(pywin32 之 win32com、PowerShell 之 New-Object -ComObject、VBScript、.NET Interop)驅動 Word／Excel／PowerPoint 之程式或其測試;轉檔器(docx、html、pdf 互轉、分割、目錄更新)出現「Word 被關掉、文件遺失、跳出對話框卡住、轉檔失敗卻回成功、殘留 WINWORD」任一症狀;要強制結束 Office 程序——必先調用本技能,整篇入 context 逐項比對後才動工.只讀寫 .docx／.pptx／.xlsx 檔案內容而不驅動 Office 者用 role-operator-for-docx／pptx／xlsx,非本技能.
 ---
 
 # role-coder-for-office-com — 以 COM 驅動 Microsoft Office
 
-**定位**:寫程式呼叫本機已安裝之 Office 去開檔、轉檔、存檔(常見於轉檔器:html→docx、docx→html、docx→pdf、分割、目錄更新).與 skill[role-operator-docx]、skill[role-operator-pptx]、skill[role-operator-xlsx] 之分工:那三個技能以 officecli 直接讀寫檔案內容,不需安裝 Office;本技能管的是**驅動 Office 本身**之程式.Windows 之程序、路徑與子行程規範另見 skill[role-handler-for-command-windows],測試之共通規範見 skill[role-coder-for-test].
+**定位**:寫程式呼叫本機已安裝之 Office 去開檔、轉檔、存檔(常見於轉檔器:html→docx、docx→html、docx→pdf、分割、目錄更新).與 skill[role-operator-for-docx]、skill[role-operator-for-pptx]、skill[role-operator-for-xlsx] 之分工:那三個技能以 officecli 直接讀寫檔案內容,不需安裝 Office;本技能管的是**驅動 Office 本身**之程式.Windows 之程序、路徑與子行程規範另見 skill[role-handler-for-command-windows],測試之共通規範見 skill[role-coder-for-test].
 
 **證據範圍**:下列規則皆於 Word(Office 16)實測;標〔未實測〕者為依 COM 機制推論之 Excel／PowerPoint 適用,動手前須自行實測.
 

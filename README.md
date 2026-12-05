@@ -14,7 +14,7 @@
 | `hooks/` | `settings_global.json` 之 hook 所執行之腳本:`transcript-size-warn.mjs`(對話紀錄達 800 MB 提醒一次、達 1,500 MB 每則提醒;背景工作通知不算) | `~/.claude/hooks/` |
 | `settings_global.json` | 全域 Claude Code 設定原稿(權限、沙箱、模型設定、hook 等);hook 指令之路徑寫成 `{{HOME}}/.claude/hooks/<檔>`,**不寫死使用者**;不得放金鑰(公開庫) | `~/.claude/settings.json`(整份取代;`{{HOME}}` 由 `tools/install-settings.mjs` 填入該台之使用者目錄,原檔備份為 `settings.json.bak`) |
 | `tools/report-skill-deps.mjs` | 列出技能根之自有套件已安裝版與 registry 最新版(`node tools/report-skill-deps.mjs <技能根>`;於技能根執行 npm,故依其 `.npmrc`;只報告) | 不同步(由 `sync.bat` 執行) |
-| `tools/install-settings.mjs` | 安裝 hook 腳本、刪除已改名技能之舊名資料夾(見〈技能命名規則〉),並以 `settings_global.json` 產生 `settings.json`(`--dry` 預覽);測試 `tools/test-install-settings.mjs` | 不同步(由 `sync.bat` 自暫存 clone 執行) |
+| `tools/install-settings.mjs` | 安裝 hook 腳本、刪除已改名技能之舊名資料夾(見〈技能命名規則〉),並以 `settings_global.json` 產生 `settings.json`(`--dry` 預覽;其他參數〔含 `--help`〕只印用法、離開碼 2、不執行);測試 `tools/test-install-settings.mjs` | 不同步(由 `sync.bat` 自暫存 clone 執行) |
 | `tools/renamed-skills.json` | 已改名技能之對照(`renamed`:舊名 → 新名;`retiredPrefixes`:已退役之名稱前綴).`install-settings.mjs` 依此刪各台之舊名資料夾,`check-skills.mjs` 依此擋舊名之殘留引用 | 不同步 |
 | `sync.bat` | 同步腳本 | — |
 | `supd.bat` | 更新本機之 AI CLI:`claude update`、`codex update`、`agy update`、`npm install -g opencode-ai@latest`(各步失敗不中斷,末尾列出失敗者) | — |
@@ -45,15 +45,15 @@ hook 門檻可於各機以 `~/.claude/hooks/transcript-size-warn.json`(`{ "warnM
 使用者 2026-12-05 定.技能名即資料夾名(與 `SKILL.md` 之 `name` 相同),全為小寫英文,各字以 `-` 分隔:
 
 1. 第 1 字為 `role`;
-2. 第 2 字為角色(人、者),暫定為英文 `er` 結尾之名詞(如 `coder`、`writer`、`designer`、`handler`、`researcher`);
+2. 第 2 字為角色(人、者),為英文 `er` 或 `or` 結尾之名詞(如 `coder`、`writer`、`designer`、`handler`、`researcher`、`operator`;`or` 為同日裁示 `role-operator-for-*` 時放寬);
 3. 第 3 字為 `for`;
 4. 第 4 字之後為技能之用途、領域或類別(如 `role-coder-for-test-e2e`、`role-handler-for-command-windows`).
 
-例外:`dispatch-*`(派工給外部 AI CLI)、`fetch-*`(抓取網頁或字幕)與 `update-pks`.`check-skills.mjs` 之〔命名〕檢查不合者報錯;`role-operator-docx`／`pdf`／`pptx`／`xlsx` 之第 3 字不是 `for`,待使用者裁示前暫不報(列於 `check-skills.mjs` 之 `NAMING_PENDING`).
+例外:`dispatch-*`(派工給外部 AI CLI)、`fetch-*`(抓取網頁或字幕)與 `update-pks`.`check-skills.mjs` 之〔命名〕檢查不合者報錯.
 
 **改名之作法**:①資料夾、`SKILL.md` 之 `name`、全部引用(全域設定、技能內 `skill[名]`、連結路徑、`check-skills.mjs` 之設定)一次改齊;②於 `tools/renamed-skills.json` 之 `renamed` 加「舊名 → 新名」(家族萬用字之舊前綴加入 `retiredPrefixes`);③`check-skills.mjs` 錯誤 0;④各台執行 `sync.bat` 後,舊名資料夾由 `install-settings.mjs` 刪除.專案與套件之文件引用舊名者,由各自之主責依此對照改寫(日期歸檔之舊紀錄不改).
 
-2026-12-05 依此規則改名 17 個技能(對照見 `tools/renamed-skills.json`).
+2026-12-05 依此規則改名 21 個技能(先 17 個;同日再改 officecli 系 4 個,如 `role-operator-docx` → `role-operator-for-docx`;對照見 `tools/renamed-skills.json`).
 
 ## 更新 AI CLI(各電腦)
 

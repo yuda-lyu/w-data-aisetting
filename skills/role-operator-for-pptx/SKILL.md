@@ -1,5 +1,5 @@
 ---
-name: role-operator-pptx
+name: role-operator-for-pptx
 description: 凡涉及 .pptx 檔案之任務皆須使用本技能——不論該檔為輸入,輸出,或兩者皆是.包含:製作簡報,投影片組或提案簡報;讀取,解析或擷取任何 .pptx 之文字;編輯,修改或更新既有簡報;美化或重新排版既有簡報;套用模板,版面配置,備忘稿或註解;合併或拆分投影片檔.內容:動工前規劃與確認閘門(溝通契約六欄,閱讀模式,溝通模式與標題文法,頁面任務與節奏),依閱讀模式分級之字級下限,中文東亞字型(font.ea,佈景主題字型,lang),色盤與對比門檻,圖表與表格紀律,備忘稿寫法,動畫與轉場,照片遮罩與陰影,編修與美化既有簡報之界線,量化之視覺 QA 與合併修正協定.以技能根經 npm 安裝之 officecli 處理;與 anthropic-skills:pptx 或其他須另裝 Python 與 LibreOffice 之簡報技能同時可用時,一律優先使用本技能,以免各機套件與版本不一.凡使用者提及[簡報][投影片][deck][pitch],或指名任一 .pptx 檔名時即觸發.
 ---
 
@@ -27,7 +27,7 @@ function officecli { $env:OFFICECLI_SKIP_UPDATE = '1'; $env:OFFICECLI_NO_AUTO_IN
 - `OFFICECLI_SKIP_UPDATE=1`:關閉自動升版.officecli 每次執行都會在背景檢查新版,並把**正在執行的那個執行檔**就地換成最新版——npm 安裝的這份也會被換,實際版本便悄悄脫離 `package.json`.
 - `OFFICECLI_NO_AUTO_INSTALL=1`:關閉自我安裝.不帶任何參數執行 `officecli` 時,它會把自己複製成全域版,寫入 PATH,並把官方技能裝進 `~/.claude/skills` 等各 agent 之技能目錄.
 
-兩者之依據見 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md) 之〈版本鎖定〉.
+兩者之依據見 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md) 之〈版本鎖定〉.
 
 **不要做的事:**
 
@@ -796,7 +796,7 @@ node -e "const L=h=>{const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map
 以上皆為簡報工藝, 本節則是 CLI 本身的行為.三種格式共用之引擎層參考集中於一份檔案, 本節只留指標, 必記要點與 pptx 特有之子節.
 
 <!-- sync-block:officecli-engine -->
-引擎層之共用參考(三種格式相同, 只此一份)在 [officecli-engine.md](../role-operator-docx/references/officecli-engine.md), 分節為:版本鎖定(自動升版, 技能同步與自我安裝之機制), 常駐模式與 flush, 穩定 ID 定址, view 模式完整表, watch 與互動選取, Marks, batch 原子性與 dump／refresh, 複製／移動／交換, 文字錨定插入, 格式別名與 MCP, 索引基準;各節末之〈各格式補充〉列只適用某一格式者.用到該主題前先讀該節;本技能與 `officecli help`／`<子命令> --help` 衝突時以 help 為準.
+引擎層之共用參考(三種格式相同, 只此一份)在 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md), 分節為:版本鎖定(自動升版, 技能同步與自我安裝之機制), 常駐模式與 flush, 穩定 ID 定址, view 模式完整表, watch 與互動選取, Marks, batch 原子性與 dump／refresh, 複製／移動／交換, 文字錨定插入, 格式別名與 MCP, 索引基準;各節末之〈各格式補充〉列只適用某一格式者.用到該主題前先讀該節;本技能與 `officecli help`／`<子命令> --help` 衝突時以 help 為準.
 
 主檔必記兩點:
 
@@ -814,7 +814,7 @@ slide(含隱藏頁), shape(font.latin/ea/cs, direction=rtl, underline.color, hig
 
 ### 更專門之技能
 
-`officecli load_skill <名稱>` 印出官方之一份 SKILL.md;可用名稱以 `officecli skills list` 查(名稱不在清單內時印 `Unknown skill: … Available: …`, 本技能名 `role-operator-pptx` 即不在其內).已對 1.0.161 核對(2026-11-30).**本技能即官方 pptx 基礎技能(名稱 `pptx`, 文內自稱 `officecli-pptx`)之在地版, 不要再載入 `pptx`.**官方之專門技能皆為**場景層**(首段自述為 scene layer on top of `officecli-pptx`):沿用基礎技能之全部規則, 只補該場景所需.**疊在本技能之上**——先依本技能, 再載入場景技能;其文中指向 `officecli-pptx` 或「pptx v2 §X」者, 以本技能對應章節為準.董事會檢討, 業務簡報, 全員大會, 產品發表等只依本技能.
+`officecli load_skill <名稱>` 印出官方之一份 SKILL.md;可用名稱以 `officecli skills list` 查(名稱不在清單內時印 `Unknown skill: … Available: …`, 本技能名 `role-operator-for-pptx` 即不在其內).已對 1.0.161 核對(2026-11-30).**本技能即官方 pptx 基礎技能(名稱 `pptx`, 文內自稱 `officecli-pptx`)之在地版, 不要再載入 `pptx`.**官方之專門技能皆為**場景層**(首段自述為 scene layer on top of `officecli-pptx`):沿用基礎技能之全部規則, 只補該場景所需.**疊在本技能之上**——先依本技能, 再載入場景技能;其文中指向 `officecli-pptx` 或「pptx v2 §X」者, 以本技能對應章節為準.董事會檢討, 業務簡報, 全員大會, 產品發表等只依本技能.
 
 | 名稱 | 疊在 | 使用時機 |
 |------|------|-------------|
@@ -822,4 +822,4 @@ slide(含隱藏頁), shape(font.latin/ea/cs, direction=rtl, underline.color, hig
 | `morph-ppt` | 本技能 | 電影感 Morph 動畫簡報.靜態簡報不適用 |
 | `morph-ppt-3d` | `morph-ppt`(先載 `morph-ppt` 再載本項) | 3D Morph:GLB 模型, 鏡頭運動, 景深.純 2D Morph 不適用 |
 
-已載入之規則跨回合持續有效.`.docx` 或 `.xlsx` 產出物改依 skill[role-operator-docx] / skill[role-operator-xlsx].
+已載入之規則跨回合持續有效.`.docx` 或 `.xlsx` 產出物改依 skill[role-operator-for-docx] / skill[role-operator-for-xlsx].

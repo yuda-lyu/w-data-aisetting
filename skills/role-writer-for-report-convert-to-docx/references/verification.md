@@ -73,7 +73,7 @@ if (nTab && out.表題 !== +nTab) console.log(`表題數 ${out.表題} ≠ 表�
 ## 4. 版面
 
 - 首欄不換行等欄寬設定：抽表格首欄之段落或儲存格屬性確認 nowrap 類設定存在，或人工開檔抽查一節。
-- 版面有疑義者以 Word 實排轉圖目視（skill[role-operator-docx] 之截圖會短暫啟動 Word，截圖期間不得同時轉檔）。
+- 版面有疑義者以 Word 實排轉圖目視（skill[role-operator-for-docx] 之截圖會短暫啟動 Word，截圖期間不得同時轉檔）。
 - **同一表內字級一致**：同一張表內有文字之 run，字級（`w:sz`）只應有 1 種。成因：Word 匯入 html 時，行內 `<code>` 不繼承所在儲存格之字級，其 run 無 `w:sz` 而沿用文件預設字級，與同表帶 `w:sz` 之文字並存；固定行高（`mso-line-height-rule:exactly`）之表格，較大之字會被裁切（底線被截；w-md2html README 之說明，非本技能實測）。第 2 節之文字節點核對與上列欄寬抽查都涵蓋不到，以技能內之腳本逐份掃：
 
   ```

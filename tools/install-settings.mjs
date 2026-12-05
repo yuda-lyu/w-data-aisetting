@@ -13,8 +13,14 @@ import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+//只認 --dry; 其他參數(如 --help、打錯之 --dryrun)一律只印用法、離開碼 2、不寫入不刪除(2026-12-05: 曾以 --help 查用法而實際寫入 settings.json)
+let unknownArgs = process.argv.slice(2).filter((a) => a !== '--dry')
+if (unknownArgs.length > 0) {
+    console.log(`[install-settings] 用法: node tools/install-settings.mjs [--dry](不認得之參數: ${unknownArgs.join(' ')};未執行任何寫入)`)
+    process.exit(2)
+}
 let dry = process.argv.includes('--dry')
-let root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+let root =path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 let fpTpl = path.join(root, 'settings_global.json')
 let fdHooksSrc = path.join(root, 'hooks')
 let fdClaude = path.join(os.homedir(), '.claude')

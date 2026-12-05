@@ -3,12 +3,12 @@ name: role-writer-for-report-convert-to-docx
 description: |
   以 w-md2docx（Windows 加 Microsoft Word，或連線其轉檔服務）把產線產出之 md 報告轉為 docx 之方法技能：md 端為轉檔所寫之語法（圖表自動編號與交叉引用、data-for 標記、留白、欄寬、空段落標記）、轉檔呼叫與選項（範本、keepCaption、toc 與其目錄樣式名稱須明確指定、開 toc 須用自備範本）、遠端轉檔服務、範本衛生（範本用專案自己的；不帶業主或他案業主之樣式與資訊；產線樣式改專案前綴之中性名稱且不與 Word 內建樣式之本地化名稱同名；清理步驟與改後三條判準）、執行紀律（Word 單一實例故一次轉一份、審稿者開著 docx 時不重產、殘留行程判定、舊版 .vbs 遭防毒隔離）、驗證（以實體檔與 document.xml 之文字節點核對，不憑回傳值）、產物管理、陷阱表與完成前勾選。
   觸發條件：要把 md 報告、手冊、審圖報告等轉為 docx；建立、修改、替換或清理 docx 範本；撰寫或修改轉檔程式（genDocx 類）；升級 w-md2docx；驗證產出之 docx；docx 之目錄、圖表編號、樣式名稱、圖片畫質有問題時——必先調用本技能，整篇入 context 逐項比對後才動工。
-  不適用：報告內容之撰寫（依 role-writer-for-report-final、role-writer-for-report-e2e-to-manual、role-writer-for-report）；讀取、檢查與直接修改既有 docx 而非經 md 轉檔者（依 role-operator-docx）。
+  不適用：報告內容之撰寫（依 role-writer-for-report-final、role-writer-for-report-e2e-to-manual、role-writer-for-report）；讀取、檢查與直接修改既有 docx 而非經 md 轉檔者（依 role-operator-for-docx）。
 ---
 
 # md 報告轉 docx 規範
 
-**定位**：報告之 md 由各報告類技能之產線產出，本技能只管「md → docx」這一段：md 端為轉檔所寫之語法、轉檔呼叫、範本、執行紀律、驗證與產物管理。專案已有轉檔模組與範本者沿用，不自造；專案未安裝轉檔套件、無範本，或既無 Word 也無可連線之轉檔服務者，不自行加裝，先問裁定者，或改依 skill[role-operator-docx] 另建 docx。
+**定位**：報告之 md 由各報告類技能之產線產出，本技能只管「md → docx」這一段：md 端為轉檔所寫之語法、轉檔呼叫、範本、執行紀律、驗證與產物管理。專案已有轉檔模組與範本者沿用，不自造；專案未安裝轉檔套件、無範本，或既無 Word 也無可連線之轉檔服務者，不自行加裝，先問裁定者，或改依 skill[role-operator-for-docx] 另建 docx。
 
 **版本前提**：本技能第 4～6 節所述 w-md2docx 之選項、預設值、行為與檔案位置已對 1.0.71 之 README 與原始碼核對（2026-11-30；含 `cvMdToDocx` 之回傳欄位、`toc`／`keepCaption`、內附 `temp.docx`、`rmApiServer`／`rmApiClient` 之預設與環境變數、PowerShell 驅動 Word；文中「1.0.29」「1.0.24」「≤1.0.23」為功能起訖版，已對版本庫之提交與該版 `package.json` 核對）；md 端語法（references/md-syntax.md）所依之 w-md2html 版本另列於該檔；專案安裝版本以 `node_modules/w-md2docx/package.json` 為準，版本不同時以該版套件說明（README、`docs`）為準，並把差異記入專案要點。
 
@@ -34,7 +34,7 @@ description: |
 | skill[role-writer-for-report-e2e-to-manual] | 操作手冊之內容、parseSpec、genMd 檢核與手冊專屬之 md 層與 docx 層判準（表題數＝節數等）；genDocx 與 docx 層核對之通用作法依本技能 |
 | skill[role-coder-for-test-e2e] | 審圖報告（圖文對照之 md→docx，非交付）之內容；轉檔與核對依本技能 |
 | skill[role-writer-for-report] | 服務建議書之內容；若以 md 產線轉 docx，轉檔一段依本技能 |
-| skill[role-operator-docx] | 讀取、檢查、直接修改 docx（含範本清理所用之 officecli） |
+| skill[role-operator-for-docx] | 讀取、檢查、直接修改 docx（含範本清理所用之 officecli） |
 | skill[role-writer-for-validate] | 報告內容之檢測與完成判準；本技能只驗轉檔產物 |
 
 ## 3. 動工前盤查（缺一不可）

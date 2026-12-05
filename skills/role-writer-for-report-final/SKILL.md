@@ -68,7 +68,7 @@ description: |
 | skill[role-writer-for-report-e2e-to-manual] | 操作手冊本體；本技能只取其圖與章節作為亮點來源與附錄段之全集 |
 | skill[role-coder-for-spec]、skill[role-coder-for-test-e2e] | 手冊沒有該功能之圖時，回頭補規格與標準圖 |
 | skill[role-writer-for-report-convert-to-docx] | md 轉 docx 之產線、圖表語法、轉檔呼叫、範本與 docx 驗證走該技能；專案已有產線者沿用 |
-| skill[role-operator-docx] | 讀取、檢查與修改既有 docx 走該技能；專案無 md 轉 docx 之產線，或無範本與轉檔套件者，先問裁定者，或依該技能另建 docx |
+| skill[role-operator-for-docx] | 讀取、檢查與修改既有 docx 走該技能；專案無 md 轉 docx 之產線，或無範本與轉檔套件者，先問裁定者，或依該技能另建 docx |
 
 自有套件之問題依全域設定之通報管道，不在專案端繞道。
 
