@@ -294,7 +294,7 @@ fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 |---|---|---|---|
 | ③CLI 自身內層逾時 | — | `codex exec` **旗標表上沒有**此類旗標 | 不適用（只有 agy 有 `--print-timeout`）；惟 Codex 支援任意 `-c <key=value>` 設定覆寫，是否存在逾時類設定鍵未查證 |
 
-**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }`，K＝遞補鏈之組數）；`budgetMs`、`minAttemptMs`、`shouldStop` 三列選項說明見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。以下為本家特有之選項列：
+**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 + 600_000 }`，K＝遞補鏈之組數）（`budgetMs` 須**大於** `minAttemptMs`：恰等於時進門前之任何耗時都使首次嘗試即 `budget-out`、一次都不派，故加 10 分鐘餘裕；w-dispatch-ai 1.0.143 README 第 121 條⑦）；`budgetMs`、`minAttemptMs`、`shouldStop` 三列選項說明見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。以下為本家特有之選項列：
 
 | 選項 | 預設 | 實際行為與陷阱 |
 |---|---|---|

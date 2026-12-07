@@ -179,6 +179,7 @@ await wda.dispatchOpencode(prompt, {
 
 - **provider 分流**：同一把工作區金鑰（前綴 `oc_sk_`）對應兩個 provider：model `opencode/<id>`（provider `opencode`）走免費池或按量餘額，model `opencode-go/<id>`（provider `opencode-go`）走 Go 額度。條目即 `provider: 'opencode-go'` ＋ `model: 'opencode-go/<id>'`，轉接器以 `provider` 為鍵注入 `OPENCODE_AUTH_CONTENT`，**轉接器本身不必改**；key／provider／model 仍須同一組。付費或 Go 專屬 id 誤用 `opencode/` 前綴會回 `Model access is disabled`（提出端自述）。
 - **金鑰變數是 `OPENCODE_GO_KEYS`，不沿用 `OPENCODE_KEYS`，且不匿名**：Go 訂閱綁工作區。本機同一份 `OPENCODE_KEYS` 的兩把金鑰，第 1 把已訂閱、第 2 把未訂閱；未訂閱的金鑰打 Go 模型（連當時免費期的 `beam-free` 也一樣；該條目已於 1.0.134 移除）要 **77.2s** 後才以 `An active OpenCode Go subscription is required to use Go models.` 失敗（`errorType: 'exec'`，1 次實測），沿用會讓全取遞補對每把未訂閱的金鑰空耗約 77 秒。所以 `.env` 的 `OPENCODE_GO_KEYS` **只放已訂閱 Go 的金鑰**；缺變數時 7 條自動列入 `skipped`（opt-in，不影響既有使用端；未設 `OPENCODE_GO_KEYS` 者內建 providers 為 32 條），有設時全取遞補鏈多 7 條（建議仍以 `pick` 自選）。查某把金鑰是否已訂閱：`opencodeGoUsage({ key })`（見「額度查詢」）。
+- **多把 Go 金鑰之嘗試順序（w-dispatch-ai 1.0.143 起，`goKeyOrder`）**：有 2 把以上金鑰之 `ocgo:` 條目，預設（`goKeyOrder: 'monthlyReset'`）嘗試前先查各把用量，依 `usage.monthly.resetsAt` **由早到晚**排序（月額度較早重置者先用；查不到者排後、並列保持給定順序），排序結果即嘗試順序、不再游標輪轉；要維持 `.env` 之給定順序者給 `goKeyOrder: 'given'`。`dispatchAiFallback` 之 `opt` 與條目層皆可給（條目優先），`createAiCaller` 原樣轉傳；`quotaGate: false`、只有 1 把、非 Go 條目不查不排。故 `.env` 之金鑰順序不必人工依重置日調整。
 
 | 條目 id（`ocgo:opencode-go/…`） | 自帶 variant | 資料政策（官方〈Privacy〉） | 實測狀態（2026-11-03，opencode 1.19.5；2026-11-30 以已訂閱且未到頂之金鑰重驗，opencode 1.19.6） |
 |---|---|---|---|
@@ -572,7 +573,7 @@ fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 
 **單次派工還會乘上去的（opencode 補充）**：不重試、立即中止之確定性失敗中，`ENOENT` 之「npm shim 的入口檔缺失」即 opencode 經 npm 全域安裝、套件被部分移除時之情形。`timeoutMs` 為每次嘗試之上限、`maxRetries` 與 `TIMEOUT` 之重試、其餘確定性失敗等通則見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。
 
-**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }`，K＝遞補鏈之組數）；`budgetMs`、`minAttemptMs`、`shouldStop` 三列選項說明見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。以下為本家特有之選項列：
+**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 + 600_000 }`，K＝遞補鏈之組數）（`budgetMs` 須**大於** `minAttemptMs`：恰等於時進門前之任何耗時都使首次嘗試即 `budget-out`、一次都不派，故加 10 分鐘餘裕；w-dispatch-ai 1.0.143 README 第 121 條⑦）；`budgetMs`、`minAttemptMs`、`shouldStop` 三列選項說明見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。以下為本家特有之選項列：
 
 | 選項 | 預設 | 實際行為與陷阱 |
 |---|---|---|

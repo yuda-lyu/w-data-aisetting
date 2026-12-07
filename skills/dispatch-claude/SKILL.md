@@ -253,7 +253,7 @@ fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 
 `--max-budget-usd` 是**花費**上限不是時間上限，達標會直接停工，不可拿來當逾時用。
 
-**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }`，K＝遞補鏈之組數）；`budgetMs`、`minAttemptMs`、`shouldStop` 三列選項說明見 [dispatch-common.md〈逾時分層〉](references/dispatch-common.md)。以下為本家特有之選項列：
+**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 + 600_000 }`，K＝遞補鏈之組數）（`budgetMs` 須**大於** `minAttemptMs`：恰等於時進門前之任何耗時都使首次嘗試即 `budget-out`、一次都不派，故加 10 分鐘餘裕；w-dispatch-ai 1.0.143 README 第 121 條⑦）；`budgetMs`、`minAttemptMs`、`shouldStop` 三列選項說明見 [dispatch-common.md〈逾時分層〉](references/dispatch-common.md)。以下為本家特有之選項列：
 
 | 選項 | 預設 | 實際行為與陷阱 |
 |---|---|---|

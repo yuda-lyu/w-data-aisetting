@@ -175,7 +175,7 @@ fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 | 層 | 誰在殺 | 預設 | 正式派工怎麼設 |
 |---|---|---|---|
 | ③agy 自身 `--print-timeout` | agy 自己結束，以 exit 0 交回部分輸出 | `0s`（等到完成；agy 1.4.0 與 1.4.2 之 `--help` 皆載明） | 由 `timeoutMs` 推導為 `timeoutMs + 30 秒`（給 4 小時即 14430 秒），比②晚到、只在外層強殺失效時兜底；**不要另給比 `timeoutMs` 小的 `printTimeout`**——那會讓它先到，把慢回合變成 `ok: true` 的截斷輸出 |
-| ④單一名額之遞補鏈 `budgetMs` | 預算用盡即停止遞補 | `null`（不限） | 要嘛不給，要嘛 ≥ `鏈組數 K × 14_400_000`；給小了會把第②③層一起壓下去 |
+| ④單一名額之遞補鏈 `budgetMs` | 預算用盡即停止遞補 | `null`（不限） | 要嘛不給，要嘛 ≥ `鏈組數 K × 14_400_000 ＋ 600_000`（須大於 `minAttemptMs`，恰等於時首次即 `budget-out`）；給小了會把第②③層一起壓下去 |
 
 **第③層刻意比第②層晚 30 秒到期（1.0.50 起）**：外層先砍，結果是 `TIMEOUT` 失敗（`errorType: 'timeout'`），遞補鏈才能整組跳過、記冷卻；agy 自己的計時只在外層強殺失效時兜底。**推導不再另行封頂（1.0.92 起）**：`timeoutMs` 本身須為 1～2147483647 之整數（計時器上限，與 `wsemi` `execCli` 之判定相同），超過上限、`Infinity`、`'0x10'` 等無效值視為未給而用預設 300000（**不是夾至上限**：超過上限者推導得 `330s`），故推導值最大 2147513 秒（`timeoutMs` 恰為 2147483647 時），不會超出 agy 可解析之 Go duration 範圍（超出者 agy 回 `invalid duration`、離開碼 2）；`budgetMs` 把 `timeoutMs` 壓得再小，推導出的 `printTimeout` 也一樣晚 30 秒，不會反轉。**1.0.49 以前恰好相反**（推導為 `max(30, timeoutMs 秒數 − 30)`，內層先到）：自然耗時超過那個截止點的回合一律被當成 `ok: true` 的截斷輸出，連超過 `timeoutMs` 者亦然——舊筆記、舊腳本裡的「14370 秒」「內層先到、30 秒下限」都已不成立。
 
@@ -185,7 +185,7 @@ fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 
 **單次派工還會乘上去的（agy 補充）**：**`printTimeout` 於呼叫前依 `timeoutMs` 推導一次，重試沿用同一組旗標，故不會累加、也不會逐次重算**。`timeoutMs` 為每次嘗試之上限、`maxRetries` 與 `TIMEOUT` 之重試、確定性失敗不重試等通則見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。
 
-**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }`，K＝遞補鏈之組數）；`minAttemptMs`、`shouldStop` 二列選項說明見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。以下為本家特有之選項列（`budgetMs` 列因含 `printTimeout` 附註而留在本家）：
+**走遞補鏈或工作流時，`timeoutMs`、`minAttemptMs`、`budgetMs` 三個值必須成套設，缺一即壞**（`{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 + 600_000 }`，K＝遞補鏈之組數）（`budgetMs` 須**大於** `minAttemptMs`：恰等於時進門前之任何耗時都使首次嘗試即 `budget-out`、一次都不派，故加 10 分鐘餘裕；w-dispatch-ai 1.0.143 README 第 121 條⑦）；`minAttemptMs`、`shouldStop` 二列選項說明見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。以下為本家特有之選項列（`budgetMs` 列因含 `printTimeout` 附註而留在本家）：
 
 | 選項 | 預設 | 實際行為與陷阱 |
 |---|---|---|

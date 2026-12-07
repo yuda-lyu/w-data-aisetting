@@ -93,7 +93,7 @@ Claude Code 對每一種工具呼叫都有時限，到期即終止整個行程�
 | ①呼叫端（Claude Code 的工具呼叫時限） | harness 終止整個行程 | 見〈為何不能在工具呼叫裡直接等〉之表，最長 2 小時 | 派工照〈執行步驟〉detached 執行，此層即不作用；只有等待受它約束，所以等待要分段 |
 | ②轉接器 `timeoutMs`（單次嘗試） | 逾時終止程序樹 | 300000 | `14_400_000`（須為 1～2147483647 之整數或其十進位數字字串；其餘〔0、負數、小數、超過 2147483647、`Infinity`、`'0x10'`、包裝物件〕視為未給而用預設 300000，不夾上限、不報錯，1.0.92 起；`14_400_000` 在範圍內） |
 | ③CLI 自身內層逾時 | （各家不同） | （各家不同） | 見各家 SKILL.md〈逾時分層〉之第③層列：claude、codex、opencode 之 CLI 皆**沒有**此類旗標，agy 有 `--print-timeout` |
-| ④單一名額之遞補鏈 `budgetMs` | 預算用盡即停止遞補 | `null`（不限） | 要嘛不給，要嘛 ≥ `鏈組數 K × 14_400_000`；給小了會把第②層壓下去（agy 另含第③層，見其 SKILL.md） |
+| ④單一名額之遞補鏈 `budgetMs` | 預算用盡即停止遞補 | `null`（不限） | 要嘛不給，要嘛 ≥ `鏈組數 K × 14_400_000 ＋ 600_000`（須大於 `minAttemptMs`，恰等於時首次即 `budget-out`）；給小了會把第②層壓下去（agy 另含第③層，見其 SKILL.md） |
 | ⑤工作流總時長 | 無獨立參數，由結構推導 | 無（刻意） | `runRolePipeline` 最壞 ≈ M×K×`timeoutMs`。K=4、M=3 配 4 小時就是 **48 小時**——先算再決定要不要拆階段 |
 
 **最常見的假象**：`timeoutMs` 明明給了 4 小時，派工卻在 2 分鐘、10 分鐘、30 分鐘或 2 小時整斷掉——全是第①層砍的：派工掛在前景，或掛在 `run_in_background` 上（沒給 `timeout` 是 30 分鐘，給滿也只有 2 小時）。**只改 `timeoutMs` 沒用，派工一定要照〈執行步驟〉detached 執行**。
@@ -103,7 +103,7 @@ Claude Code 對每一種工具呼叫都有時限，到期即終止整個行程�
 **走遞補鏈或工作流時，三個值必須成套設，缺一即壞**（以下皆為 `w-dispatch-ai/src/dispatchAiFallback.mjs` 之實際行為）：
 
 ```javascript
-{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 }  // K＝遞補鏈之組數
+{ timeoutMs: 14_400_000, minAttemptMs: 14_400_000, budgetMs: K * 14_400_000 + 600_000 }  // K＝遞補鏈之組數；＋600_000 為餘裕：budgetMs 須大於 minAttemptMs(w-dispatch-ai 1.0.143 README 第 121 條⑦)
 ```
 
 選項表（`budgetMs`、`minAttemptMs`、`shouldStop` 三列四家相同〔agy 之 `budgetMs` 列另有附註，見其 SKILL.md〕；`cooldownMs`、`coolDetect`、`spawnGate`、`quotaGate` 因各家不同，列在各家 SKILL.md 本節）：
