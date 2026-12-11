@@ -53,7 +53,7 @@ const mupdf = await import(pathToFileURL(req.resolve('mupdf')).href)   // 純 ES
 
 - **不要用絕對路徑 `require` 套件資料夾**（如 `require('<技能根>/node_modules/xxx')`）。只用 `exports` 指定進入點、沒有 `main` 的套件會找不到模組；以技能根的 `package.json` 建立 `createRequire` 再用套件名稱載入，才會套用 `exports`。
 - **`mupdf` 不能 `require`**：它是純 ESM 並在載入時以 top-level await 初始化 WASM，只能用 `import()` 載入 `req.resolve('mupdf')` 解析出的檔案。
-- **`unpdf` 2.x 為純 ESM、須 Node ≥ 24**（`engines`）：無 top-level await，故 Node 24 之 `require(esm)` 下 `req('unpdf')` 照常可用（2026-11-29 以 2.2.1 實測）；Node 版本較舊之機器先升 Node。其 `package.json` 不在 `exports` 內，查版本改讀 `<技能根>/node_modules/unpdf/package.json`。
+- **`unpdf` 2.x 為純 ESM，以 Node ≥ 24 使用**（2.2.2 以前由 `engines` 宣告；2.2.3 起上游移除該欄位，安裝時不再提示，但本技能之載入法依賴 Node 24 之 `require(esm)`）：無 top-level await，故 Node 24 之 `require(esm)` 下 `req('unpdf')` 照常可用（2026-11-29 以 2.2.1 實測）；Node 版本較舊之機器先升 Node。其 `package.json` 不在 `exports` 內，查版本改讀 `<技能根>/node_modules/unpdf/package.json`。
 - **`fontkit` 3.x 亦為純 ESM**：Node 22 起之 `require(esm)` 下 `req('fontkit')` 照常可用，§4.3 之 `{ ...fontkit, create }` 寫法不變（2026-11-30 以 3.0.0 實測，細節見 [references/pdf-measurements.md](references/pdf-measurements.md)〈一〉）。查版本同樣讀 `<技能根>/node_modules/fontkit/package.json`。
 
 ## 2. 工具分工
