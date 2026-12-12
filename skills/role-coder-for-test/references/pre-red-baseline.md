@@ -24,6 +24,19 @@
 
 無論用哪一法:複本建好後以雜湊或逐檔比對**回驗**,不憑指令名稱推定其位元組.
 
+**法 2 之簡捷版**:`git -c core.autocrlf=false archive`.實測(git 2.53;夾具庫 `core.autocrlf=true`、無換行屬性,一個 LF 檔與一個 CRLF 檔皆已入庫,HEAD 之 blob 無 CR;另於本技能庫之一個 HEAD 檔〔`core.autocrlf=true`,工作樹為 LF〕同樣觀察):無此旗標之 `git archive` 把檔輸出為 CRLF,加旗標後輸出為 LF(索引內之位元組).上段另一次觀察為輸出 LF,有 `.gitattributes` 之 `* text=auto eol=lf` 時即如此(夾具實測無旗標亦輸出 LF),故方向取決於設定,以回驗為準.加旗標之輸出為 blob 之位元組(`autocrlf=false` 之庫,blob 內之 CR 亦保留),屬「HEAD 之內容」;未測 `eol=crlf` 屬性;它不等於工作樹之原位元組(工作樹為 CRLF 之檔即不同,要工作樹現況用法 1);另可於比對前把兩側之 `\r` 正規化,但換行本身是被驗對象時不可用.
+
+**`git apply` 之往返亦會改換行**(與上同源;§3 之差異還原若改用 `git apply` 亦屬此類;§2 法 3 與 §3 用 `patch -R`,本節未測其換行行為):以 `git diff` 存差異、`git apply -R` 還原、再 `git apply` 套回,`git apply` 寫入工作樹時依換行設定轉換,**整檔**換行因而改變,而 `git diff` 看不出(實測 `git diff`、`git diff --stat` 於 `apply -R` 後為空).本庫實測(git 2.53、Node v24.22.1;每種設定各一個 LF 檔與一個 CRLF 檔,工作樹內皆為原換行,往返前後逐檔計 CRLF／LF 行數):
+
+| 設定 | 往返後 |
+|---|---|
+| `core.autocrlf=true` | LF 檔 4 行全變 CRLF;CRLF 檔不變 |
+| `core.autocrlf=input` | CRLF 檔 4 行全變 LF;LF 檔不變 |
+| `core.autocrlf=true` 加 `.gitattributes` 之 `* text=auto eol=lf` | CRLF 檔全變 LF;LF 檔不變 |
+| `core.autocrlf=false` | 皆不變 |
+
+以 `git -c core.autocrlf=false apply -R` 當緩解**不可行**:`autocrlf=true`、`input` 下產生之差異為 LF,與工作樹之 CRLF 不符,差異含 CRLF 檔時失敗(`error: patch failed: crlf.txt:1`,離開碼 1);有 `* text=auto eol=lf` 屬性時雖不失敗(離開碼 0),CRLF 檔仍被改為 LF.作法:往返**前**先以法 1 快照受影響之檔;事後逐檔以位元組(或雜湊)與快照比對,不符者自快照逐位覆回(不再經 `git apply`);往返之結果以 CRLF／LF 行數核對,不憑 `git diff`.
+
 ## 3. 接續輪:取「前一輪凍結之碼」
 
 情形:工作樹已含前一輪之成果(未提交)與本輪之改動,要以前一輪結束時之碼作修前基準.此時 `git archive HEAD`(或 §2 法 2)取得者**缺前一輪全部成果**,以之作修前基準,修前紅會夾雜前一輪之差異.
