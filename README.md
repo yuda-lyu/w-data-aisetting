@@ -49,7 +49,7 @@ hook 門檻可於各機以 `~/.claude/hooks/transcript-size-warn.json`(`{ "warnM
 3. 第 3 字為 `for`;
 4. 第 4 字之後為技能之用途、領域或類別(如 `role-coder-for-test-e2e`、`role-handler-for-command-windows`).
 
-例外:`dispatch-*`(派工給外部 AI CLI)、`fetch-*`(抓取網頁或字幕)與 `update-pks`.`check-skills.mjs` 之〔命名〕檢查不合者報錯.
+例外:`dispatch-*`(派工給外部 AI CLI)、`fetch-*`(抓取網頁或字幕)、`manage-*`(管理本機 AI CLI 之登入帳號;使用者 2026-12-13 指名 `manage-claude`)與 `update-pks`.`check-skills.mjs` 之〔命名〕檢查不合者報錯.
 
 **改名之作法**:①資料夾、`SKILL.md` 之 `name`、全部引用(全域設定、技能內 `skill[名]`、連結路徑、`check-skills.mjs` 之設定)一次改齊;②於 `tools/renamed-skills.json` 之 `renamed` 加「舊名 → 新名」(家族萬用字之舊前綴加入 `retiredPrefixes`);③`check-skills.mjs` 錯誤 0;④各台執行 `sync.bat` 後,舊名資料夾由 `install-settings.mjs` 刪除.專案與套件之文件引用舊名者,由各自之主責依此對照改寫(日期歸檔之舊紀錄不改).
 

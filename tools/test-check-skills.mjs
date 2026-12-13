@@ -389,11 +389,11 @@ check('[R] sync.bat 含 LF 仍為 error(須全為 CRLF)', r.code === 1 && has(r.
 //====== [命名] 技能名之規則 ======
 //合規與例外者不報;違規者各報一條(訊息含資料夾名與「不合命名規則」);第 2 字 er 或 or 結尾皆合規(使用者 2026-12-05 裁示 role-operator-for-*)
 let skillFiles = (...names) => Object.fromEntries(names.map((nm) => [`skills/${nm}/SKILL.md`, plainMd(nm)]))
-r = run(mkRepo('m-ok', skillFiles('role-maker-for-a-b', 'role-reviewer-for-a1', 'role-editor-for-x', 'dispatch-foo-bar', 'fetch-web', 'update-pks')))
-check('[M1] 合規(role-<er 或 or>-for-<用途>,含夾具之 role-operator-for-*)與例外(dispatch-*、fetch-*、update-pks)皆不報', r.code === 0 && r.nErr === 0, r.out)
-let mBad = ['role-make-for-x', 'role-er-for-x', 'role-or-for-x', 'role-operat-for-x', 'role-maker-x', 'role-maker-for', 'maker-for-x', 'convert-x', 'update-pks-x', 'dispatch', 'role-operator-doc']
+r = run(mkRepo('m-ok', skillFiles('role-maker-for-a-b', 'role-reviewer-for-a1', 'role-editor-for-x', 'dispatch-foo-bar', 'fetch-web', 'manage-claude', 'update-pks')))
+check('[M1] 合規(role-<er 或 or>-for-<用途>,含夾具之 role-operator-for-*)與例外(dispatch-*、fetch-*、manage-*、update-pks)皆不報', r.code === 0 && r.nErr === 0, r.out)
+let mBad = ['role-make-for-x', 'role-er-for-x', 'role-or-for-x', 'role-operat-for-x', 'role-maker-x', 'role-maker-for', 'maker-for-x', 'convert-x', 'update-pks-x', 'dispatch', 'manage', 'role-operator-doc']
 r = run(mkRepo('m-bad', skillFiles(...mBad)))
-check('[M2] 違規者各報一條: 第 2 字非 er／or 結尾或只有 er／or、缺 for(含 role-operator-doc 舊式)、for 後無用途、非 role 開頭、update-pks 加字尾、dispatch 無用途', r.code === 1 && r.nErr === mBad.length && mBad.every((s) => has(r.errors, `skills/${s}:`, `技能名「${s}」不合命名規則`)), r.out)
+check('[M2] 違規者各報一條: 第 2 字非 er／or 結尾或只有 er／or、缺 for(含 role-operator-doc 舊式)、for 後無用途、非 role 開頭、update-pks 加字尾、dispatch 與 manage 無用途', r.code === 1 && r.nErr === mBad.length && mBad.every((s) => has(r.errors, `skills/${s}:`, `技能名「${s}」不合命名規則`)), r.out)
 
 //====== [舊名] tools/renamed-skills.json ======
 let RN = JSON.stringify({ renamed: { 'old-skill': 'role-maker-for-new' }, retiredPrefixes: { 'old-fam-': 'role-maker-for-fam-' } })
