@@ -330,6 +330,8 @@ await wda.dispatchCodex(prompt, {
 
 ## 轉接器契約（w-dispatch-ai 1.0.110）
 
+**頂層 `opt` 之形狀（1.0.155 起）**：`undefined`／`null` 為未給；給了而非一般物件（字串、數字、布林、陣列、類別實例、`Object.create` 之物件、`Map`）即以 `params` 拒絕（`ok: false`、不起子程序、訊息不回顯值）；只讀 `opt` 之自有屬性（原型鏈上之鍵不被讀到）、每鍵一次，讀取拋錯之 getter 亦回 `params`。各鍵之值檢查不變（下段）。`dispatchAi`、`dispatchAiFallback`、`createAiCaller`、`dispatchAiWkf` 與 `getQuotaCodex` 之頂層 `opt` 同此。改前行為見 [references/codex-check-history.md](references/codex-check-history.md)〈頂層 opt 之形狀（1.0.155）〉。
+
 **給了而無效之處置（1.0.109 起，勿再依賴「無效即退回預設」）**：影響安全之純量 opt（`exe`、`cwd`、`sandbox`、`env`、`cleanCodexRefs`）**給了而無效（含 `''`）即以 `params` 拒絕**（`ok: false`、`attempts: 0`、不起子程序、訊息不回顯值）；`undefined`／`null` 才視為未給。`timeoutMs`、`maxRetries` 等量級／次數類則**視為未給而用預設**（不報錯）。要用預設就**不給該欄**。無效值被悄悄退回預設之改前後果例：`sandbox` 要求 `read-only` 之意圖寫錯型別時被放寬成可寫之 `workspace-write`；`cwd` 退回目前目錄而在別的目錄動手；`exe` 退回 PATH 上之 `codex`；`model` 整段 `-m` 旗標不出現而改用 Codex CLI 自己決定之預設模型，計費隨之改變；非物件之 `env` 視為未給而令子程序繼承 `process.env`，`env` 變數之值則被 Node 轉成字面字串 `'null'`／`'123'` 交給子程序（各項改前行為逐列見 [references/codex-check-history.md](references/codex-check-history.md)〈轉接器契約內之改前行為括注（自 SKILL.md 搬移，2026-11-30）〉）。
 
 **1.0.110 起再加兩類，同樣回 `params`、`attempts: 0`、不起子程序**：①影響計費之 `model` 給了而非原始非空字串（數字、物件、包裝物件等）；**`model: ''` 與未給（`undefined`／`null`）照舊不帶旗標**（`''` 是文件載明之預設）。②`env` 各變數之值須為字串——`undefined` 合法（代表移除該變數，可遮蔽繼承值）、`''` 合法；`null`、數字、布林、物件、陣列、包裝物件、函數、`Symbol`、`BigInt` 回 `params`（訊息只寫不合規個數與首個之 `typeof`，不含值與變數名），**要移除變數就給 `undefined`，不要給 `null`**；於派工前之 git 基準列舉之前即判。**仍維持「給了無效視為未給」者**：`maxRetries`、`timeoutMs`、`retryDelayMs`、`extraArgs`、`spawnGate` 等不改變計費之 opt。

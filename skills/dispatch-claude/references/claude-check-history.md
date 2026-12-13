@@ -129,3 +129,7 @@
 | dispatch-common.md〈逾時分層〉「單次派工還會乘上去的」段，`maxRetries` 句 | 修前 `Infinity` 會令驗證不過者近乎無限重試 |
 | dispatch-common.md〈逾時分層〉選項表 `minAttemptMs` 列 | 修前呼叫端之物件優先 |
 | 同表 `shouldStop` 列 | 修前呼叫端給了則遞補層之中止請求不能中止守門等待 |
+
+### 頂層 opt 之形狀（1.0.155）
+
+2026-12-14 起（w-dispatch-ai 1.0.155；依套件 README 第 127 條與帳本 R-OWNOPT-1，本技能未自行實跑）：各派工入口之頂層 `opt` 只讀自有屬性、給了而非一般物件即回 `params`。修前：原始值（字串、數字、布林）與陣列視為 `{}` 而改用預設帳號／端點（不報錯）；以 lodash `get` 讀，會讀到原型鏈上之鍵（如 `Object.create({ key })` 之 `key`）；轉傳之鍵（`onStdout` 等）之 getter 拋錯使 async 函數 reject。

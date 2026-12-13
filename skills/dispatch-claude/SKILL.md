@@ -285,6 +285,8 @@ await wda.dispatchClaude(prompt, {
 
 ## 轉接器契約（w-dispatch-ai 1.0.110）
 
+**頂層 `opt` 之形狀（1.0.155 起）**：`undefined`／`null` 為未給；給了而非一般物件（字串、數字、布林、陣列、類別實例、`Object.create` 之物件、`Map`）即以 `params` 拒絕（`ok: false`、不起子程序、訊息不回顯值）；只讀 `opt` 之自有屬性（原型鏈上之鍵不被讀到）、每鍵一次，讀取拋錯之 getter 亦回 `params`。各鍵之值檢查不變（下段）。`dispatchAi`、`dispatchAiFallback`、`createAiCaller`、`dispatchAiWkf` 與 `getQuotaClaude` 之頂層 `opt` 同此。改前行為見 [references/claude-check-history.md](references/claude-check-history.md)〈頂層 opt 之形狀（1.0.155）〉。
+
 **給了而無效之處置（1.0.109 起，勿再依賴「無效即退回預設」）**：影響安全或計費之純量 opt（`exe`、`cwd`、`skipPermissions`、`env`、`key`）**給了而無效（含 `''`）即以 `params` 拒絕**（`ok: false`、`attempts: 0`、不起子程序、訊息不回顯值）；`undefined`／`null` 才視為未給。`timeoutMs`、`maxRetries` 等量級／次數類則**視為未給而用預設**（不報錯）。要用預設就**不給該欄**（傳 `undefined`／`null`）。改前給了而無效之值不被拒絕而悄悄退回預設或另行處置，後果例：給了非布林之 `skipPermissions` 退回 `true` 而悄悄關掉權限閘門、`cwd` 退回目前目錄而在別的目錄動手、`model` 整段旗標不出現而改用 CLI 預設模型致計費改變、`fetch` 非函數改走全域 `fetch` 而發出真實請求、`pick` 非陣列視同未給而全取含付費條目、`maxRetries` 給 `Infinity` 令驗證不過者近乎無限重試；各項改前行為逐列見 [references/claude-check-history.md](references/claude-check-history.md)〈轉接器契約各列之改前行為〉。
 
 **1.0.110 起再加三類，同樣回 `params`、`attempts: 0`、不起子程序（見下表各列）**：①影響計費之 `model`（給了而非原始非空字串）、`crossCheck`（給了而非布林）、`fetch`（交叉確認用，給了而非函數）；**`model: ''` 與未給照舊不帶旗標**（`''` 是文件載明之預設）；②`env` 各變數之值須為字串——`undefined` 合法（代表移除該變數，可遮蔽繼承值）、`''` 合法；`null`、數字、布林、物件、陣列、包裝物件、函數、`Symbol`、`BigInt` 回 `params`（訊息只寫不合規個數與首個之 `typeof`，不含值與變數名），**要移除變數就給 `undefined`，不要給 `null`**；`key` 模式亦同。③REST 與條目展開之同類收嚴見下表後兩段。**仍維持「給了無效視為未給」者**（不改變計費）：`maxRetries`、`timeoutMs`、`retryDelayMs`、`extraArgs`、`spawnGate`、`crossCheckModel`、`crossCheckBaseURL`，REST 之 `system`、`headers` 等；各 REST 轉接器之 `model` 本為必填、本就以 `params` 拒絕。
