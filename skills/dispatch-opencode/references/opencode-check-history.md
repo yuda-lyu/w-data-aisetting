@@ -1,6 +1,6 @@
 # dispatch-opencode：逐版沿革與歷次查核對照表（自 SKILL.md 移入）
 
-本檔收 SKILL.md 開頭段之逐版括注與條目增刪沿革、〈安裝檢查〉各次對照表與實測紀錄（2026-11-30 及更早，與其後 2026-12-01、12-02、12-10、12-13〔1.0.153、1.0.154〕各節；各節標題之日期與版號為其查核日與對照版）、〈條目表〉與〈OpenCode Go〉之條數逐版變遷句、〈轉接器契約〉等處給了無效值之改前括注（原文逐字自 SKILL.md 搬移，未刪改；其中「全表 N 條」「opencode N 條」「`oc:` N 條」「`WDispatchAi` N 個鍵」「`ocgo:` 9 條」等為查核當日之狀態，不代表現況）。SKILL.md 只留現行行為；各條目標題之括注為搬移來源與日期。
+本檔收 SKILL.md 開頭段之逐版括注與條目增刪沿革、〈安裝檢查〉各次對照表與實測紀錄（2026-11-30 及更早，與其後 2026-12-01、12-02、12-10、12-13〔1.0.153、1.0.154〕、12-14〔1.0.157〕各節；各節標題之日期與版號為其查核日與對照版）、〈條目表〉與〈OpenCode Go〉之條數逐版變遷句、〈轉接器契約〉等處給了無效值之改前括注（原文逐字自 SKILL.md 搬移，未刪改；其中「全表 N 條」「opencode N 條」「`oc:` N 條」「`WDispatchAi` N 個鍵」「`ocgo:` 9 條」等為查核當日之狀態，不代表現況）。SKILL.md 只留現行行為；各條目標題之括注為搬移來源與日期。
 
 ### 〈OpenCode Go〉`deepseek-v4.1-flash` 計價段之重複敘述（同一規則 Go 表該列已有；自 SKILL.md〈OpenCode Go〉搬移，2026-11-30）
 
@@ -17,6 +17,21 @@
 ### 開頭段之逐版括注與條目增刪沿革（自 SKILL.md 開頭段搬移，2026-11-30）
 
 **本技能對照 1.0.127**（以下括號內各項所標版號為各項查核當時之版本；**1.0.127 之內建條目表為 43 條（1.0.112 為 36 條）：`oc:` 11 條、`ocgo:` 10 條、opencode 條目共 21 條**——`oc:opencode/*` 8 → 10（新增殿後之 `iceman-free`、`seaglass-alpha-free`，官方〈Privacy〉載明免費期間資料保留並用於改進模型，僅最小實測；`tidepool-alpha-free` 實跑回 `Model is unavailable` 而不收）、`ocgo:` 8 → 10（新增 `hungerg-free`、`hy4-flash-free`），其餘條目之 id、欄位與相對次序不變，另增 agy 2 條、codex 1 條，見「條目表」「OpenCode Go」與〈安裝檢查〉2026-11-30 對照；2026-11-30 以 opencode 1.19.6 經套件派工函數實跑；`dispatchOpencode()` 之固定參數與自用鍵之逐版核對止於 1.0.110，1.0.114 起有金鑰時輸出遮蔽〔見〈逾時分層〉〕；1.0.112 新增內建條目 `oc:opencode/hy4-flash-free`〔全表 35 → 36 條、`oc:` 8 → 9 條、`oc:opencode/*` 7 → 8 條；官方載明供應商零保留、不以資料訓練〕，並**當時未收** `tidepool-alpha-free` 與 `iceman-free`〔官方〈Privacy〉載明免費期間資料保留並用於改進模型；`pick` 指名者落入 `missing`；其後 `iceman-free` 已收錄、`tidepool-alpha-free` 仍不收，見上〕，`dispatchOpencode()` 本身自 1.0.110 起無改變、1.0.111 對本轉接器無使用端改變，見「條目表」與〈安裝檢查〉2026-11-24（1.0.112）對照；1.0.110 另再收嚴給了無效值之處置：影響計費之 `model`、`outputTokenMax`、`config` 與 `env` 各變數之值給了而無效即回 `params`（`attempts: 0`、不起子程序），條目展開之 `exes` 各值、`env` 值、`pick`、`patch`（含逐 id 之值）、`catalogue` 給了而無效即同步 throw，見〈展開後的後處理：`exes` 與 `patch`〉、〈轉接器契約〉與〈安裝檢查〉2026-11-23（1.0.110）對照；1.0.109 另改變給了無效值之處置〔`useStoredAuth`、`provider`、`exe`、`cwd`、`env`、`maxRetries` 等〕並新增 `ask` 被拒之專用判別 `errorType: 'denied'` 與選項 `continueLoopOnDeny`，見〈轉接器契約〉、〈`ask` 被自動拒絕…〉與〈安裝檢查〉2026-11-23 對照；opencode 條目表〔含 `ocgo:` Go 條目〕、`filterOpencodeFree`、`opencodeGoUsage` 與 Console 端點路徑／診斷對照 1.0.72；1.0.73 新增 spawn 前機器級守門 `spawnGate` 與 Go 用量略過 `quotaGate`，見〈逾時與等待〉選項表；1.0.77 新增放行最小間隔與 `database is locked` 重試，見〈逾時與等待〉；1.0.78 新增 `ocgo:opencode-go/crouton-alpha-free`〔條目 37 → 38、`ocgo:` 8 → 9；該模型 2026-11-10 自官方 Go 型錄下架，1.0.85 已移除，條目回到 37、`ocgo:` 8〕並把免費額度的說法更正為逐模型計，見「條目表」「OpenCode Go」與 429 診斷列；1.0.79 起 `quotaGate` 擴及訂閱類條目〔claude 無金鑰者、codex、antigravity〕，見〈逾時與等待〉選項表；1.0.80 只涉及 agy 的提示詞傳法，與本技能無關；1.0.102 移除 2026-11-18 自 opencode 下架之 `oc:opencode/glm-5.3-flash-free`（條目 38 → 37、`oc:` 10 → 9）；1.0.108 移除 Poolside 之 `oc:poolside/poolside/laguna-s-2.1` 與 REST `poolside:laguna-s-2.1`（2026-11-21 實測 `/models` 仍列而請求一律 HTTP 400「Model version … is deactivated」，至遲 11-01 起；條目 37 → 35、`oc:` 9 → 8；`POOLSIDE_KEYS` 已無內建條目使用）；其餘段落之實測多為 1.0.54 時所做。`dispatchOpencode()` 之固定參數自 1.0.17 起未變動；1.0.34 新增 `useStoredAuth` 選項，見「免費模型走匿名」；1.0.49 起 `validate` 改由套件自行判定，見〈轉接器契約〉）。但**條目會隨版本增刪改名，改動頻率遠高於轉接器本身**：1.0.40 到 1.0.54 之間，opencode 免費條目新增 `longcat-2.5-preview-free`、`beam-free`、`deepseek-v4.1-flash-free`、`glm-5.3-flash-free` 與三條 `nemotron-*`，`space-bunny-free` 恢復真名改為 `minimax-m3.1-flash-free`，移除 `muse-spark-1.2`／`1.3-contributor-free`（**1.3 曾是本技能的必要預設模型**）；1.0.60 再移除 `minimax-m3.1-flash-free`、`longcat-2.5-preview-free`、`nemotron-3-ultra-free`、新增 `flint-40b-free`，另有 `ling-3.1-flash-free`、`fledge-alpha-free`、`cat-jam-free`、`step-5-preview-free` 四條在 1.0.42 之後加入、幾週內又因自 CLI 型錄消失而移除。更早還有 1.0.25 把 `oc:agnes-ai/agnes-2.5-flash` 改名為 `oc:agnes-ai/agnes-3.0-flash`、1.0.34 把 opencode 自家條目全改為匿名取用；1.0.72 新增 8 條 `ocgo:` Go 條目（月費訂閱，**須金鑰、不匿名**）與 `opencodeGoUsage`，OpenCode Zen 並已改稱 Console（見「OpenCode Go」「Console 免費層閘門」）。**寫死 id 前先對安裝版核一次**，不要照抄本技能或別處的字面值；`pick` 打錯或用到已移除的 id 會靜默少一條（接法見「展開條目」）。實際安裝版一律讀 `<技能根>/node_modules/w-dispatch-ai/package.json` 的 `version`。
+
+### 〈安裝檢查〉2026-12-14 對照（1.0.157；`ocgo:` 新收 `beam-contributor`）
+
+2026-12-14 對照（1.0.157）：以 `w-dispatch-ai` 套件原始碼目錄（`package.json` 版本 1.0.157）之 `src/providers.mjs` 載入實計（未與發布包比對；本技能未呼叫模型、未讀金鑰），並對照套件 README 行為變更第 131 條與該條目註解。1.0.155、1.0.156 之內建條目表與 1.0.154 相同（38 條），兩版之改動為對外入口 `opt` 只讀自有屬性等，不涉條目；故 SKILL.md 開頭對照句由 1.0.154 直接改為 1.0.157。
+
+| 項目 | 2026-12-14 之結果 |
+|---|---|
+| 內建條目數 | 全表 38 → **39 條**；opencode 條目 16 → **17**；`oc:` 11 條不變；`ocgo:` 5 → **6 條**；未設 `OPENCODE_GO_KEYS` 者 33 條不變 |
+| `ocgo:` 新收 | `ocgo:opencode-go/beam-contributor`，接在 `muse-ember-1.1-free` 之後（新收條目一律接在最末，既有條目不重排；非依隱私殿後）。2026-12-13 兩把金鑰皆回 `Model access is disabled`（當時未收、列待測）；使用者於工作區開放此模型後，2026-12-14 key#1 之簡答、推理題、read、寫檔金絲雀、脈絡長度與實扣確認全過而收錄。條目註解以【訓練資料】開頭照錄官方原文，並註明是否使用由使用端自行決定 |
+| 行為改變 | `pick` 指名此 id 者由列入 `missing` 改為展開（有 `OPENCODE_GO_KEYS` 時）；全取且備齊 Go 金鑰者之遞補鏈在 `ocgo:` 群最末多一條 |
+| 不受影響 | 其餘條目之 id、欄位與相對順序不變 |
+| `ocgo:` 條數變遷 | …→ 5（1.0.154）→ 6（1.0.157） |
+| 全表條數變遷 | …→ 38（1.0.154）→ 39（1.0.157） |
+
+原開頭對照句（對照 1.0.154）：「內建條目表全表 38 條，其中 opencode 條目 16 條：`oc:` 11 條〔`oc:agnes-ai/*` 1＋`oc:opencode/*` 10〕、`ocgo:` 5 條；未設 `OPENCODE_GO_KEYS` 者 33 條〔其餘金鑰變數皆設時〕。2026-12-13 以套件原始碼目錄〔`package.json` 版本 1.0.154〕之 `providers.mjs` 載入實計」。
 
 ### 〈安裝檢查〉2026-12-13 對照（1.0.154；`oc:` 新收三條、`ocgo:` 新收兩條並移除四條付費條目、`getQuotaClaude` 精確值）
 
