@@ -23,6 +23,9 @@
 //  [舊名] tools/renamed-skills.json 之舊名(renamed 之鍵)與已退役之前綴(retiredPrefixes 之鍵)不得再出現於追蹤檔;
 //         同一行同時寫出其新名者視為改名紀錄而不報; 略過 skillsOld/、skillsTemp/、tmp/、使用者草稿(CLAUDE_temp*.md、g_*.md)、
 //         日期歸檔(*_YYYYMMDD.md)與 renamed-skills.json 本身
+//  [中立] skills/dispatch-*/ 之現行敘述不得含代使用端取捨之字樣(NEUTRAL_BANNED; 模型之資料政策只標示,是否使用由使用端依其專案自行決定);
+//         例外: references/*-check-history.md(各版查核之歷程紀錄)、同一行含「官方」且禁詞位於「」內之逐字引用
+//  [隱形] 追蹤檔(含未忽略之新檔)含罕見空白或不可見字元(U+00A0、U+00AD、U+200B～U+200F、U+2028、U+2029、U+2060、非檔首之 U+FEFF)即提示
 //結果: 第一行為 CHECK-SKILLS errors=<n> warnings=<m>; 有錯誤離開碼 1, 只有提示離開碼 0
 import fs from 'fs'
 import path from 'path'
@@ -52,6 +55,9 @@ const MISSING_TOOL_ALLOW = [
 //[命名] 技能名之規則與例外(使用者 2026-12-05: 第 1 字 role、第 2 字為角色〔英文 er 結尾之名詞;同日裁示 role-operator-for-* 而放寬為 er 或 or〕、第 3 字 for、其後為用途)
 const NAMING_RULE = /^role-[a-z]+(er|or)-for-[a-z0-9]+(-[a-z0-9]+)*$/
 const NAMING_EXEMPT = [/^dispatch-[a-z0-9]+(-[a-z0-9]+)*$/, /^fetch-[a-z0-9]+(-[a-z0-9]+)*$/, /^manage-[a-z0-9]+(-[a-z0-9]+)*$/, /^update-pks$/]
+
+//[中立] 代使用端取捨之字樣(dispatch-* 技能之現行敘述不得出現): 標示模型之資料政策即可,是否使用由使用端依其專案自行決定
+const NEUTRAL_BANNED = ['勿走', '勿送', '殿後', '只送無害']
 
 //[節號]例外: 整份檔之「§N.M」不是自我引用(依路徑)
 const SECTION_REF_SKIP = [
@@ -92,7 +98,7 @@ let listMd = (fd) => {
 
 //parseFrontmatter, 只解析 name 與 description(單行值,或 | / > 區塊)
 let parseFrontmatter = (txt) => {
-    let lines = txt.replace(/^﻿/, '').split(/\r?\n/)
+    let lines = txt.replace(/^\u{FEFF}/u, '').split(/\r?\n/)
     if (lines[0] !== '---') {
         return null
     }
@@ -151,7 +157,7 @@ let escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 let reSyncBegin = /^[ \t]*<!--[ \t]*sync-block:([^\s>]+?)[ \t]*-->[ \t]*$/
 let reSyncEnd = /^[ \t]*<!--[ \t]*\/sync-block:([^\s>]+?)[ \t]*-->[ \t]*$/
 let parseSyncBlocks = (txt) => {
-    let lines = txt.replace(/^﻿/, '').split(/\r?\n/)
+    let lines = txt.replace(/^\u{FEFF}/u, '').split(/\r?\n/)
     let ids = markFences(lines)
     let first = new Map()
     let blocks = new Map()
@@ -600,6 +606,8 @@ catch (e) {
 }
 let reSecret = /(sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/
 let reIp = /(?<![\d.])((?:10|127|172|192|100)\.\d{1,3}\.\d{1,3}\.\d{1,3})(?![\d.])/g
+//[隱形] 以 \u{…} 書寫, 不放原始字元(工具寫檔時會把四位 \\u 跳脫解碼為原始字元, 肉眼不可見)
+let reHidden = /[\u{A0}\u{AD}\u{200B}-\u{200F}\u{2028}\u{2029}\u{2060}\u{FEFF}]/gu
 let isInternal = (ip) => {
     let [a, b] = ip.split('.').map(Number)
     return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
@@ -626,6 +634,17 @@ for (let f of files) {
     let txt = buf.toString('utf8')
     let lines = txt.split(/\r?\n/)
     lines.forEach((ln, i) => {
+        let hid = new Map()
+        for (let m of ln.matchAll(reHidden)) {
+            if (i === 0 && m.index === 0 && m[0].codePointAt(0) === 0xfeff) {
+                continue //檔首 BOM
+            }
+            let k = `U+${m[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`
+            hid.set(k, (hid.get(k) || 0) + 1)
+        }
+        for (let [k, c] of hid) {
+            warn(`${f}:${i + 1}`, `含不可見或罕見空白字元 ${k}(${c} 處); 說明文字改寫為可見之「${k}」, 程式改用 \\u{…} 或 String.fromCodePoint`)
+        }
         if (reSecret.test(ln)) {
             err(`${f}:${i + 1}`, '疑似金鑰或私鑰(公開庫不得含)')
         }
@@ -691,6 +710,26 @@ if (fs.existsSync(fpRenamed)) {
             })
         }
     }
+}
+
+//[中立] dispatch-* 技能之現行敘述不得代使用端取捨(禁詞見 NEUTRAL_BANNED)
+//  略過: references/*-check-history.md(歷程紀錄); 逐字引用官方原文者(同一行含「官方」且禁詞位於「」之內)
+let inQuote = (ln, at) => (ln.slice(0, at).match(/「/g) || []).length > (ln.slice(0, at).match(/」/g) || []).length
+for (let fp of mdFiles) {
+    let rp = rel(fp)
+    if (!/^skills\/dispatch-[^/]+\//.test(rp) || /\/references\/[^/]*-check-history\.md$/.test(rp)) {
+        continue
+    }
+    fs.readFileSync(fp, 'utf8').split(/\r?\n/).forEach((ln, i) => {
+        for (let w of NEUTRAL_BANNED) {
+            for (let at = ln.indexOf(w); at >= 0; at = ln.indexOf(w, at + 1)) {
+                if (ln.includes('官方') && inQuote(ln, at)) {
+                    continue
+                }
+                err(`${rp}:${i + 1}`, `代使用端取捨之字樣「${w}」(改為中性之事實敘述: 標示該模型之資料政策,是否使用由使用端依其專案自行決定; 逐字引官方原文者須同一行寫「官方」並置於「」內)`)
+            }
+        }
+    })
 }
 
 console.log(`CHECK-SKILLS errors=${errs.length} warnings=${warns.length} skills=${dirs.length} md=${mdFiles.length}`)

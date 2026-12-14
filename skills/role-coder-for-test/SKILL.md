@@ -25,18 +25,19 @@ description: |
 | 情境字樣(任務書、程式碼、錯誤訊息內出現者) | 節 | 必讀之參考檔 |
 |---|---|---|
 | 寫或改任何 assertion | §1 | — |
-| 以「離開碼不是 N」「不含某訊息」等負向證據斷言「已通過某道檢查」 | §1 第 8 點 | — |
-| 把同一規則抽成單一包裝並套到多個呼叫點;合併兩處重複之常數集合;規格指定由某函式取值而要測「確實呼叫它」 | §1 第 6 點 | `wiring-tests.md` |
+| 以「離開碼不是 N」「不含某訊息」等負向證據斷言「已通過某道檢查」;改多處訊息字樣 | §1 第 8 點 | `positive-evidence-assertions.md` |
+| 把同一規則抽成單一包裝並套到多個呼叫點;合併兩處重複之常數集合;規格指定由某函式取值而要測「確實呼叫它」;改依 `err.code` 判定處置 | §1 第 6 點 | `wiring-tests.md` |
 | 被驗之物為由源頭資料導出之視圖、截止版或子集(截止視圖、過濾後之子表) | §1 第 7 點 | `derived-view-oracle.md` |
 | 斷言事件之先後:並行動作之完成通知、發布／訂閱(`publish`／`subscribe`)、同一連線連發請求、兩端訂閱後互發請求 | §1 第 9 點 | `event-order-assertions.md` |
-| 產或重產 baseline,pixel 比對:`buf.equals`、`pixelmatch`、`maxDiffPixels`、`toHaveScreenshot`、`E2E_COLLECT`、`--accept`;modal／轉跳／UI 切換之 case | §2 | `pixel-baseline.md` |
+| 產或重產 baseline,pixel 比對:`buf.equals`、`pixelmatch`、`maxDiffPixels`、`toHaveScreenshot`、`E2E_COLLECT`、`--accept`;modal／轉跳／UI 切換之 case;相依升版前後之視覺比對 | §2 | `pixel-baseline.md` |
 | 新增測試檔,決定放哪一層 | §3,§4 | — |
+| 測元件(`props`、選項物件、`v-model`);以打包器別名(`resolve.alias`)換樁 | §3 | `component-tests.md` |
 | 測試建出含 `ROOT = process.cwd()` 類常數根之專案物件,或走到自動整理、歸檔、產報告、更新狀態檔之流程(輪末鉤子、文件整理) | §4.1 | `no-write-tracked-files.md` |
-| 設定 `package.json` 之 test script,runner,port;跑測試;`--grep` | §5 | — |
+| 設定 `package.json` 之 test script,runner,port;跑測試;`--grep`、`--timeout`、`--reporter json` | §5 | `mocha-cli-quirks.md` |
 | 測試用到 Word／Excel 等 Office COM、桌面滑鼠鍵盤、螢幕截圖等全機單一資源,或跑可能跳出視窗之版本(修前版之紅測) | §5 | `single-resource.md` |
 | 盤點各測試檔之案數、核對 README 之測試表;`mocha --dry-run` | §5 | `count-cases-dry-run.md` |
 | 在某專案之樹下,對另一個套件之複本、沙箱或發布包解開之目錄跑測試;`npm pack`、`npm ci`、`install-scripts`、`Could not locate the bindings file` | §5.1 | `sandbox-run.md` |
-| 被測物依名稱起外部程式或送外部請求(`codex`／`claude`／`opencode` 等外部 CLI、付費 API、寄信、全域 `fetch`);跑其修前版或變異;測試內起 `npm`;假外部程式 | §5.2 | `external-cli-requests.md` |
+| 被測物依名稱起外部程式或送外部請求(`codex`／`claude`／`opencode` 等外部 CLI、付費 API、寄信、全域 `fetch`);跑其修前版或變異;測試內起 `npm`;假外部程式;解析外部程式之輸出 | §5.2 | `external-cli-requests.md` |
 | 測試於執行時取得外部執行檔、大型資料或 CDN 函式庫:`ensureBins`、`fsEnsureBinsBudget`、`ensureChromium`、`autoInstall`、`PLAYWRIGHT_BROWSERS_PATH`、`createCdnLocal`、下載函式、頁面之 `https://` 腳本 | §5.3 | `external-fetch-in-tests.md` |
 | 證明預設全套不開有頭／安裝版瀏覽器、不外連:`NODE_OPTIONS=--import` 之攔截器、`--host-resolver-rules`、`PROGRAMFILES` | §5.4 | `runtime-proof-no-browser.md` |
 | 產製測試/樣本/示範數據,欄位含 URL、參考文獻、報告編號 | §6.1 | `test-data-references.md` |
@@ -44,7 +45,7 @@ description: |
 | 以已撤銷之 Proxy(`Proxy.revocable`)等讀取即拋錯之值為輸入;選配選項之未給或界線類選項;主鍵、id 等身分欄位;刪除／清空／覆寫函數之保護案(磁碟根、`.`、`..`) | §6.3 | `hostile-input-options-identity.md` |
 | 測輪詢、偵測、重試、節流、防抖、排程、逾時、等待類函數;測試內 `sleep(N)`／`setTimeout(resolve, N)`／`delay(N)` 後即斷言;`onTrace`、`mock.timers`;扣住回應之夾具 | §8 | `timer-tests.md` |
 | 測隨機搜尋、最佳化、取樣、洗牌類函數;測鎖、互斥檔、單例資源(`EEXIST`、`EPERM`、`EBUSY`、心跳、殘留鎖);模擬他行程競爭;一案內並行起多個被測物(`Promise.all`) | §9.1,§9.2 | `randomness-locks-concurrency.md` |
-| 交付前之重跑與另一種配置 | §9.3 | — |
+| 交付前之重跑與另一種配置 | §9.3 | 全套耗時長者:`mocha-cli-quirks.md` |
 | 變異驗證、變異有存活者(`mutcheck`、`survivors.md`、等價);修改既有行為而補測試;未入版控之檔之先紅後綠;斷言不得有 `unhandledRejection` | §10 | `mutation.md` |
 | 取修前版複本作先紅後綠或對拍之基準(含接續輪、`git archive` 之換行陷阱);修前版會懸置、耗盡記憶體或起真實外部呼叫之輸入 | §10 第 4 點 | `pre-red-baseline.md` |
 | 寫掃描原始碼之守門測試(console 站點、禁用之 API 如 `eval`／`alert`、單一實作、某鍵之讀取處) | §11 | `source-scan-tests.md` |
@@ -63,7 +64,7 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 5. 走到產品缺陷的步驟:依 skill[role-coder-for-spec] §3 進〈已知落差〉,該步拋帶已知缺陷標記之錯誤讓 runner 標 pending;不用放行旗標讓壞畫面通過,不寫[baseline 凍結的是現況畫面].
 6. **同一規則集中為單一包裝、再套到 N 個呼叫點時**,須列舉全部 N 個呼叫點之接線案,接縫至少一案不用替身(最常犯:只測包裝本身,某點仍用舊寫法照樣全綠).命中即讀 [references/wiring-tests.md](references/wiring-tests.md).
 7. **被驗之物為由源頭資料導出之視圖、截止版或子集**時,oracle 取以同一份源頭另行建構之同一物,含界線案與下游讀全期資訊之案(最常犯:只在最終輸出端裁切,下游仍見全期).命中即讀 [references/derived-view-oracle.md](references/derived-view-oracle.md).
-8. **斷言「已通過前一道檢查、到達下一道」須用正向證據**:以「離開碼不是 N」「輸出不含前一道之訊息」證明已越過前一道者,於失敗通道改變(各道改用同一離開碼或同一訊息格式)後即失去意義——或照綠而成假綠,或因前後兩道同碼而轉紅;改斷言**下一道之固定訊息**(或其可觀察之副作用)出現.**典型錯誤形狀**:失敗通道統一後,6 處以「離開碼不是 2」證明「已通過旗標檢查」之測試全數失效,至全套前之子集首跑才發現.
+8. **斷言「已通過前一道檢查、到達下一道」須用正向證據**:改斷言**下一道之固定訊息**(或其可觀察之副作用)出現,不以「離開碼不是 N」「不含前一道之訊息」為證(最常犯:失敗通道統一後,以離開碼證「已通過旗標檢查」之測試全數失效).命中即讀 [references/positive-evidence-assertions.md](references/positive-evidence-assertions.md).
 9. **事件序列之斷言不得逐位釘住協定或中介軟體不保證之先後**:改集合斷言或有因果保證之偏序;互發請求以「訂閱已確認」為閘門(最常犯:依序斷言「發布完成」與「收到自己發布之訊息」).命中即讀 [references/event-order-assertions.md](references/event-order-assertions.md).
 
 ## 2. 語意斷言為主,pixel baseline 為補強層(雙向約束)
@@ -121,8 +122,6 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
   - **測試內部之夾具伺服器**(只供本測試程序自連之假端點、模擬服務):首選作業系統配發(`listen(0)`,監聽後由 `server.address().port` 取得實際埠再傳給被測程式);不得不固定時用 ≥ 8000 且與他套件錯開之埠,不要依賴 8080、8091 等常用埠,否則多套件同跑時會撞.
 
 - **用到全機單一資源之測試**(Word／Excel 等 Office COM、桌面滑鼠鍵盤、螢幕截圖、固定之系統服務)一律集中於同一測試檔依序執行;跑可能顯示桌面 UI 之版本前先起可見視窗看門狗(最常犯:因[只跑幾秒]留在別檔).命中即讀 [references/single-resource.md](references/single-resource.md).
-- `--grep` 過濾掉 outer `it` 時,nested `before` 會在 DB 未 setup 前執行(徵狀「找不到 user / 30s timeout」是 artifact 非 production bug):`--grep` 涵蓋 outer 至少一個 case、或 nested 自己 setup、或 outer 改 `before`.
-
 - **盤點各測試檔之案數**用 `mocha --dry-run`:只做收集,`describe` 本體照常執行而 hook 皆不跑(最常犯:於 `describe` 本體建暫存夾,每盤點一次殘留一個).命中即讀 [references/count-cases-dry-run.md](references/count-cases-dry-run.md).
 
 - 預估超過 2 分鐘之測試執行(全跑,長鏈)依全域規範之長任務規則,先調用 skill[role-handler-for-schedule-session]:背景指令一律明給 `timeout`,超過 115 分鐘者 detached 執行.
@@ -207,9 +206,9 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 
 ### 9.3 交付前之重跑與另一種配置
 
-- 全套連跑至少 5 次;易偶發之測試檔(含隨機、鎖、並行、計時者)單獨連跑至少 20 次.連跑次數是下限,不是穩定之證明.
+- 全套連跑至少 5 次;易偶發之測試檔(含隨機、鎖、並行、計時者)單獨連跑至少 20 次.連跑次數是下限,不是穩定之證明;反覆出現之偶發紅須以注入錯誤或負載找出根因(§8),不得寫成慣例放行.
 - **於另一種配置再跑一次全套**:例如套件位於 `node_modules` 之外之發布包解開目錄(§5.1)、另一個工作目錄.目錄結構、相依解析、工作目錄、檔案是否入版控之差異,會暴露只在某配置下成立之假設(9.1 之典型錯誤形狀即於另一配置之第 1 次全套才現形).
-- **全套耗時長(十數分鐘以上)時,每次改完先單跑受影響之測試檔**:釘住被改之輸出、訊息、常數之測試檔(改動前之 Grep 見 skill[role-coder-for-validate] Step 2 第 6 點)、去識別與原始碼掃描類之守門測試、「對不可信輸入不拋錯」之案;皆綠後才跑全套——全套是最後一道,不是第一個偵錯工具.**典型錯誤形狀**:複審後改字句與常數,全套 14 分鐘後才現 3 項失敗(釘住舊字串、註解含磁碟機路徑字樣觸發去識別守門、新增之遞迴對越界佔位符拋錯),三者單跑對應之測試檔數秒即可發現.
+- **全套耗時長(十數分鐘以上)時,每次改完先單跑受影響之測試檔**,皆綠後才跑全套——全套是最後一道,不是第一個偵錯工具(應先單跑之清單與典型錯誤形狀見 [references/mocha-cli-quirks.md](references/mocha-cli-quirks.md)).
 - 完成前勾選見 §7 與 skill[role-coder-for-validate] §8.
 
 ## 10. 變異驗證之判讀與對照

@@ -16,6 +16,7 @@
 6. **跑全套前先查有無會安裝瀏覽器或外部執行檔之測試**(Grep `ensureChromium`、`chromium`、`install`、下載外部執行檔之函式名):有則以環境變數把快取指到沙箱內(如 `PLAYWRIGHT_BROWSERS_PATH`,同 §5.3 第 6 點),或排除該類測試並於報告寫明;不寫入使用者共用之快取——沙箱所裝之版本與共用快取所配者不同時,即在共用快取另裝一版,中途逾時則留下鎖目錄(Playwright 為 `__dirlock`),使用者之其他套件其後安裝瀏覽器時受阻.事後檢查共用快取無新增之鎖或安裝目錄,有則回報.
 7. **乾淨目錄安裝後原生模組沒有建置**:npm 12 擋未列入 `allowScripts` 之安裝腳本(警告 `npm warn install-scripts … had install scripts blocked`,離開碼仍為 0),原生模組(如 `sqlite3`)要到執行時才報 `Could not locate the bindings file`.先看安裝紀錄有無該警告;審過其腳本內容後以 `npm --prefix <乾淨目錄> install-scripts approve <套件>` 放行(寫入該目錄 `package.json` 之 `allowScripts`,只放行、不執行),再 `npm --prefix <乾淨目錄> rebuild <套件>`(不帶 `--prefix` 即作用到當前專案)——專案範圍之安裝不收命令列之 `--allow-scripts`(報 `EALLOWSCRIPTS`;以上 npm 12.1.0 實測,以本機 tarball 相依為例).不要執行任何腳本者,改自本套件之 `node_modules` 複製同版之建置產物並於報告寫明.建乾淨目錄之 `package.json` 以寫檔建立(skill[role-handler-for-command-windows] §2.7).典型錯誤形狀:乾淨目錄實跑缺 binding,被當成發布包缺檔去查 `files`.
 8. **`npm pack --json` 之回傳形狀隨 npm 版本而異**:npm 12 回以套件名為鍵之物件(12.1.0 實測),之前版本為陣列(舊版之形狀未另實測);解析腳本兩種皆收(`Array.isArray(o) ? o[0] : Object.values(o)[0]`).典型錯誤形狀:驗證發布包之腳本取 `o[0].filename`,升 npm 12 後 `o[0]` 為 `undefined` 而拋 `TypeError`.
+9. **套件 `./tmp/` 下之複本與本庫之測試共用固定埠時須依序跑,不並行**:對外服務與 e2e 用固定基準埠(§5),兩邊同時起服務會 `EADDRINUSE`,或連到對方之服務而互相干擾,紅燈看似被測物之缺陷.一邊跑完並確認埠已釋放,再跑另一邊.
 
 ## 1. 為何要守門
 
@@ -85,4 +86,4 @@ NODE_OPTIONS="--import=file:///<守門模組絕對路徑>" SANDBOX_ROOT=<沙箱�
 
 (由 SKILL.md §7 完成前勾選移入;不適用者寫明理由.)
 
-- [ ] 跑他套件之複本／沙箱測試者:以複本之根為工作目錄,沙箱自建 `node_modules`(無目錄連結),已掛解析守門並確認其會觸發(§5.1)
+- [ ] 跑他套件之複本／沙箱測試者:以複本之根為工作目錄,沙箱自建 `node_modules`(無目錄連結),已掛解析守門並確認其會觸發;與本庫之測試共用固定埠者依序跑(§5.1)

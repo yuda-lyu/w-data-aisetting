@@ -11,7 +11,7 @@ description: |
 
 **與其他技能之分工**：spec 本身（含 `E2E-NNN` case 之 title／description／flow、〈已知落差〉）之撰寫、改寫與複審走 skill[role-coder-for-spec]；本技能只把**現成的 spec** 轉成 case 與標準圖，case 需要而 spec 沒寫或與實機不符之事實回 spec 補或改（§2.5）。各層測試共通之規則（斷言是 spec 之翻譯、語意斷言為主與 pixel baseline 補強之雙向約束、`e2e-`／`api-`／`unit-` 分層、目錄配置、mocha 與 port、測試數據真實性）走 skill[role-coder-for-test]；本技能只寫 e2e 專屬部分。
 
-**閱讀順序**：§0 勘查 → §1 交付物 → §1.5 作業模式（單人或派工）→ §2 從 spec 到 case → §3 契約 → §4 act → §5 assert → §6 隔離 → §7 標準圖（操作手冊用圖）→ §8 穩定性 → §9 lifecycle → §10 場景 → §11 執行、探索與探測腳本 → §12 勾選。深入：[references/baseline-as-manual.md](references/baseline-as-manual.md)、[references/dispatch-and-review-workflow.md](references/dispatch-and-review-workflow.md)、[references/e2e-setup-contract.md](references/e2e-setup-contract.md)、[references/full-run-and-instances.md](references/full-run-and-instances.md)、[references/pixel-mismatch-diagnosis.md](references/pixel-mismatch-diagnosis.md)、[references/unfixable-values-masking.md](references/unfixable-values-masking.md)、[references/research-review-discipline.md](references/research-review-discipline.md)。
+**閱讀順序**：§0 勘查 → §1 交付物 → §1.5 作業模式（單人或派工）→ §2 從 spec 到 case → §3 契約 → §4 act → §5 assert → §6 隔離 → §7 標準圖（操作手冊用圖）→ §8 穩定性 → §9 lifecycle → §10 場景 → §11 執行、探索與探測腳本 → §12 勾選。各節之參考檔見下表。
 
 **沿革與版本**：本檔（SKILL.md）只寫現行規則。日期事件、已淘汰之舊版分支（共用層 < 1.0.11、w-component-vue < 2.5.24、Playwright ≤ 1.62 等）與實例數字集中於 [references/test-e2e-check-history.md](references/test-e2e-check-history.md)；共用套件版本以現行版為準（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30），專案落後現行版者依該檔之舊版分支；references/ 內各檔之日期事件與 < 1.0.11 退路亦已移入該檔（第 39～69 筆），各檔只留「（1.0.11 起）」等最低版本錨點。
 
@@ -28,7 +28,7 @@ description: |
 | `locator.click` 逾時、自訂圓鈕／樹狀勾選框、`[style*=` 選擇器 | §4.3 | `selector-pitfalls.md` |
 | `waitForTimeout`、`networkidle`、改偵測、`Execution context was destroyed`、虛擬捲動、過場遮罩 | §4.4 | `waits-and-sync.md` |
 | `elementFromPoint` 判圓角內外 | §5 | `hit-test-rounded-corners.md` |
-| 紅框之對象與幾何（被蓋住、捲入、壓字、壓鄰項、貼邊、兼任圖）、量測 helper、紅框合成 | §7.1～§7.4、§8.3 | `red-box-rules.md` |
+| 紅框之對象與幾何（被蓋住、捲入、壓字、壓鄰項、貼邊、兼任圖）、量測 helper、紅框合成 | §7.1～§7.4、§8.3 | `red-box-rules.md`（完整版 `baseline-as-manual.md`） |
 | 產品缺陷畫面、`createKnownDefect`、pending | §7.5 | `known-defect-protocol.md` |
 | 產製或重產標準圖、重產鏈、無框掃描、逐張目視、交審 | §7.6 | `baseline-production-gate.md`、`red-box-rules.md` |
 | 比對失敗、`./testPending/`、`E2E_COLLECT`、`[baseline-headroom]`、重產、`--names`、`--write-mode`、孤兒、改 helper／旗標／假時鐘錨點 | §7.7、§7.9 | `compare-and-regen.md`（真差異另讀 `pixel-mismatch-diagnosis.md`） |

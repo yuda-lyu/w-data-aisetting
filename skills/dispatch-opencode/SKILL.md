@@ -56,6 +56,8 @@ variant：low、high、max
 - 更早出事的是本機：預設設定下 opencode 在約 168K（型錄脈絡 200,000 扣掉輸出保留 32,000）就**自動壓縮脈絡**，stdout 會混入摘要文字（如「## Objective…」）而**仍是 `ok: true`**。
 - 所以長提示詞控制在約 160K token 以下；要更長時，由呼叫端在 `config` 覆寫 `provider.opencode.models['deepseek-v4.1-flash-free'].limit.context`（上限不超過約 230,000，須留輸出空間），或依任務改派 1M 脈絡之免費條目（換模型須使用者同意；表內現有 `oc:opencode/hy4-flash-free`，型錄脈絡 1,048,576、官方載明供應商零保留且不以資料訓練、針在乾草堆 950,292 token 答對，另有 1.0.154 新收之 `oc:opencode/muse-ember-1.1-free`，型錄脈絡 1,048,576、針在乾草堆 1,029,714 token 答對，見「條目表」；曾列於此之 `opencode/beam-free` 已於 2026-12-02 下架，不可用；其他 1M 脈絡之免費條目以 `opencode models opencode --verbose` 之 `limit.context` 實查）。
 - 4 小時的審計、複審會讀進大量檔案：收回結果時檢查 stdout 有沒有混進壓縮摘要，有就代表脈絡已被壓縮過。
+- **送審材料逾約 10 萬字元時分批或先給索引，每輪 2 檔以內**，讓讀檔累積不致逼近壓縮點（使用端回報）。
+- **此預設模型屬免費池，可能一開始即用盡**：審查派工預先把付費路徑（`ocgo:` 條目）配進遞補鏈，不等首次失敗後才補（處置見〈Console 免費層閘門〉表內之 `FreeUsageLimitError` 列）。
 
 ```javascript
 import wda from 'w-dispatch-ai';
@@ -492,7 +494,7 @@ config: { permission: { edit: 'deny', bash: 'ask' } }   // 1.0.34 起之唯讀�
 - **屬 `experimental`，可能隨 opencode 版本改名或移除**；鍵若失效，推論為被忽略而不報錯（設定解碼設為忽略多餘屬性，讀碼所得，未測），行為回到「被拒即結束」。升版後以上表之最小重現重驗。
 - 模型可能反覆撞同一個被拒之呼叫，直到逾時封頂；本次未見迴圈（唯讀鎖加此鍵之 1 次實測，模型被拒一次後即改口回 FAILED），不保證。
 - **唯讀條目（`{ edit:'deny', bash:'ask' }`）不建議加此鍵**：`edit: 'deny'` 本來就不結束工作階段，結束的是 `bash` 之 `ask`。實測（各 1 次）模型改用 bash 寫檔：不加此鍵時 bash 被拒後結束、回覆為空（事件流無 `text`；預設輸出格式下 `validate: 'nonempty'` 因而判失敗，見判別法第 4 點，遞補鏈（見〈逾時與等待〉）換家，即〈權限不足〉所述空字串之成因之一）；加了則模型續跑並回 `STEP1=FAILED STEP2=FAILED`（非空，`nonempty` 放行、遞補鏈不換家）——加了會讓被鎖擋下之回覆變成「看似成功」。唯讀條目走預設輸出格式，由 `nonempty` 兜底；自給 `--format json` 時 `nonempty` 恆放行，改以判別法第 1、2 點檢查。
-- **唯讀審查（`bash: ask`）之提示詞須明寫「列目錄用 Glob、勿用 `ls` 等 shell 指令」**（讀檔用 Read、搜內容用 Grep），**或派工即給 `continueLoopOnDeny: true`**。2026-11-30 實例：nemotron 首派之唯讀審查，模型自行呼叫 `ls`，被 `bash: ask` 自動拒絕而**整個工作階段結束**（離開碼 0）。二擇一之取捨：寫進提示詞不改任何規則、仍是機械鎖，但仰賴模型照辦，模型仍可能自行呼叫 shell；給 `continueLoopOnDeny: true` 則被拒後續跑，代價見上條——被鎖擋下之回覆可能變成非空而被 `nonempty` 放行、遞補鏈不換家。無論採哪一種，收回後仍以事件流或 `finish` 檢查是否被拒結束（判別法第 1、2 點）。
+- **唯讀審查（`bash: ask`）之提示詞須明寫「列目錄用 Glob、勿用 `ls` 等 shell 指令」**（讀檔用 Read、搜內容用 Grep），**或派工即給 `continueLoopOnDeny: true`**。2026-11-30 實例：nemotron 首派之唯讀審查，模型自行呼叫 `ls`，被 `bash: ask` 自動拒絕而**整個工作階段結束**（離開碼 0）。二擇一之取捨：寫進提示詞不改任何規則、仍是機械鎖，但仰賴模型照辦，模型仍可能自行呼叫 shell；給 `continueLoopOnDeny: true` 則被拒後續跑，代價見上條——被鎖擋下之回覆可能變成非空而被 `nonempty` 放行、遞補鏈不換家。無論採哪一種，收回後仍以事件流或 `finish` 檢查是否被拒結束（判別法第 1、2 點）。**讀檔多而觸發脈絡壓縮（見〈必要預設值〉）之審查，提示詞內「勿用 shell」之約束會隨壓縮流失**（使用端回報），模型改呼叫 shell 即被拒而結束；此類審查派工直接給 `continueLoopOnDeny: true`（代價同上）。
 - 與物件形 `external_directory` 並用：實測 1 次（放行一個專案外夾、另一個專案外夾未列入、再加一個專案內之檔，三個 write 同一步驟發出），放行夾寫出、未列入夾被拒但工作階段續跑、專案內寫出，最後回 `S1=OK S2=FAILED S3=OK`。
 - 版本不認此鍵或不想用時：提示詞中全部路徑以絕對路徑給定並請模型逐字照抄，不讓它自行拼寫；收回後照判別法檢查。
 
@@ -578,6 +580,8 @@ fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 **本家補充**：走遞補鏈或工作流時，`onEvent` 一併落檔（見下節「觀測點」）。
 
 **步驟 2（以 detached 啟動）、步驟 3（分段等待）、通知後之處置、session 中斷後接手與中止**：依 skill[role-handler-for-schedule-session]〈配方 E〉（該技能 §6.2）與 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；`<工作腳本>` 即步驟 1 範本之 `dispatch.mjs`。派工特有之處置：`DONE` 後**再驗產物**——exit 0、非空輸出、轉錄裡的勾都不是成功判準（見〈權限〉）；`STILL-RUNNING` 累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依〈逾時分層〉公式）才視為異常；`CRASHED` 找到原因前不要重派；**不要因為換了 session 就重派**。
+
+**判停滯以工作階段之更新時間（`opencode session list`）或 `--format json` 事件流之最新事件為準，不以 stdout 無輸出判**：文字輸出可能到最後回答前皆空（使用端回報），無輸出不等於卡住；更新時間與事件皆久未前進才視為停滯。
 
 ### 逾時分層：五層都要放行
 
@@ -732,6 +736,8 @@ env: { OPENCODE_DISABLE_CLAUDE_CODE: '1', OPENCODE_DISABLE_MODELS_FETCH: '1', OP
 ## 派什麼、怎麼驗收：審計／複審／規劃審核類派工先審表，再審方案
 
 本技能只管「怎麼呼叫 OpenCode」與「給到任務所需的能力」；「派什麼、怎麼驗收」（先審表再審方案、被派對象須自行讀檔、複審找漏格、不可辨識內容須標明、收回後逐格核對、自審必有洞）之單一來源見 [dispatch-common.md〈派什麼、怎麼驗收〉](../dispatch-claude/references/dispatch-common.md)；讀檔能力之權限見〈權限：先定能力下限，再往下收斂〉。
+
+**外審後抽查其工具呼叫**：以 Node 內建 `node:sqlite` 之 `new DatabaseSync(<庫路徑>, { readOnly: true })` 唯讀開啟其紀錄庫（庫路徑以 `opencode db path` 取得；`readOnly` 已於自建之暫存庫實測拒絕寫入），不起 opencode CLI（使用端回報：免多起一個 opencode 行程）。
 
 ## 安裝檢查
 

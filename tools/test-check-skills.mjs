@@ -5,7 +5,9 @@
 //斷言標籤: [S1]~[S4]＝同步區塊之規則①~④(成員資料夾不存在;缺區塊／同名多組／標記不成對;內容不一致;非成員或未列於設定);
 //          [T1]＝圍欄程式碼區塊內之指令位置; [T2]＝行內程式碼; [Ta]~[Tc]＝排除(a)同行或同段表明本機無或條件式、(b)同行含改用或替代、(c)路徑例外; [Tp]＝散文不算;
 //          [Tw1]~[Tw4]＝清單加入 pwsh、wmic(指令位置、行內、已移除／須另裝／未內建之排除與其對照、散文不算); [L1]~[L5]＝連結檢查略過行內程式碼與其對照;
-//          [N1]~[N10]＝節號(對得到、對不到、圍欄、跨文件前綴、最近之指向、本技能名、緊鄰檔名、聯集、路徑例外、CRLF); [R]＝既有行為回歸
+//          [N1]~[N10]＝節號(對得到、對不到、圍欄、跨文件前綴、最近之指向、本技能名、緊鄰檔名、聯集、路徑例外、CRLF); [R]＝既有行為回歸;
+//          [Z1]~[Z4]＝[中立](dispatch-* 技能之現行敘述含代使用端取捨之禁詞:各報一條、中性對照組、歷程紀錄與非 dispatch 技能之例外與其負對照、逐字引官方原文之例外與其負對照);
+//          [H1]~[H3]＝[隱形](罕見空白與不可見字元逐種各報、技能以外之檔、檔首 BOM 等負對照)
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -425,6 +427,51 @@ r = run(mkRepo('o-cfg', { 'tools/renamed-skills.json': JSON.stringify({ renamed:
 check('[O5] 設定自檢: 舊名仍為技能資料夾、新名不是技能,各報一條(該技能自身 SKILL.md 之舊名亦報)', r.code === 1 && has(r.errors, '舊名 role-tester-for-plain 仍為 skills/ 下之技能資料夾') && has(r.errors, '新名 role-maker-for-gone 不是 skills/ 下之技能'), r.out)
 r = run(mkRepo('o-badjson', { 'tools/renamed-skills.json': '{ bad' }))
 check('[O6] renamed-skills.json 非合法 JSON 為 error', r.code === 1 && has(r.errors, 'tools/renamed-skills.json', '不是合法 JSON'), r.out)
+
+//====== [中立] dispatch-* 技能之現行敘述不得代使用端取捨 ======
+let zFiles = (extra = {}) => ({ ...extra })
+let zBan = ['勿走', '勿送', '殿後', '只送無害']
+let zTxt = plainMd('dispatch-codex', L('Codex 假技能.', `敏感內容${zBan[0]}此條.`, `含個人資料者${zBan[1]}.`, `置於清單${zBan[2]}.`, `${zBan[3]}短提示.`))
+let zRef = L('# 共同敘述', '', `參考檔內之${zBan[0]}亦報.`)
+r = run(mkRepo('z-hit', zFiles({ 'skills/dispatch-codex/SKILL.md': zTxt, 'skills/dispatch-codex/references/common.md': zRef })))
+check('[Z1] dispatch-* 之 SKILL.md 與 references 含禁詞各報一條(4+1 條),訊息含禁詞與 檔:行', r.code === 1 && r.nErr === 5 &&
+    zBan.every((w) => has(r.errors, `skills/dispatch-codex/SKILL.md:${lineOf(zTxt, w)}:`, `「${w}」`)) && has(r.errors, `skills/dispatch-codex/references/common.md:3:`, `「${zBan[0]}」`), r.out)
+check('[Z1] 訊息指引改寫方向(標示資料政策、由使用端自行決定)', has(r.errors, '標示該模型之資料政策', '由使用端依其專案自行決定'), r.out)
+
+let zCleanTxt = plainMd('dispatch-codex', L('Codex 假技能.', '敏感內容之資料政策見官方〈Privacy〉,是否使用由使用端依其專案自行決定.'))
+r = run(mkRepo('z-clean', zFiles({ 'skills/dispatch-codex/SKILL.md': zCleanTxt })))
+check('[Z2] 對照組: 同結構之中性敘述 → errors=0 warnings=0', r.code === 0 && r.nErr === 0 && r.nWarn === 0, r.out)
+
+let zHist = L('# 查核歷程', '', `當時之措詞: 敏感內容${zBan[0]}、${zBan[2]}、${zBan[3]}、${zBan[1]}個人資料.`)
+r = run(mkRepo('z-hist', zFiles({ 'skills/dispatch-codex/references/codex-check-history.md': zHist, 'skills/role-tester-for-plain/SKILL.md': plainMd('role-tester-for-plain', L(`非 dispatch 技能之${zBan[0]}不查.`)) })))
+check('[Z3] 例外: references/*-check-history.md 之歷程紀錄、非 dispatch-* 技能 → 不報', r.code === 0 && r.nErr === 0, r.out)
+let zHist2 = L('# 其他參考檔', '', `名為 check-history 但不符檔名規則之檔: ${zBan[0]}.`)
+r = run(mkRepo('z-hist2', zFiles({ 'skills/dispatch-codex/references/check-history-notes.md': zHist2 })))
+check('[Z3] 負對照: 檔名非 *-check-history.md 者仍報', r.code === 1 && r.nErr === 1 && has(r.errors, 'check-history-notes.md:3:'), r.out)
+
+let zQuote = L('Codex 假技能.',
+    `官方原文載明「該模型${zBan[0]}個人資料」,為逐字引用.`,
+    `官方原文載明「資料可能用於訓練」後,本文仍寫${zBan[0]}.`,
+    `官方載明「請${zBan[1]}機密」與「請${zBan[3]}」二句.`,
+    `本行不含該二字,但「${zBan[2]}」在引號內.`)
+r = run(mkRepo('z-quote', zFiles({ 'skills/dispatch-codex/SKILL.md': plainMd('dispatch-codex', zQuote) })))
+let zQt = plainMd('dispatch-codex', zQuote)
+check('[Z4] 例外: 同一行含「官方」且禁詞位於「」內之逐字引用 → 不報(第 1、3 行)', !has(r.errors, `SKILL.md:${lineOf(zQt, '該模型')}:`) && !has(r.errors, `SKILL.md:${lineOf(zQt, '請勿送機密')}:`), r.out)
+check('[Z4] 負對照: 「」已關閉後同行再出現之禁詞、同行無「官方」者仍報(各一條,共 2 條)', r.code === 1 && r.nErr === 2 &&
+    has(r.errors, `SKILL.md:${lineOf(zQt, '本文仍寫')}:`, `「${zBan[0]}」`) && has(r.errors, `SKILL.md:${lineOf(zQt, '本行不含該二字')}:`, `「${zBan[2]}」`), r.out)
+
+//====== [隱形] 罕見空白與不可見字元 ======
+let cps = [0xa0, 0xad, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x2028, 0x2029, 0x2060, 0xfeff]
+let uName = (c) => 'U+' + c.toString(16).toUpperCase().padStart(4, '0')
+let hTxt = plainMd('role-tester-for-plain', L(...cps.map((c) => `記號${uName(c)}此${String.fromCodePoint(c)}處.`)))
+r = run(mkRepo('h-md', { 'skills/role-tester-for-plain/SKILL.md': hTxt }))
+check('[H1] 技能 .md 內每一種字元各報一條 WARN(檔:行、U+ 碼), 不算 error', r.code === 0 && r.nErr === 0 && r.nWarn === cps.length &&
+    cps.every((c) => has(r.warns, `skills/role-tester-for-plain/SKILL.md:${lineOf(hTxt, `記號${uName(c)}此`)}:`, uName(c))), r.out)
+let hZw = String.fromCodePoint(0x200b)
+r = run(mkRepo('h-tool', { 'tools/x.mjs': `//工具${hZw}檔${hZw}內\nlet a = 1\n`, 'sgud/a.md': `經驗${String.fromCodePoint(0xa0)}檔\n` }))
+check('[H2] 技能以外之入版控文字檔(工具、sgud)亦查; 同一行同一字元合併為一條並附次數', r.nErr === 0 && r.nWarn === 2 && has(r.warns, 'tools/x.mjs:1:', 'U+200B', '2 處') && has(r.warns, 'sgud/a.md:1:', 'U+00A0', '1 處'), r.out)
+r = run(mkRepo('h-bom', { 'tools/y.mjs': String.fromCodePoint(0xfeff) + 'let a = 1\n', 'sgud/b.md': `全形空格　與一般空格 及 U+00A0 字樣\n` }))
+check('[H3] 負對照: 檔首 BOM、全形空格(U+3000)、以可見文字寫之 U+00A0 → 不報', r.code === 0 && r.nErr === 0 && r.nWarn === 0, r.out)
 
 fs.rmSync(fdT, { recursive: true, force: true })
 console.log(`RESULT cases=${n} fail=${bad}`)
