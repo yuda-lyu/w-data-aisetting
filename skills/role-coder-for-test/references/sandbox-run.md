@@ -4,6 +4,19 @@
 
 **觸發**:在某專案之樹下,對另一個套件之複本(沙箱、`npm pack` 解開之目錄)跑其測試;審查此類作法;要證明測試沒有讀到沙箱以外之模組.
 
+## 規則(原 SKILL.md §5.1 正文,2026-12-15 移入)
+
+**why**:套件之測試常於載入時以行程之工作目錄為專案根而讀設定檔;裸名匯入、git、eslint 皆向上層目錄尋找——在上層專案之樹下即讀到上層專案之內容(可能含機密),且無任何訊息.**典型錯誤形狀**:自上層專案之目錄以 `node <複本>/node_modules/mocha/bin/mocha.js …` 起測,測試於載入時去解析上層專案之設定檔(兩次,幸皆解析失敗、未印內容);沙箱未自建 `node_modules`,裸名匯入向上解析到上層專案之 `node_modules`(版本不同而測試照過).
+
+1. 動手前先查該套件之測試如何定位設定檔與專案根(讀其設定載入處與測試夾具).
+2. **一律以該複本之根為工作目錄**:`npm --prefix <根> test`(實測 script 之 cwd 即 `<根>`),或以包裝程式設定工作目錄與其專案根變數;**不自上層專案之目錄直接起 runner**.派工時任務書須明寫此條(全域 §2.1〈任務書必寫〉).
+3. 沙箱位於另一個專案之樹下時:先在沙箱**自建** `node_modules`,放相依套件之發布包複本(不建目錄連結);不用 git;eslint 明指該套件之設定**並隔絕上層之設定**:eslint 8(`.eslintrc*`)為 `-c <設定檔> --no-eslintrc --resolve-plugins-relative-to <沙箱根>`——只給 `-c` 時,該套件之設定未寫 `root: true` 即向上合併上層專案之 `.eslintrc*`(8.57.1 實測:上層之規則照樣報錯;提案端另見 plugin 重複載入而無輸出);9 以上之 flat config 依其說明.
+4. **要證明沒有向上解析**:以 `NODE_OPTIONS=--import=<守門模組>` 加 `module.registerHooks` 掛解析守門,凡解析到沙箱之外即拋錯(寫法與實測見 references;ESM 與 CJS 皆擋).
+5. 於**發布包解開之目錄**跑全套:`npm pack` 之發布包不含 `.gitignore`,依賴它之測試於此配置必敗,驗證步驟須寫明哪些測試因此排除;安裝相依產生之 `package-lock.json` 視 npm 版本可能含倉庫位址,跑「發布內容不含內網位址」類之測試前先檢查並刪除.每輪之步驟(pack → 解開 → 複製 lockfile → `npm ci` → 移除真實外部 CLI 之 PATH 並驗證 → 限制平行度)、新版冷卻期之 `ETARGET`,以及解開目錄可兼作變異之鏡像根,見 references §3 第 5 點.
+6. **跑全套前先查有無會安裝瀏覽器或外部執行檔之測試**(Grep `ensureChromium`、`chromium`、`install`、下載外部執行檔之函式名):有則以環境變數把快取指到沙箱內(如 `PLAYWRIGHT_BROWSERS_PATH`,同 §5.3 第 6 點),或排除該類測試並於報告寫明;不寫入使用者共用之快取——沙箱所裝之版本與共用快取所配者不同時,即在共用快取另裝一版,中途逾時則留下鎖目錄(Playwright 為 `__dirlock`),使用者之其他套件其後安裝瀏覽器時受阻.事後檢查共用快取無新增之鎖或安裝目錄,有則回報.
+7. **乾淨目錄安裝後原生模組沒有建置**:npm 12 擋未列入 `allowScripts` 之安裝腳本(警告 `npm warn install-scripts … had install scripts blocked`,離開碼仍為 0),原生模組(如 `sqlite3`)要到執行時才報 `Could not locate the bindings file`.先看安裝紀錄有無該警告;審過其腳本內容後以 `npm --prefix <乾淨目錄> install-scripts approve <套件>` 放行(寫入該目錄 `package.json` 之 `allowScripts`,只放行、不執行),再 `npm --prefix <乾淨目錄> rebuild <套件>`(不帶 `--prefix` 即作用到當前專案)——專案範圍之安裝不收命令列之 `--allow-scripts`(報 `EALLOWSCRIPTS`;以上 npm 12.1.0 實測,以本機 tarball 相依為例).不要執行任何腳本者,改自本套件之 `node_modules` 複製同版之建置產物並於報告寫明.建乾淨目錄之 `package.json` 以寫檔建立(skill[role-handler-for-command-windows] §2.7).典型錯誤形狀:乾淨目錄實跑缺 binding,被當成發布包缺檔去查 `files`.
+8. **`npm pack --json` 之回傳形狀隨 npm 版本而異**:npm 12 回以套件名為鍵之物件(12.1.0 實測),之前版本為陣列(舊版之形狀未另實測);解析腳本兩種皆收(`Array.isArray(o) ? o[0] : Object.values(o)[0]`).典型錯誤形狀:驗證發布包之腳本取 `o[0].filename`,升 npm 12 後 `o[0]` 為 `undefined` 而拋 `TypeError`.
+
 ## 1. 為何要守門
 
 裸名匯入(`import x from 'pkg'`)在沙箱之 `node_modules` 找不到時,會**向上層目錄逐層尋找**:沙箱位於另一個專案之樹下時,解析到上層專案之 `node_modules`,版本不同而測試照過,沒有任何訊息.實測(無守門):沙箱內 `import x from 'outerpkg'`(ESM)與 `require('outerpkg')`(CJS)皆成功解析到上層目錄之副本,離開碼 0.git 與 eslint 同理向上讀上層專案之設定(§5.1 第 3 點).
@@ -67,3 +80,9 @@ NODE_OPTIONS="--import=file:///<守門模組絕對路徑>" SANDBOX_ROOT=<沙箱�
    - 本機 npm 設有新版冷卻期(`min-release-age`)而 lockfile 之版本仍在冷卻期內者,`npm ci` 報 `ETARGET`(提案所述:約 3 分鐘後才失敗,並留下半裝之 `node_modules`,重試前先刪除);只在 lockfile 之版本與工作樹已安裝者相同時,才對該驗證複本以 `--min-release-age=0` 覆寫——不藉此引入新版本.
    - 解開之目錄自帶 `node_modules`、無目錄連結,可兼作變異之鏡像根.
    - 每輪步驟相同而各套件各寫一份包裝者,宜提案由自有套件之共用工具提供,不在技能內附腳本.
+
+## 檢核
+
+(由 SKILL.md §7 完成前勾選移入;不適用者寫明理由.)
+
+- [ ] 跑他套件之複本／沙箱測試者:以複本之根為工作目錄,沙箱自建 `node_modules`(無目錄連結),已掛解析守門並確認其會觸發(§5.1)
