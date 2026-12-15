@@ -18,7 +18,7 @@
 
 ## 確定性渲染：旗標組由單一 wrapper 供給（原 §8.4）
 
-headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶發散落差異，CJK 較穩故常只 eng 中招）。旗標組由共用套件 `w-package-tools-e2e` 之 `chromiumLaunchArgs` 供給，不各自手寫：共 8 項——光柵化 6 項 `--disable-gpu` `--force-color-profile=srgb` `--disable-lcd-text` `--disable-font-subpixel-positioning` `--disable-skia-runtime-opts` `--disable-partial-raster`，加語系 `--lang=zh-TW`（Chromium 159 起不再繼承主機語系，generic 字族隨之改變）與 `--disable-smooth-scrolling`（捲動即時到位，免動畫相位造成時序競賽）（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30；增減以套件為準）。須另加旗標者經 `launchBrowser` 之 `opt.args` 附加；各專案之偏離在映射表寫依據；`--font-render-hinting=none` ≠ `--disable-font-subpixel-positioning`；不假設旗標有效，用 CDP `SystemInfo.getInfo` 印 `featureStatus`。與 per-case fresh browser 綁定使用。
+headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶發散落差異，CJK 較穩故常只 eng 中招）。旗標組由共用套件 `w-package-tools-e2e` 之 `chromiumLaunchArgs` 供給，不各自手寫：共 8 項——光柵化 6 項 `--disable-gpu` `--force-color-profile=srgb` `--disable-lcd-text` `--disable-font-subpixel-positioning` `--disable-skia-runtime-opts` `--disable-partial-raster`，加語系 `--lang=zh-TW`（Chromium 159 起不再繼承主機語系，generic 字族隨之改變）與 `--disable-smooth-scrolling`（捲動即時到位，免動畫相位造成時序競賽；使用端回報 Chromium 159 之預設已非平滑，旗標仍保留以免日後預設改回）（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30；增減以套件為準）。須另加旗標者經 `launchBrowser` 之 `opt.args` 附加；各專案之偏離在映射表寫依據；`--font-render-hinting=none` ≠ `--disable-font-subpixel-positioning`；不假設旗標有效，用 CDP `SystemInfo.getInfo` 印 `featureStatus`。與 per-case fresh browser 綁定使用。
 
 共用設定為截圖穩定而關閉動畫（context 設 `reducedMotion: 'reduce'`、注入 `animation: none !important`、`transition: none !important`）時，**不可沿用該設定判斷動畫有無**：要驗證動畫在不在動，另開 `reducedMotion: 'no-preference'` 且不注入該樣式之 context；使用者回報動畫消失之診斷步驟見 skill[role-coder-for-ui] §6。
 

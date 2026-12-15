@@ -242,7 +242,7 @@ await wda.dispatchOpencode(prompt, {
 - **`useStoredAuth` 只接受原始布林**（1.0.109 起）：給了非布林（`'false'`、`'true'`、`0`、`1`、`''`、物件、陣列、`Boolean` 包裝物件等）回 `params`、`attempts: 0`、不起子程序。`true`、`false`、未給（`undefined`／`null`）照舊。遞補層於發 `try` 之前即判。
 - 風險備忘（套件檔頭記載）：原始碼的 `Auth.set` 會以注入內容為底寫回 `auth.json`，但只在 OAuth 權杖刷新等寫入時發生；api 型金鑰與空憑證皆無刷新，實測未觸發。
 
-### 展開條目：`resolveProviders` 的五個回傳欄位
+### 展開條目：`resolveProviders` 的六個回傳欄位
 
 ```javascript
 import providers from 'w-dispatch-ai/src/providers.mjs';
@@ -271,8 +271,29 @@ if (missing.length > 0) {
 | `skipped` | 缺對應環境變數而**自動停用**的條目（不中斷、不 throw），形如 `{ id, envVar }` |
 | `missing` | `pick` 查無之 id |
 | `hints` | `missing` 之拼寫提示（最接近的可用 id），僅相似度最高者非保證正解 |
+| `warnings` | 環境變數層之警示（如 `*_KEYS` 遇分號視同逗號並回報），形如 `{ envVar, code, message, ids }`，不含金鑰值；無疑慮為 `[]` |
 
 **`skipped` 與 `missing` 都要看**：前者是「金鑰沒給」、後者是「id 打錯」，兩種都讓鏈默默變短，而症狀都是「遞補很快就走完卻沒成功」。
+
+**把展開後之條目交給 `dispatchAiFallback`：條目陣列放在第 2 引數之物件內**（只文件範例，未對本條實跑）：
+
+```javascript
+import dispatchAiFallback from 'w-dispatch-ai/src/dispatchAiFallback.mjs';
+
+// ps 為上方 resolveProviders 之 providers（missing 已擋下）
+let r = await dispatchAiFallback(prompt, {
+    providers: ps,                                  // 第 2 引數是選項物件，providers 是其中一鍵
+    timeoutMs: 14_400_000,
+    minAttemptMs: 14_400_000,
+    budgetMs: ps.length * 14_400_000 + 600_000,     // 三值成套，budgetMs 須大於 minAttemptMs（見〈逾時與等待〉）
+    validate: 'nonempty',
+});
+if (!r.ok && r.errorType === 'quota') {
+    // 全部條目額度用盡（單條目之判準同為 errorType: 'quota'，另帶 failureKind: 'no-credit'）：由呼叫端決定換組或延後
+}
+```
+
+**典型錯誤形狀**：寫成 `dispatchAiFallback(prompt, ps)`（條目陣列直接當第 2 引數），回 `ok: false`、`errorType: 'params'`、耗時 0 毫秒、不起任何嘗試（訊息隨版本而異，舊版為 `providers must be a non-empty array`），被誤認為「條目都不可用」；另一形為選項放第 3 引數，靜默忽略（見 skill[dispatch-codex]〈必要預設值〉）。
 
 ### 展開後的後處理：`exes` 與 `patch`
 
@@ -529,6 +550,8 @@ const probe = await wda.dispatchOpencode(
 ```
 
 探測失敗時先修目錄範圍與代理權限，不要改提示詞重試。
+
+**審查副本若自行 `git init` 且帶 `.gitignore`，opencode 之 glob 會跳過被忽略之路徑**（使用端回報；他家未驗）：待審之依賴原始碼放在副本之 `node_modules/<依賴>/src` 等被忽略之路徑時，glob 連續多次回 `No files found`，直接 Read 同一路徑卻成功，被派對象據此報告「找不到檔案」。處置：待審之依賴原始碼不放在副本中被 `.gitignore` 涵蓋之路徑（或副本不放該條忽略），提示詞內直接給檔案路徑；能力探測另加一項 glob 該路徑，與直接 Read 之結果對照。
 
 探測與正式派工之選項還要**一併決定是否停用指示檔與技能之自動載入**（`env: { OPENCODE_DISABLE_CLAUDE_CODE: '1' }`；只依提示詞行事之派工一律帶，見〈指示檔與技能之自動載入〉），兩者帶法要一致，否則探測過了不代表正式派工收到同樣之指示。
 

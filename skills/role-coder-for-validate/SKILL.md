@@ -20,19 +20,20 @@ description: |
 | 升級相依（尤其大版）、換或改建置工具；改 `package.json` 之相依後驗下游 | Step 1 第 3 點、Step 3 第 5 點 | `相依升級.md` |
 | 帶時限之詢問或後備（結束前詢問使用端是否續行、以總時限之剩餘預算封頂之等待） | Step 1 預算軸 | `預算軸.md` |
 | 本批要改之檔未入版控（`git status` 為 `??`）或已有未提交改動；取改前版；`git apply -R`、`core.autocrlf`；寫「改前行為」；核對換行 | Step 2 第 5 點 | `改前副本.md` |
-| 改函數之名稱、簽章、回傳形狀；改訊息字串、常數；改某鍵無效值之處置；改預設值（綁定位址、埠、路徑）；改共用之讀取器或選項解析器；以搜尋盤點站點 | Step 2 第 6 點 | `改動前搜釘住之斷言.md` |
+| 改函數之名稱、簽章、回傳形狀；改訊息字串、常數；改某鍵無效值之處置；改預設值（綁定位址、埠、路徑）；改共用之讀取器或選項解析器；以搜尋盤點站點；新增 `import` 或控制區塊 | Step 2 第 6 點 | `改動前搜釘住之斷言.md` |
 | 以 Edit 工具改過檔（交付前之空白核對） | Step 2 第 7 點 | `Edit後之空白核對.md` |
-| Write／Edit 之內容含 `\uXXXX`（正則之字元範圍、字串跳脫） | Step 2 第 8 點 | `跳脫碼回驗.md` |
-| 重構或資料處理之前後輸出對拍（L3）、新舊版比對、「0 處不同」之結論；排序入雜湊或快取鍵 | Step 3 第 6 點 | `對拍工具.md` |
-| 把會拋錯之寫入呼叫改為回結果物件；函式改為失敗回 `null`／`''` | Step 6 | `失敗回傳方式之改變.md` |
+| Write／Edit 之內容或 `old_string` 含 `\uXXXX`（正則之字元範圍、字串跳脫） | Step 2 第 8 點 | `跳脫碼回驗.md` |
+| 重構或資料處理之前後輸出對拍（L3）、新舊版比對、「0 處不同」之結論；證明「只改註解」；排序入雜湊或快取鍵 | Step 3 第 6 點 | `對拍工具.md` |
+| 把會拋錯之寫入呼叫改為回結果物件；函式改為失敗回 `null`／`''`；改為不寫入傳入之物件 | Step 6 | `失敗回傳方式之改變.md` |
 | 把 `Date`、陣列、物件傳給使用端之回呼（格式化函數、觀察回調、告警回調） | Step 6 | `交給回呼之可變物件.md` |
 | 以名稱、路徑字串或查詢條件篩選或列舉輸入（檔案、資料夾、資料表、記錄） | Step 6 | `輸入選取為空.md` |
 | 多來源以鍵合併；改寫鍵（加前綴、去後綴、正規化）；新增來源或新讀入某欄 | Step 6 | `改寫合併鍵.md` |
 | 把寬鬆之組鍵、解析或檢查改為嚴格（空值即拋錯、不合即略過或記警告） | Step 6 | `改為嚴格.md` |
-| 標記檔、鎖檔、心跳、殘留鎖之回收、取號重試、清理空資料夾 | Step 6 標記與鎖 | `標記與鎖.md` |
+| 標記檔、鎖檔、心跳、殘留鎖之回收、取號重試、清理空資料夾、名額上限、終態重入 | Step 6 標記與鎖 | `標記與鎖.md` |
 | `JSON.stringify` 之 replacer、`toJSON`、循環偵測、任意深度之遮蔽或截斷 | Step 6 | `replacer之任意深度規則.md` |
 | 寫或改輸入之判定式：`Number(`、真值判斷、`get(o, k, def)` 換 `?? def`、以正規式模擬 CSS、HTML、`srcset` 之斷詞 | Step 6 | `判定式之改寫與對抗案例.md` |
 | 新增或改動第三方套件之 `import`／`require`；改入口匯出、`main` 或 `dist`；發布流程含 jsdoc | Step 7 | `L0d之盲點.md` |
+| 以 `import()` 驗模組可載入（L0a），而該檔可能是命令列進入點（`#!`、`bin`） | Step 3 第 1 點 | `L0a之匯入檢查.md` |
 | 碰到 wsemi、w-*（新增或修改呼叫、包成服務或 API、升版後調整）；開發新自有套件或其原型 | §5 決策表、Step 7b | `自有套件使用界線.md`、`自有套件濫用檢測.md` |
 | 探測或驗收會開出可見視窗（`headless: false`、經 COM 起 Office、GUI 程式） | Step 8 第 4 點 | `可見視窗之實測.md` |
 | 審閱他人或其他 agent 產出之程式；回報前自查常見錯法 | §9 | `反模式對照.md` |
@@ -309,7 +310,7 @@ description: |
 - [references/產物範本.md](references/產物範本.md)：六問卡、需求可追溯矩陣、檢查紀錄、根因紀錄、實體帳冊、使用者視角驗收紀錄、覆蓋聲明的欄位與範例列。
 - [references/完整範例.md](references/完整範例.md)：一個小任務從 Step 0 走到 Step 9 的完整示範。
 - [references/驗證框架摘要.md](references/驗證框架摘要.md)：原文框架摘要、兩張原始分層表與出處。
-- [references/自有套件濫用檢測.md](references/自有套件濫用檢測.md)：濫用自有套件之典型形狀、原則、掃描規則、待判讀三問、已知要檢測之項目與命中處置；掃描 `scripts/audit-own-pkg.mjs`（只讀檔、無第三方依賴）與其自我測試 `scripts/audit-own-pkg.selftest.mjs`。
-- [references/對拍工具.md](references/對拍工具.md)：L3 前後輸出對拍之工具（雜湊整個輸出樹、前進式假時鐘、記錄請求之參數與標頭）與先以三種變異驗工具本身，以及輸入涵蓋與變異自證、正規化須窄須校準須有負對照、夾具之情境（開啟＋既有資料）；Step 3 第 6 點之細則。
+- [references/自有套件濫用檢測.md](references/自有套件濫用檢測.md)：濫用自有套件之原則、掃描規則（`scripts/audit-own-pkg.mjs`）與命中處置。
+- [references/對拍工具.md](references/對拍工具.md)：L3 對拍之工具與鑑別力驗證；Step 3 第 6 點之細則。
 - 相關技能：skill[role-coder-for-test-e2e]（L5 的 e2e 寫法、baseline、flake 處置）、skill[role-coder-for-vue-ui]（Vue UI 非同步提交與 handler 的 canonical 寫法）；skill[role-writer-for-validate]（報告側自檢）——交付說明若描述本次改動，程式先用本技能驗，報告再用它驗；skill[dispatch-claude]、skill[dispatch-codex]、skill[dispatch-opencode]（外部複審；派工要點見 `references/產物範本.md` §7）。
 - 其餘情境參考檔：見〈依任務找章節與參考檔〉。

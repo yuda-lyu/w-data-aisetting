@@ -1,13 +1,13 @@
 ---
 name: role-coder-for-vue-ui
 description: |
-  Vue UI 程式規範技能（w-component-vue / Vue 2 系）：非同步提交統一寫法（core() 五段結構、loading 成對開關——finally 只關本流程持有者、遮罩宜為持有數，可預期錯誤走 inline 紅字，外包 runSubmit 送出流程狀態）、Vue 2 template `@event` handler 禁用 async 開頭 inline arrow（compiler 靜默編錯陷阱）、有副作用按鈕之雙擊防護（`promiseUnlock` 鎖交給 runSubmit 至請求結束、handler 不解鎖；鍵盤 Enter 與輸入框 Enter 同一流程狀態；結果訊息框期間重入仍擋；單例訊息框須了結前一等待者；後端依操作者占位）、w-component-vue 按鈕之已知缺陷與焦點色（自訂強色底須一併給焦點色）、slot 狀態於 mousedown 更新時以 class 切換（換掉游標下元素即收不到 `click`）。
-  觸發條件：凡撰寫或修改 Vue UI 之非同步提交流程（UI 函式呼叫 async 後端函式、loading/錯誤處理）、template `@event` handler、`promiseUnlock` 按鈕、按鈕自訂底色、送出鈕／確認框／結果訊息框之防連發、或以 `show()` 回傳 promise 之單例對話框、或依元件傳給 slot 之狀態以 `v-if`／`:key` 換元素的任務——寫/改/審/重構——必先調用本技能，整篇入 context 逐項比對後才動工。
+  Vue UI 程式規範技能（w-component-vue / Vue 2 系）：非同步提交統一寫法（core() 五段結構、loading 成對開關——finally 只關本流程持有者、遮罩宜為持有數，可預期錯誤走 inline 紅字，外包 runSubmit 送出流程狀態）、Vue 2 template `@event` handler 禁用 async 開頭 inline arrow（compiler 靜默編錯陷阱）、有副作用按鈕之雙擊防護（`promiseUnlock` 鎖交給 runSubmit 至請求結束、handler 不解鎖；鍵盤 Enter 與輸入框 Enter 同一流程狀態；結果訊息框期間重入仍擋；單例訊息框須了結前一等待者；後端依操作者占位）、w-component-vue 按鈕之已知缺陷與焦點色（自訂強色底須一併給焦點色）、slot 狀態於 mousedown 更新時以 class 切換（換掉游標下元素即收不到 `click`）、以宿主給之 id 作響應式物件之鍵須加前綴。
+  觸發條件：凡撰寫或修改 Vue UI 之非同步提交流程（UI 函式呼叫 async 後端函式、loading/錯誤處理）、template `@event` handler、`promiseUnlock` 按鈕、按鈕自訂底色、送出鈕／確認框／結果訊息框之防連發、或以 `show()` 回傳 promise 之單例對話框、或依元件傳給 slot 之狀態以 `v-if`／`:key` 換元素、或以宿主給之 id 作響應式物件之鍵的任務——寫/改/審/重構——必先調用本技能，整篇入 context 逐項比對後才動工。
 ---
 
 # Vue UI 程式規範
 
-**觸發條件**:凡撰寫或修改 Vue UI 之非同步提交流程,template `@event` handler,`promiseUnlock` 按鈕,按鈕自訂底色,送出防連發,單例對話框,或依元件傳給 slot 之狀態換元素的任務,本篇整篇入 context 逐項比對.
+**觸發條件**:凡撰寫或修改 Vue UI 之非同步提交流程,template `@event` handler,`promiseUnlock` 按鈕,按鈕自訂底色,送出防連發,單例對話框,依元件傳給 slot 之狀態換元素,或以宿主給之 id 作響應式物件之鍵的任務,本篇整篇入 context 逐項比對.
 
 沿革(日期事件、舊版元件缺陷之處置)見 [references/vue-ui-check-history.md](references/vue-ui-check-history.md),本檔只寫現行規則.
 
@@ -105,3 +105,7 @@ Vue 2 compiler 對 `@event="async (args)=>{...}"` 會靜默編錯(fnExpRE 不匹
 ## 4. 狀態於 `mousedown` 即更新並傳給 slot 者:以 class 切換,不換掉游標下之元素
 
 元件於 `mousedown` 就更新選取等狀態並傳給 slot(如 `selected`)時,宿主若以 `v-if`／`:key` 依該狀態換掉游標下之元素,按下之元素在放開前已被移出 DOM,收不到 `click`(使用端以 Chromium headless 探測:換上之新元素只收到 `mouseup`,整頁無 `click`)——掛在該處之 `@click`、依 `click` 開啟之彈窗皆不觸發,以 `mousedown`／`mouseup` 自行判定之點擊仍照常,故容易漏看.宿主模板改以 class 切換外觀(元素保持同一個);元件作者提供這類 slot 時於文件寫明此限制.游標下節點被移除之另一類後果(hover 殘留)見 §3 第 6 點.**典型錯誤形狀**:slot 內寫 `<b v-if="selected">…</b><i v-else>…</i>`,第一次點擊只完成選取,`@click` 沒有反應.
+
+## 5. 以宿主給之 id 作響應式物件之鍵:一律加前綴
+
+宿主給之 id(節點、框、列之編號)直接作 Vue 2 響應式一般物件之鍵(`this.$set(obj, id, …)`,或 `data` 內之表)時:`'_isVue'`、`'__ob__'` 使 `observe` 之特殊處置生效,`'__proto__'` 改寫原型,其後之鍵不再被追蹤(使用端回報);`'constructor'`、`'toString'` 等 `Object.prototype` 之成員名,於該鍵未寫入時讀得繼承之成員(真值,如 `({}).constructor`),被當成已有資料.鍵一律加前綴(`'f:' + id`);測試以這些 id 加一個普通 id 迴圈,鍵以實作之函式求(去前綴之變異才只在相撞之 id 轉紅),並斷言物件之原型仍為 `Object.prototype`.**典型錯誤形狀**:id 為 `constructor` 之項從未寫入,卻被判為已有資料而憑空多出一筆結果.

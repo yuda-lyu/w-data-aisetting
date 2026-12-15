@@ -20,6 +20,10 @@ description: 盤點當前專案套件更新(ncu 或 npx npm-check-updates),依�
 
 不必盤點、只為用某自有套件之新版(如 issue 結案後依全域設定 §5.2 升級)而 `npm i <套件>@<版>` 時,同樣要做更新後之核對:npm 為滿足其相依範圍,常把**共用之自有套件**(如 wsemi)之頂層副本一併升版,而所有未自帶該相依之自有套件都改用新版——只核對指名之套件會漏掉。步驟:1(registry 檢查)→ 2 之最後一點(安裝前快照)→ 安裝 → 6、6a、6b、7(核對對象依 6 之快照比對,不只指名者)。
 
+## 內附腳本(scripts/)
+
+步驟 2、6a、6b 之機械部分收為三支腳本,只用 node 內建模組,不連網、不執行任何安裝;不認得之參數(含 `--help`)只印用法並以離開碼 2 結束。腳本路徑相對本檔所在資料夾(下稱 `<本技能目錄>`);各腳本之判準與參數全文見其印出之用法。自驗:`node <本技能目錄>/scripts/self-test.mjs`(於專案根執行,建夾具於 `./tmp/update-pks-selftest/` 並刪除;末行 `RESULT cases=N fail=0`;屬測試,依 skill[role-coder-for-test] 執行)。
+
 ## 步驟
 
 ### 1. 前置檢查
@@ -44,7 +48,11 @@ description: 盤點當前專案套件更新(ncu 或 npx npm-check-updates),依�
 
 - 輸出為 JSON(`{套件名: 新版本範圍}`)。空物件 `{}` 表示全部已是最新,直接回報並結束。
 - 讀 `package.json` 取各套件現行版本,組出 `套件名 現行 → 最新` 對照,並判定各套件是否 major 跳版(比對兩邊 semver 第一碼)。
-- **安裝前快照全部自有套件之實裝版本**:走訪 `node_modules`(含巢狀之 `node_modules/<套件>/node_modules/…`)下每個名為 `wsemi` 或 `w-*` 之 `package.json`,記「路徑 → 版本」於 `./tmp/<案名>/own-before.json`——不只更新名單內者:未列於 `package.json`、經其他自有套件帶入之副本,也會被 npm 連帶升版;未安裝者記 package.json 之範圍。`npm i` 之後 node_modules 只剩新版,步驟 6、6b 須以此界定核對對象與要讀之變更範圍。
+- **安裝前快照**(`npm i` 之後 node_modules 只剩新版,步驟 6、6b 須以此界定核對對象與要讀之變更範圍):執行 [snapshot.mjs](scripts/snapshot.mjs)
+  ```bash
+  node <本技能目錄>/scripts/snapshot.mjs --out ./tmp/<案名>/own-before.json
+  ```
+  記全部自有套件之實裝版本(含巢狀 `node_modules/<套件>/node_modules/…`;不只更新名單內者:未列於 `package.json`、經其他自有套件帶入之副本,也會被 npm 連帶升版)、`package.json` 相依宣告(未安裝者記其範圍)、頂層全部套件版本與 lockfile 內自有套件版本;末行 `SNAPSHOT own=… topLevel=… installed=…`。
 
 ### 3. 分組呈現
 
@@ -77,30 +85,42 @@ npm i --no-audit --no-fund
 - `npm i` exit code 為 0 且輸出無 `ERR!`。
 - **未執行之安裝腳本**(npm 12 起,未核准之 `install` 腳本不執行,只印 `npm warn install-scripts <套件>@<版> (…)`,離開碼仍為 0、無 `ERR!`):輸出有此警告時,逐一列出所列套件,判定其是否於本次被重裝(安裝前後之版本,或安裝目錄之修改時間);**被重裝者**其安裝腳本未執行,於子程序實際載入(`require`／`import`;原生模組另呼叫一個最小功能,如建一個 2×2 之畫布、建立一個不連線之用戶端物件),未被重裝者亦實際載入一次確認。載入失敗者**不自行核准**安裝腳本(安全取捨屬使用端),列為須使用者裁示:是否 `npm install-scripts approve <套件>` 後 `npm rebuild <套件>`,核准並重建後再載入一次。原生模組常為間接依賴(6a 只匯入使用端直接引用之套件,看不到它),故不以 6a 代替本項。結果寫入步驟 7 之一列「未執行之安裝腳本」;使用端會把 `node_modules` 打包上線者,於打包前確認此列皆正常。
 - 逐一以 `node -e "console.log(require('./node_modules/<套件>/package.json').version)"` 抽驗本次更新的套件(至少自有套件全部),確認 node_modules 內版本 = package.json 新版本(避免[以為更新了但 node_modules 是舊的]假象)。
-- **安裝後再快照一次並與 `own-before.json` 比對**,列出**版本有變之全部自有套件**(含被連帶升版者、巢狀副本與新出現／消失者),此清單為 6b 之核對對象,不以更新名單代替。
+- **安裝後比對安裝前快照**:以 [compare-closure.mjs](scripts/compare-closure.mjs)(用法見 6b)列出**版本有變之全部自有套件**(含被連帶升版者、巢狀副本與新出現／消失者),此清單為 6b 之核對對象,不以更新名單代替。
 
 ### 6a. 使用端引用之可解析性(更新完再檢查)
 
 步驟 6 只驗自有套件本身之版本,6b 只看自有套件之對外介面;**依賴樹改變**使使用端之引用落空,兩者都看不到。使用端直接引用、卻未列於自己 `package.json` 之套件,原由某自有套件間接帶入,自有套件改依賴後即消失——版本抽驗全過、變更紀錄也未必寫「使用端須另裝」。
 
-1. **列出使用端引用之全部套件**:以 Grep 收集專案內(src、server、測試、工具與根目錄腳本)`import … from '<x>'`、`import('<x>')`、`require('<x>')` 之 bare specifier(取套件名;含深層匯入 `pkg/src/a.mjs`);另收設定檔內以字串引用者(`babel.config.js` 之 presets／plugins、`.eslintrc*`／`eslint.config.*` 之 parser／plugins／extends、`vue.config.js`、`postcss.config.*` 等)。
-2. **於子程序逐一實際匯入**:對象只限第 1 點收得之**套件 specifier**(bare 或套件深層路徑,如 `pkg`、`pkg/src/a.mjs`);專案自身之原始檔(相對或絕對路徑)不在 6a 之範圍,不匯入。每個 specifier 各起一個子程序,在專案根(`cwd`)以 `node --input-type=module -e "await import(process.env.UPKS_SPEC)"` 匯入一次,specifier 以子程序之環境變數 `UPKS_SPEC` 傳入(逾時數秒;`windowsHide: true`),以匯入成功與否為準。
-   - **specifier 不放命令列引數**:舊寫法 `-e "await import(process.argv[1])" <specifier>` 把 specifier 放在 `process.argv[1]`;以「`process.argv[1]` 是否為本檔」判直接執行之模組,於 specifier 恰為其檔之路徑時被判為直接執行而真的執行;把 `argv[1]` 當 specifier 解析後比對者(`import.meta.resolve(process.argv[1]) === import.meta.url`),以 bare specifier 匯入時亦然(見〈為何不只 `resolve`〉之 2026-12-10 實測)。典型錯誤形狀:以舊寫法、以檔案路徑匯入一個以 `isDirectRun(import.meta.url)` 守住之命令列檔,真的執行了其主流程(一次評測)並呼叫一次外部 AI 模型。改以環境變數傳入時子程序之 `process.argv[1]` 為 `undefined`,上述比對皆不成立而不執行;不防 `argv[1]` 缺者則於匯入時拋錯,見下點。
-   - **先排除命令列進入點**:這類模組一匯入即執行(缺必填參數而拒跑,有參數則可能真的執行並寫入);含直接執行判定之模組,在環境變數寫法下不執行(七種守門皆然,見〈為何不只 `resolve`〉之 2026-12-10 實測),但不防 `argv[1]` 缺者於匯入時拋錯,被誤當成依賴消失,且有無此防護須讀判定函數才知,故列於下之直接執行判定一律排除。先以子程序 `import.meta.resolve(process.env.UPKS_SPEC)`(只解析、不執行;specifier 同樣以環境變數傳入)取得實際檔案,符合下列任一者**只以 `fs.existsSync` 確認檔案存在**,不匯入:檔頭有 `#!`;所屬套件 `package.json` 之 `bin` 所列;檔內於頂層讀 `process.argv` 並執行者(含 `process.argv` 者從嚴排除);檔內有直接執行判定者(從嚴排除)——`isDirectRun(`、`import.meta.main`、`import.meta.url` 或 `fileURLToPath(import.meta.url)` 與他值之相等或不等比對(左右任一側;如 `import.meta.url === pathToFileURL(process.argv[1]).href`、`fileURLToPath(import.meta.url) === …`),以及其他以 `import.meta` 或 `import.meta.url` 為唯一引數之函數呼叫(不論用於 `if`、`&&`、三元式或先存入變數;`fileURLToPath`、`createRequire`、`new URL` 等取自身路徑者除外;如 `isMain(import.meta.url)`、`esMain(import.meta)`;判定函數常定義於他檔,進入點本身不含 `process.argv`)。CommonJS 之 `require.main === module` 於新舊兩種寫法下皆不成立(實測),不列(列入則此類 CommonJS 檔只確認存在,其相依不經匯入檢查);`import.meta.main` 於兩種寫法下同樣不成立,從嚴列入。
-   - **會呼叫外部 AI CLI 或連網服務之命令列進入點**:所匯入之套件內有此類進入點者,或專案內有此類進入點者(防專案自身原始檔之路徑被誤收進第 1 點之清單),匯入之子程序以 `process.execPath`(node 之絕對路徑;`PATH` 已不含 node)起,環境變數 `PATH` 只給一個空資料夾,使上列排除漏收而誤執行時,以名稱經 `PATH` 尋找之 CLI 找不到;不可只保留 node 所在之資料夾(npm 全域安裝之 CLI 可能與 node 同夾,如 Unix 上 npm 之預設 `prefix`,兩者同在 `<prefix>/bin`)。以絕對路徑或其他環境變數定位 CLI 者,以及連網服務,不受 `PATH` 影響,須確認上列排除已涵蓋其全部進入點。
-   - **為何不只 `resolve`**:`require.resolve` 對僅提供 `import` 條件之 ESM 套件報失敗(假陽性),`import.meta.resolve` 雖過,卻看不到「可解析、載入時其相依已消失」(匯入才失敗)與「載入即懸置」(匯入逾時)。實測(2026-11-19,Node v24.22.1,夾具套件):僅 `import` 條件之 ESM 套件——`require.resolve` 失敗、`import.meta.resolve` 與 `import()` 成功;載入時缺相依之套件——兩種 `resolve` 皆成功、`import()` 失敗;頂層懸置之套件——`resolve` 成功、`import()` 逾時;三種命令列進入點(檔頭有 `#!`;僅列於 `bin`、無 `#!`;頂層讀 `process.argv`、無 `#!` 且不在 `bin`)不排除而直接匯入時皆被執行(寫出標記檔),依上列判準排除後 0 個被執行。實測(2026-12-10,Node v24.22.1,Windows,夾具套件;進入點被執行時只寫標記檔,④之進入點另以殼層呼叫只寫標記檔之假 CLI):守門七種——(a)`isDirectRun(import.meta.url)`(判定函數定義於他檔,比對 `argv[1]` 與模組路徑,兩端 realpath、Windows 上不分大小寫;分防護版〔`argv[1]` 缺或 realpath 失敗皆回 false〕與無防護版)、(b)`import.meta.main`、(c)`import.meta.url === pathToFileURL(process.argv[1]).href`、(d)`process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)`、(e)`process.argv[1] && import.meta.resolve(process.argv[1]) === import.meta.url`、(f)`esMain(import.meta) && main()`(判定函數定義於他檔,先判 `argv[1]`)、(g)CommonJS 之 `require.main === module`;(e) 以外各以 `node <檔>` 直接執行時皆執行(正對照;(e) 於 Windows 以絕對路徑直接執行時,`import.meta.resolve` 把磁碟機代號當成 URL scheme 而比對不成立,其正對照為下列舊寫法之 bare 匯入)。①**舊寫法**:以檔案路徑為 specifier 時 (a)(兩版)(c)(d)(f) 被執行、(e) 未執行;以套件深層路徑之 bare specifier 時 (e) 被執行,無防護版之 (a) 因 realpath 找不到 `argv[1]`(相對路徑 `<套件>/…` 不存在)而拋 `ENOENT`、匯入失敗,防護版之 (a) 與 (c)(d)(f) 未執行;(b)(g) 於兩種 specifier 皆未執行。②**新寫法**(環境變數傳入):七種於兩種 specifier 皆 0 個被執行;無防護版之 (a) 與 (c) 於匯入時拋錯(`ENOENT`、`ERR_INVALID_ARG_TYPE`)而匯入失敗,防護版之 (a) 與 (d)(e)(f) 先判 `argv[1]` 而未拋錯——有無此防護須讀判定函數才知,故含直接執行判定者一律依〈先排除命令列進入點〉之判準排除;無守門之三種命令列進入點於新寫法仍被執行。③**排除判準**:修改前之判準於七種守門中只命中含 `process.argv` 之 (c)(d)(e),漏 (a)(f)(進入點本身不含 `process.argv`)與 (b);修改後之判準命中 (a)～(f) 與三種命令列進入點,不命中 (g);另以文字樣本驗判準(不執行):`if (cond() && isMain(import.meta.url))`、`process.env.RUN && esMain(import.meta)`、先存入變數再判斷、三元式、`import.meta.url == …` 皆命中,只以 `fileURLToPath(import.meta.url)`(含置於 `if` 條件內者)、`createRequire(import.meta.url)`、`new URL(import.meta.url)` 取自身路徑者與夾具中之兩個一般模組皆不命中。④**`PATH`**:以防護版之 (a) 守住、`main()` 內以殼層用名稱呼叫假 CLI 之進入點,舊寫法以檔案路徑匯入時,`PATH` 含假 CLI 則假 CLI 被呼叫,`PATH` 只給空資料夾則進入點仍執行而假 CLI 未被呼叫;舊寫法以 bare specifier 匯入(兩種 `PATH`),與新寫法之兩種 specifier、兩種 `PATH`,進入點與假 CLI 皆未執行。⑤以 `import.meta.resolve` 解析 specifier 時,上列各檔皆未執行。
-   - **失敗者才回頭看是否為掃描之誤收**:註解、字串樣板與測試夾具內之字樣被第 1 點之掃描收進時,匯入同樣失敗(實測夾具中註解與字串內之假套件名皆報 `ERR_MODULE_NOT_FOUND`),須人工逐筆排除——匯入消去的是上述 `resolve` 之假陽性與漏報,不消去掃描之誤收。
-   - 設定檔以其工具實際載入一次(如 `@babel/core` 之 `loadOptions({ cwd, filename })`、`npx eslint <一個檔>`)。解析腳本放 `./tmp/<案名>/`,用完清除。
+1. **執行 [check-imports.mjs](scripts/check-imports.mjs)**:
+   ```bash
+   node <本技能目錄>/scripts/check-imports.mjs --before ./tmp/<案名>/own-before.json --out ./tmp/<案名>/imports.json
+   ```
+   `--before` 讓腳本標出「安裝前頂層存在、現已消失」者(原由間接帶入);`--list-only` 只印收得之 specifier;`--skip <specifier>` 手動排除掃描誤收。離開碼 0＝無失敗、1＝有 `fail` 或 `browser-missing`;末行 `CHECK-IMPORTS total=… ok=… excluded=… browser=… browser-missing=… file=… fail=…`。
+2. **腳本之判準**(改寫時不得放寬):
+   - **收集**:專案內(src、server、測試、工具與根目錄腳本)`import … from '<x>'`、`import('<x>')`、`require('<x>')` 之 bare specifier(取套件名;含深層匯入 `pkg/src/a.mjs`);以詞法器略過註解、字串、模板與正規式字面內之字樣(手工收集曾於 22 個中誤收 5 個)。專案自身之原始檔(相對或絕對路徑)不在範圍,不匯入。
+   - **於子程序逐一實際匯入**:每個 specifier 各起一個子程序,在專案根以 `node --input-type=module -e` 匯入一次,**specifier 以環境變數 `UPKS_SPEC` 傳入、不放命令列引數**(逾時數秒;`windowsHide: true`),以匯入成功與否為準。
+     - **為何不放命令列引數**:舊寫法 `-e "await import(process.argv[1])" <specifier>` 把 specifier 放在 `process.argv[1]`;以「`process.argv[1]` 是否為本檔」判直接執行之模組,於 specifier 恰為其檔之路徑時被判為直接執行而真的執行;把 `argv[1]` 當 specifier 解析後比對者(`import.meta.resolve(process.argv[1]) === import.meta.url`),以 bare specifier 匯入時亦然。典型錯誤形狀:以舊寫法、以檔案路徑匯入一個以 `isDirectRun(import.meta.url)` 守住之命令列檔,真的執行了其主流程(一次評測)並呼叫一次外部 AI 模型。改以環境變數傳入時子程序之 `process.argv[1]` 為 `undefined`,七種常見守門(`isDirectRun(`、`import.meta.main`、`import.meta.url` 與 `argv[1]` 之比對、`esMain(import.meta)` 等)皆不執行;但不防 `argv[1]` 缺者於匯入時拋錯,被誤當成依賴消失,且有無此防護須讀判定函數才知,故下列排除一律從嚴。
+     - **先排除命令列進入點**(一匯入即執行;無守門者在新寫法下仍被執行):先以子程序 `import.meta.resolve` 取得實際檔案(只解析、不執行),符合下列任一者**只以 `fs.existsSync` 確認檔案存在**,不匯入:檔頭有 `#!`;所屬套件 `package.json` 之 `bin` 所列;檔內讀 `process.argv`(從嚴);檔內有直接執行判定(從嚴)——`isDirectRun(`、`import.meta.main`、`import.meta.url` 與他值之相等或不等比對(左右任一側;含 `fileURLToPath(import.meta.url) === …`),以及其他以 `import.meta` 或 `import.meta.url` 為唯一引數之函數呼叫(不論用於 `if`、`&&`、三元式或先存入變數;如 `isMain(import.meta.url)`、`esMain(import.meta)`;`fileURLToPath`、`createRequire`、`new URL` 等取自身路徑者除外;判定函數常定義於他檔,進入點本身不含 `process.argv`)。CommonJS 之 `require.main === module` 於新舊兩種寫法下皆不成立(實測),不列;`import.meta.main` 同樣不成立,從嚴列入。
+     - **`PATH`**:會呼叫外部 AI CLI 或連網服務之命令列進入點(套件內或專案內皆然),於上列排除漏收而誤執行時,以名稱經 `PATH` 尋找之 CLI 須找不到——子程序以 `process.execPath`(node 之絕對路徑)起,`PATH` 只給一個空資料夾(腳本預設,`--keep-path` 取消);不可只保留 node 所在之資料夾(npm 全域安裝之 CLI 可能與 node 同夾)。以絕對路徑或其他環境變數定位 CLI 者與連網服務不受 `PATH` 影響,須確認上列排除已涵蓋其全部進入點。
+     - **為何不只 `resolve`**:`require.resolve` 對僅提供 `import` 條件之 ESM 套件報失敗(假陽性);`import.meta.resolve` 雖過,卻看不到「可解析、載入時其相依已消失」(匯入才失敗)與「載入即懸置」(匯入逾時)。僅 `require()` 使用者於 import 失敗時,腳本改以 `require` 再試一次。
+   - **瀏覽器模組(誤報之處理)**:匯入 CSS(`.css`、`.scss` 等樣式檔)或圖、字型等資產之瀏覽器模組、載入時存取 `window`／`document` 者、`package.json` 只有 `browser` 入口者,Node 直接匯入必失敗(`ERR_UNKNOWN_FILE_EXTENSION`、`ReferenceError`),**不計為消失**,分類 `browser`(需改以打包器或靜態檢查):腳本另展開其相對 import 閉包做靜態檢查(確認其中套件目錄與相對檔存在,不執行);缺者轉 `browser-missing`,計為失敗。靜態檢查不辨選用相依(如 `try/catch` 內之可選 `require`),由人判斷;要確證行為者以專案之打包器建置一次。`.json`、`.node`、`.wasm` 等 Node 不能無屬性直接匯入者分類 `file`,只確認解析且檔案存在。
+   - **失敗者才回頭看是否掃描誤收**:詞法器已略過註解與字串內之字樣,仍有誤收者以 `--skip` 排除並於回報註明;匯入消去的是上述 `resolve` 之假陽性與漏報,不消去掃描之誤收。
+   - **設定檔**(`babel.config.js` 之 presets／plugins、`.eslintrc*`／`eslint.config.*` 之 parser／plugins／extends、`vue.config.js`、`postcss.config.*` 等以字串引用套件者)腳本只列出檔名、不匯入:以其工具實際載入一次(如 `@babel/core` 之 `loadOptions({ cwd, filename })`、`npx eslint <一個檔>`)。解析腳本放 `./tmp/<案名>/`,用完清除。
 3. **解析失敗者**:先查是哪個自有套件原本帶入、新版為何不再帶入(讀其變更紀錄或 README):
    - 不再帶入有防護上之理由、且有自有替代者——**改用替代者並明列於 `package.json`,不得直接補裝原套件**(會繞過該防護)。例:自有測試工具改以 `w-playwright` 取代 `playwright`(擋 Windows 上 Chromium 每次啟動以錯誤密碼登入、10 次即鎖帳號之問題),使用端 `import { chromium } from 'playwright'` 者改用 `w-playwright`。
    - 只是自有套件自己不再需要(無防護理由)——使用端仍需要者,明列於自己之 `package.json`(非自有套件,依專案之外部依賴規則與冷卻期);確定不再需要者移除引用。例:建置工具不再帶入某 Babel 外掛,而專案 `babel.config.js` 仍以字串引用之。
-4. **解析成功但未列於 `package.json` 之非自有套件**:由自有套件帶入者(列於相依樹中某自有套件之 `dependencies`)依全域設定 §5.1 一律免宣告、不提醒;只經非自有套件帶入者列入回報(屬「只靠間接帶入」之風險),由使用端決定是否明列;自有套件本身亦不提醒。帶入之自有套件改依賴而使引用落空者,即第 2 點之匯入失敗,照常回報與處置。
+4. **解析成功但未列於 `package.json` 之非自有套件**(腳本之「只靠間接帶入之風險」列):由自有套件帶入者(列於相依樹中某自有套件之 `dependencies`)依全域設定 §5.1 一律免宣告、不提醒;只經非自有套件帶入者列入回報(屬「只靠間接帶入」之風險),由使用端決定是否明列;自有套件本身亦不提醒。帶入之自有套件改依賴而使引用落空者,即第 2 點之匯入失敗,照常回報與處置。
 5. 結果寫入步驟 7〈破壞性變更核對〉之「使用端引用之可解析性」一列。
 
 ### 6b. 破壞性變更之核對(更新完再檢查)
 
 只做到 6 為止會漏掉這種錯:版本號抽驗通過、測試全綠,但使用端「依舊輸出格式、舊預設值、舊錯誤語意」所寫之處理靜默失效——套件端已記下變更,使用端沒有人讀。對步驟 6 比對出之**每個版本有變之自有套件**(含被連帶升版者,不只更新名單):
 
+- **機械比對先行**:執行 [compare-closure.mjs](scripts/compare-closure.mjs)
+  ```bash
+  node <本技能目錄>/scripts/compare-closure.mjs --before ./tmp/<案名>/own-before.json --out ./tmp/<案名>/compare.json
+  ```
+  列出各路徑(含巢狀副本)之「舊版 → 新版」(升版、降版、新增、移除)、進入點(路徑含 `dist` 或 `.umd`/`.min` 者標疑為打包檔)與使用端:專案原始檔(含深層匯入)、以及依 node 相依解析模擬得出「舊解析與新解析不同」之其他套件(含共用其頂層副本者;自有套件另標其進入點之相對 import 閉包是否匯入該相依,否者疑為內嵌,頂層副本之升版不及於它);末行 `COMPARE-CLOSURE changed=… consumers=… before=…`。**安裝前未快照時**(已安裝才發現),改以 `--before-from-git <rev>` 自版控中該 rev 之 lockfile 重建安裝前版本(限制:lockfile 須入版控,rev 須為安裝前狀態,已提交安裝後之 lockfile 者選更早之 rev;不入版控者不適用;只支援 npm 之 lockfile)。取得舊版後(見 e)加 `--old-dir <解開之資料夾> --pkg <套件名>`,即展開該套件進入點、專案深層匯入與 `--entry` 之相對 import 閉包,各檔分「相同／只改註解／有程式改動／新增／移除」並列裸匯入增減。腳本只做機械比對與索引:變更紀錄之判讀(a)與站點判定(b)仍須人工。
 - **先判定使用端實際載入之進入點**:每個版本有變之自有套件,依其 `package.json` 判定以套件名匯入時之解析檔(`exports` 有則依之,否則 `main`;Node 不讀 `module`),以及使用端之深層匯入(`<套件>/src/…`)各指向哪個檔。進入點為打包檔(`dist/*.umd.js` 等)者,e 之 src 比對只作為定位變更之索引;判定行為是否改變時,以新舊兩版之打包檔對同一組輸入實算比對(舊版之打包檔同由 `npm pack <套件>@<舊版>` 取得),兩者一致才沿用 src 之判讀。深層匯入 src 者照 e 比對 src。
 - a. **讀新版內之變更紀錄,取舊版至新版之間之條目**(新版之檔在 `node_modules/<套件>/`,自有套件之 `sgud/` 隨包發布):
   - README 之升版說明;
@@ -115,7 +135,7 @@ npm i --no-audit --no-fund
   - **使用端預建之 bundle**(入版控之 `dist`、執行時直接載入,內嵌某版自有套件者)不隨本次升版改變:列為「本次不受影響,重建時另審」並記其內嵌之套件版本;不以 src 之核對結果代表它。重建時依本步驟對「內嵌版 → 重建時之版」再核對一次,並檢查注入或載入 bundle 之方式(例:以原生 `String.prototype.replace(字串, 字串)` 插入 bundle 原始碼會展開 `$&` 等替換樣式,應改用函數形式之 replacer)。
 - c. **須改者**依 skill[role-coder-for-validate] L0e 修使用端並補測試——測試輸入須為真實型別(如真正之日期儲存格、真正之重複主鍵),不能只有「剛好不觸發」之輸入;判定為套件缺陷者依全域設定 §5.2 提 issue。
 - d. 跑專案之測試全套,結果列入回報。**跑之前**,本次版本有變之自有套件凡含 `bin/manifest.json`(內附執行檔)者,先以各套件之 `ensureBins()`(或 wsemi `fsEnsureBins`)取得——快取預設在 `node_modules/<套件>/bin-cache/`,`npm i` 重裝即清空,首次使用才下載時,下載會落在各測試案之時限內而逾時(常被誤當成套件之啟動缺陷);取不到時記錄原因,測試結果分列「因未取得而失敗」者。測試端之作法(取得集中、時限對齊下載預算、起服務時 `W_BIN_OFFLINE=1`)見 skill[role-coder-for-test] §5.3。
-- e. 變更紀錄寫得不清楚時,以 `npm pack <套件>@<舊版> --pack-destination ./tmp/<案名>/` 取得舊版,與新版之 src 比對補強;用完清除。**比對範圍之篩法**(共用工具套件兩版間常有上百個檔不同,多數只改註解或錯誤訊息):以使用端(b 之範圍)實際用到之函數為起點,展開套件內相對 `import` 之遞移封閉集——行為改變常藏在被呼叫函數所 import 之內部檔(如 `*Core`),只看被呼叫函數之檔會漏;封閉集內之檔分「相同／只改註解／有程式改動」三類,只逐檔判讀「有程式改動」者對一般輸入之行為,各檔皆須有判定;數值類之非自有相依(如座標轉換)被連帶升版時,以新舊兩版對同一組輸入實算比對。
+- e. 變更紀錄寫得不清楚時,以 `npm pack <套件>@<舊版> --pack-destination ./tmp/<案名>/` 取得舊版(解開後交 compare-closure.mjs 之 `--old-dir`),與新版之 src 比對補強;用完清除。**比對範圍之篩法**(共用工具套件兩版間常有上百個檔不同,多數只改註解或錯誤訊息):以使用端(b 之範圍)實際用到之函數為起點,展開套件內相對 `import` 之遞移封閉集——行為改變常藏在被呼叫函數所 import 之內部檔(如 `*Core`),只看被呼叫函數之檔會漏;封閉集內之檔分「相同／只改註解／有程式改動」三類,只逐檔判讀「有程式改動」者對一般輸入之行為,各檔皆須有判定;數值類之非自有相依(如座標轉換)被連帶升版時,以新舊兩版對同一組輸入實算比對。
 - f. **非自有套件(SDK 等)被更新時**(指名、`others`、`major`):比兩版發布包之逐檔差異(`npm pack` 取兩版),界定使用端所用之區段(被引用之匯出與其遞移封閉集,篩法同 e)與其餘差異之歸屬(未用之區段、僅註解、僅他平台),歸屬逐項寫入回報,不只讀其變更紀錄.以對拍驗行為不變者,判準(跨版最大差 ≤ 版內最大差、兩版拍攝次數相同並分列三組、像素零差不代表行為相同)見 skill[role-coder-for-validate] 之 `references/對拍工具.md`.
 - 典型錯誤形狀(去識別):某次升版把試算表讀取函數對日期儲存格之讀出由序號改為 ISO 字串,只記在該規則之〈變更紀錄〉;使用端之日期轉換只認整數序號,新格式不觸發,全部日期被判為格式錯誤;測試資料皆為文字日期而全綠,約 5 週後以實際資料才發現。
 - 典型錯誤形狀(去識別):共用工具套件之列舉函數對舊寫法之參數改為拋錯;專案之包裝模組 catch 後回空陣列;各批次之偵測程式以為來源已全部刪除,下一輪刪光已產出之成果;匯入檢查與測試全綠(測試之夾具走新寫法或不經包裝),不報錯、不警告,逐站讀碼才發現。
@@ -125,7 +145,7 @@ npm i --no-audit --no-fund
 
 - 各組更新結果(`套件名 舊 → 新`)、略過清單(含 major 跳版待決清單)。
 - npm i 結果與抽驗結果。
-- **〈破壞性變更核對〉**(每次必有,不得省略):各自有套件之舊版 → 新版、實際載入之進入點(打包檔/src;兩者並存者分列)、讀了哪些紀錄(檔名與條目)、受影響之使用端站點與處置(不受影響/已改/須裁示)、內嵌共用套件而頂層副本之升版不及於它者之清單;無影響者寫「已核對,無影響」;另一列「使用端引用之可解析性」(步驟 6a):匯入了幾個套件進入點與深層匯入、排除之命令列進入點幾個(只確認存在)、失敗幾個與各自之處置(含掃描誤收之排除)、只靠間接帶入之非自有套件清單;另一列「預建 bundle」(有者:不受影響,重建時另審,內嵌版本);另一列「未執行之安裝腳本」(步驟 6:所列套件、是否本次重裝、實際載入結果與處置,載入失敗者之核准列為須使用者裁示);另一列「內附執行檔」(步驟 6b-d):各套件已取得／未取得(原因),並提醒上線之 `node_modules` 須含已取得之 `bin-cache`(或以 `W_BIN_MIRROR` 提供鏡像),否則上線後首次使用須等待下載,連不到 GitHub 時失敗。
+- **〈破壞性變更核對〉**(每次必有,不得省略):各自有套件之舊版 → 新版、實際載入之進入點(打包檔/src;兩者並存者分列)、讀了哪些紀錄(檔名與條目)、受影響之使用端站點與處置(不受影響/已改/須裁示)、內嵌共用套件而頂層副本之升版不及於它者之清單;無影響者寫「已核對,無影響」;另一列「使用端引用之可解析性」(步驟 6a):匯入了幾個套件進入點與深層匯入、排除之命令列進入點幾個(只確認存在)、瀏覽器模組幾個(靜態檢查結果)、失敗幾個與各自之處置(含掃描誤收之排除)、只靠間接帶入之非自有套件清單;另一列「預建 bundle」(有者:不受影響,重建時另審,內嵌版本);另一列「未執行之安裝腳本」(步驟 6:所列套件、是否本次重裝、實際載入結果與處置,載入失敗者之核准列為須使用者裁示);另一列「內附執行檔」(步驟 6b-d):各套件已取得／未取得(原因),並提醒上線之 `node_modules` 須含已取得之 `bin-cache`(或以 `W_BIN_MIRROR` 提供鏡像),否則上線後首次使用須等待下載,連不到 GitHub 時失敗。
 - **不自動 commit**(使用者需要時會自行說)。
 
 ## 注意事項

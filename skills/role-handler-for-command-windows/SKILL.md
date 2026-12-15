@@ -16,11 +16,12 @@ description: |
 | 須用 PowerShell(Windows 內建為 5.1);寫 `.bat` | §1 |
 | 組裝路徑、寫檔、在 git-bash 與原生程式／node 之間傳路徑;Git Bash 之 `tar` 報 `Cannot connect to C:`,或 `-C` 報 `Cannot open`(含 node 起 tar) | §2(§2.3) |
 | 判斷檔案之換行是 CRLF 或 LF | §2.5 |
-| 在 Git Bash 以 `TZ` 指定時區跑程式或測試(多時區驗證) | §2.3 |
+| 在 Git Bash 以 `TZ` 指定時區跑程式或測試(多時區驗證);以 `cmd /c "set X=…&& …"` 帶環境變數(指令沒執行) | §2.3 |
 | 建乾淨目錄安裝驗證;想用 `npm --prefix <他夾> init` | §2.7 |
+| 測試比對 `readdirSync` 之列舉結果與排序後之期望(次序不同而假紅) | §2.8 |
 | 測試或探測中要使系統安裝之 Chrome／Edge 找不到 | §5 |
 | 實作原子寫入(暫存檔＋改名取代);原子寫入偶發 `EPERM`(`syscall: rename`) | §2.6 |
-| 殺程序、取 PID;查行程之命令列與父行程(判斷是誰起的);結束 node 起之子行程樹(樹狀收尾及其測試) | §3 |
+| 殺程序、取 PID;查行程之命令列與父行程(判斷是誰起的);以 `nohup … &` 起工作後判斷是否存活;結束 node 起之子行程樹(樹狀收尾及其測試) | §3 |
 | 刪除、殺程序、重啟服務之後;實作鎖檔而遇 `EPERM`／`EBUSY`(刪除進行中對同名路徑之操作) | §4 |
 | 以 node 起 Chromium(含一次性之截圖);常駐服務之背景繪圖或截圖、清 chrome 殘留(映像名 `chrome.exe` 與 `chrome-headless-shell.exe`) | §5 |
 | 大量刪除或複製、含目錄連結之目錄(含清 `./tmp`)、robocopy 部署、離開碼 | §6 |
@@ -48,7 +49,7 @@ description: |
 
 [`/d/` = D 槽]映射只存在 git-bash shell 內部.把這種字串交給 Windows 原生 exe 或 node 的 path/fs,開頭 `/` 被當[當前磁碟根]:`/d/tmp/x` → `D:\d\tmp\x`(多一層 d),`/c/Users/x` → `D:\c\Users\x`(磁碟機都錯).邊界判別:路徑字串最後是誰解析——Bash 工具內 `mkdir /d/tmp/...` 對;寫進 `.mjs` 再交給 spawn / `launchPersistentContext` / node fs 就錯.改用帶磁碟機代號路徑(`D:/tmp/x`)或從 `fileURLToPath` 衍生.
 
-反方向亦然:git-bash 呼叫 Windows 原生程式(含 `node`、`reg`、`tasklist`)時,會把**任何以 `/` 起首之參數**當 POSIX 路徑改寫,不只真正的路徑——`mocha --grep "/pattern/"` 變成 `--grep "C:/Program Files/Git/pattern/"` 而選不到任何案(0 passing 且離開碼 0,看似通過);`reg add … /v X /d Y`、`tasklist /FI …` 之 `/` 旗標同樣被改寫.對策:該次指令前加 `MSYS_NO_PATHCONV=1`,或改寫參數使其不以 `/` 起首(如以關鍵字 `--grep 關鍵字` 代替正規式).**判讀**:測試指令跑出 0 案時,先看執行紀錄中實際收到之參數.
+反方向亦然:git-bash 呼叫 Windows 原生程式(含 `node`、`reg`、`tasklist`)時,會把**任何以 `/` 起首之參數**當 POSIX 路徑改寫,不只真正的路徑——`mocha --grep "/pattern/"` 變成 `--grep "C:/Program Files/Git/pattern/"` 而選不到任何案(0 passing 且離開碼 0,看似通過);`reg add … /v X /d Y`、`tasklist /FI …` 之 `/` 旗標同樣被改寫.對策:該次指令前加 `MSYS_NO_PATHCONV=1`,或改寫參數使其不以 `/` 起首(如以關鍵字 `--grep 關鍵字` 代替正規式).**判讀**:測試指令跑出 0 案時,先看執行紀錄中實際收到之參數.`cmd /c "…"` 之 `/c` 同被改寫成 `C:/`:cmd 不執行該指令、只印橫幅,離開碼 0、靜默無錯(`cmd /c "exit 7"` 得 0,`cmd //c "exit 7"` 得 7),故 `cmd /c "set X=v&& 指令"` 帶環境變數之寫法在 Git Bash 內不成立;改 `cmd //c`(雙斜線)或加 `MSYS_NO_PATHCONV=1`.以 `/` 起首之**環境變數值**亦被改寫(`X=/usr/bin node …` 收到 `C:/Program Files/Git/usr/bin`,加 `MSYS_NO_PATHCONV=1` 即原樣;時區 `TZ` 之特例見下).要帶環境變數起子行程:Bash 內直接 `NAME=值 指令`,或由 node 之 `spawn` 以 `env` 傳,不經 `cmd /c "set …"`(本機實測).
 
 另有一種同樣出在 Git Bash 之路徑坑:**帶磁碟機代號之路徑交給 Git Bash 內之 GNU `tar`**.這與上兩段(路徑被誤讀、被改寫)不是同一機制——實測加 `MSYS_NO_PATHCONV=1` 仍報同錯——而是 tar 自己依 `主機:路徑` 之規則把 `C:` 當遠端主機:`-f` 之檔名帶磁碟機代號(`C:/x.tgz`、`C:\x.tgz` 皆然;解壓 `-x`、建立 `-c`、有無 `-z` 皆然)即報 `tar (child): Cannot connect to C: resolve failed`(不帶 `-z` 時前綴為 `tar:`;離開碼非 0;帶 `-z` 時其後之 `gzip: stdin: unexpected end of file` 只是連帶).對策三擇一(實測皆正常):①加 `--force-local`:`tar --force-local -xzf "C:/…/x.tgz" -C "C:/…"`;②`-f` 改 POSIX 形式 `/c/…/x.tgz`(tar 是 MSYS 程式,不經原生程式,不需旗標);③`-f` 改相對路徑 `./tmp/x.tgz`.`-C` 之引數帶磁碟機代號不受影響.**典型錯誤形狀**:Git Bash 內以 `tar -xzf "C:/…/x.tgz" -C "C:/…"` 解壓 `.tgz`(如 `npm pack` 之產物),得上述錯誤——訊息指向連線而非檔案.
 
@@ -87,10 +88,15 @@ Git Bash 下以 `grep` 判 CR 不可靠(2026-11-23 本庫實測,GNU grep 3.0;提
 
 `--prefix` 對 `init` 無效(2026-12-04 本庫實測,npm 12.1.0:`npm --prefix <他夾> init -y` 改寫了當前目錄之 `package.json`,`<他夾>` 之檔未變;當前目錄沒有 `package.json` 時即在當前目錄新建,`<他夾>` 同樣不受影響).要建乾淨目錄(驗發布包、隔離安裝),**以寫檔建立** `<他夾>/package.json`(Write 工具或腳本寫 `{ "name": "…", "version": "0.0.1", "private": true }`),再 `npm --prefix <他夾> i <套件或 tarball 絕對路徑>`(同日實測:寫入 `<他夾>`,當前目錄不變);不以 `cd` 代替(全域設定 §8.1).**典型錯誤形狀**:為建乾淨目錄跑 `npm --prefix ./tmp/clean init -y`,專案自己之 `package.json` 被補上一批欄位,事後 `git status` 才發現.
 
+### 2.8 `fs.readdirSync` 之次序:NTFS 依不分大小寫之碼位序,不等於 `sort()`
+
+Windows(NTFS)上 `readdirSync`／`readdir` 回傳檔名之次序,等於各檔名 `toUpperCase()` 後之碼位序,不等於建立序,也不等於 `sort()`(本機實測,Node v24.22.1:建 `zeta`、`ADX_`、`ADXslope`、`b10`、`b2`、`Alpha`、`alpha2`、`甲`、`_x`、`a` 各一檔(副檔名皆 `.json`,下列省略),列舉得 `a`、`ADXslope`、`ADX_`、`Alpha`、`alpha2`、`b10`、`b2`、`zeta`、`_x`、`甲`,`sort()` 得 `ADX_`、`ADXslope`、`Alpha`、`_x`、`a`、…);他平台之次序未測、不保證.測試把列舉結果與 `sort()` 排好之期望做 `deepStrictEqual`,於檔名含大寫或底線時假紅.對策:兩側以同一比較函式排序後再比,或以集合比;產品行為若須有固定次序,在程式內明確排序,不靠列舉次序.**典型錯誤形狀**:夾具檔名全為小寫字母時全綠,換入含大寫與底線之檔名即紅,被誤判為產品缺陷.
+
 ## 3. Windows / Git Bash 下 `taskkill` 與取 PID
 
 - `taskkill /F /PID <pid>` 在 Git Bash 會失敗(bash 把 `/F` 當路徑).正確:`cmd //c "taskkill /F /PID <pid> /T"`(雙斜線避免 bash path 翻譯).取 PID:`netstat -ano | grep ":<port> " | grep LISTENING | awk '{print $5}' | head -1`.
 - **取 PID 勿依賴 wmic**:Windows 11 已移除 wmic,靠 wmic 撈 PID 會回空輸出且不報錯(看似成功實未殺,程序續佔資源).改用 tasklist 取 PID 逐一 `taskkill /F /T`,殺後必回驗(見 §4).
+- **Git Bash 之 `ps` 不可用來判 Windows 行程存亡**(以 `nohup node … &` 起 node 後本機實測):`ps aux` 有列該行程,但 `PID` 欄是 MSYS 之 PID(等於 `$!`)、`WINPID` 欄才是 Windows PID,`COMMAND` 欄只有 node 之路徑而無引數,故 `ps aux | grep <腳本名>` 零命中、`ps -p <Windows PID>` 只印表頭,易誤判「沒在跑」而重複起第二個.存亡改以 `tasklist /FI "PID eq <Windows PID>"`(Git Bash 內加 `MSYS_NO_PATHCONV=1`)、node 之 `process.kill(pid, 0)`,或工作自己寫下之 PID 檔／鎖檔判定,起第二個實例前先以此確認第一個之狀態.`nohup … &` 使工具呼叫立即回成功,不代表工作在跑或已結束;長工作之起法見 skill[role-handler-for-schedule-session].
 - **要比對命令列或父行程**(`tasklist` 不給這兩項;判斷某個行程是誰起的、是不是自己起的)時,兩法擇一,先用不需 PowerShell 者:①以 `typeperf` 之 `\Process(*)` 計數器取 PID、父 PID、CPU 與已執行時間(同名行程之實例序號會改指他行程,依同列之 `ID Process` 對應),以 `cscript` 執行 VBScript 之 WMI 查詢取命令列(指令、腳本與注意見 `references/process-owner.md`);②PowerShell `Get-CimInstance Win32_Process`(避免 PowerShell:須先徵詢使用者,全域設定 §2.2).命令列可能含機密引數,只截前段,不整段貼入文件或回報.
 - **node 起之子行程於父行程被結束後之存活**(Node v24.22.1、Windows 11 10.0.26300 實測,九種情形與條件見 [references/node-child-process.md](references/node-child-process.md) §6):父行程為 node 時,其**非 detached 之後代**於父行程被 `child.kill()` 或自行 `process.exit` 後隨即結束(後代為 `cmd.exe` 亦然);**detached 之後代**,與**非 node 寫成之父行程**(實測以 `cmd.exe` 為例)之後代,不隨之結束;Go 等其他語言寫成之父行程未測.機制為推論:node 行程持有一個 job object,其非 detached 後代被放入該 job,行程結束即全體終止(未讀 libuv 原始碼、未以 API 查 job 成員).
 - **結束整棵樹**須在**父行程仍在時**執行 `taskkill /F /T /PID <父>`(自 node 以 `spawn('taskkill.exe', […])` 呼叫;在 Git Bash 內須寫 `cmd //c "taskkill /F /T /PID <父>"`;實測 detached 孫行程一併結束,離開碼 0).先 `child.kill()` 殺父、其後才 `taskkill /T` 無效:父已不在,`taskkill` 離開碼 128,孫行程於 1.5 秒觀察窗內仍存活.**以 node 假程序測「樹狀收尾」時,假程序再起之孫行程須 `detached: true`**:非 detached 之孫行程隨父行程之被殺而結束(實測表第 1 列對第 2 列),修前碼(只 `child.kill()`)亦綠,測試無鑑別力.殺後依 §4 回驗.
@@ -385,6 +391,9 @@ let dirSize = (src, dst = './tmp/__null__') => new Promise((resolve, reject) => 
 - [ ] Git Bash 之 `tar`:`-f` 之檔名帶磁碟機代號者已加 `--force-local`,或改 POSIX(`/c/…`)／相對路徑;`-C` 之路徑(含 node 以 `path.join` 組出者)為 `/` 分隔或已加 `--no-unquote`(§2.3)
 - [ ] 判斷檔案換行用 `git ls-files --eol`、node 或 `file`,未用 grep 判 CR(§2.5)
 - [ ] 指定時區者:經 node 子行程之 `env.TZ` 傳入並斷言偏移,未靠 Git Bash 之 `TZ=<區>/<城>`(§2.3)
+- [ ] Git Bash 內帶環境變數起子行程者:未寫 `cmd /c "set …&& …"`(`/c` 被改寫而不執行),改 `NAME=值 指令`、`cmd //c` 或 `MSYS_NO_PATHCONV=1`;以 `/` 起首之環境變數值已加 `MSYS_NO_PATHCONV=1`(§2.3)
+- [ ] 測試比對 `readdirSync` 之列舉結果者:兩側以同一比較函式排序、或以集合比,未拿列舉次序比 `sort()` 之期望(§2.8)
+- [ ] 以 `nohup … &` 起之工作,存亡以 `tasklist`、`process.kill(pid, 0)` 或 PID 檔判定,未以 Git Bash 之 `ps | grep <腳本名>` 判定(§3)
 - [ ] 建乾淨目錄之 `package.json` 以寫檔建立,未用 `npm --prefix … init`(§2.7)
 - [ ] 要擋系統瀏覽器者:先定住 `PLAYWRIGHT_BROWSERS_PATH`,`ProgramW6432` 與 `PROGRAMFILES` 等一併指定,並確認系統瀏覽器查無、受管瀏覽器仍在(§5)
 - [ ] 量大目錄用 robocopy `/L`(§8):摘要表依列序解析、失敗欄 >0 已註明數字偏低、目的路徑未被建立;未以 `du` 之數字與 robocopy 混比

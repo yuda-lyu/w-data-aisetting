@@ -26,7 +26,7 @@ description: |
 |---|---|---|
 | 寫或改任何 assertion | §1 | — |
 | 以「離開碼不是 N」「不含某訊息」等負向證據斷言「已通過某道檢查」;改多處訊息字樣 | §1 第 8 點 | `positive-evidence-assertions.md` |
-| 把同一規則抽成單一包裝並套到多個呼叫點;合併兩處重複之常數集合;規格指定由某函式取值而要測「確實呼叫它」;改依 `err.code` 判定處置 | §1 第 6 點 | `wiring-tests.md` |
+| 把同一規則抽成單一包裝並套到多個呼叫點;合併兩處重複之常數集合;規格指定由某函式取值而要測「確實呼叫它」;改依 `err.code` 判定處置;行為表測試 | §1 第 6 點 | `wiring-tests.md` |
 | 被驗之物為由源頭資料導出之視圖、截止版或子集(截止視圖、過濾後之子表) | §1 第 7 點 | `derived-view-oracle.md` |
 | 斷言事件之先後:並行動作之完成通知、發布／訂閱(`publish`／`subscribe`)、同一連線連發請求、兩端訂閱後互發請求 | §1 第 9 點 | `event-order-assertions.md` |
 | 產或重產 baseline,pixel 比對:`buf.equals`、`pixelmatch`、`maxDiffPixels`、`toHaveScreenshot`、`E2E_COLLECT`、`--accept`;modal／轉跳／UI 切換之 case;相依升版前後之視覺比對 | §2 | `pixel-baseline.md` |
@@ -39,15 +39,18 @@ description: |
 | 在某專案之樹下,對另一個套件之複本、沙箱或發布包解開之目錄跑測試;`npm pack`、`npm ci`、`install-scripts`、`Could not locate the bindings file` | §5.1 | `sandbox-run.md` |
 | 被測物依名稱起外部程式或送外部請求(`codex`／`claude`／`opencode` 等外部 CLI、付費 API、寄信、全域 `fetch`);跑其修前版或變異;測試內起 `npm`;假外部程式;解析外部程式之輸出 | §5.2 | `external-cli-requests.md` |
 | 測試於執行時取得外部執行檔、大型資料或 CDN 函式庫:`ensureBins`、`fsEnsureBinsBudget`、`ensureChromium`、`autoInstall`、`PLAYWRIGHT_BROWSERS_PATH`、`createCdnLocal`、下載函式、頁面之 `https://` 腳本 | §5.3 | `external-fetch-in-tests.md` |
+| 以真瀏覽器測函式庫行為(`page.route`、import map) | §5.3 | `brw-browser-behavior-infra.md` |
 | 證明預設全套不開有頭／安裝版瀏覽器、不外連:`NODE_OPTIONS=--import` 之攔截器、`--host-resolver-rules`、`PROGRAMFILES` | §5.4 | `runtime-proof-no-browser.md` |
 | 產製測試/樣本/示範數據,欄位含 URL、參考文獻、報告編號 | §6.1 | `test-data-references.md` |
 | 自產合成資料測依索引或鍵搬移、過濾、重新編號、合併或每筆多值之欄的功能;以重算核對計數、p 值等統計量;測輸出文字內之數量;以截斷重算驗只用當下以前之資料;並列取法、含等號之門檻 | §6.2 | `synthetic-data.md` |
-| 以已撤銷之 Proxy(`Proxy.revocable`)等讀取即拋錯之值為輸入;選配選項之未給或界線類選項;主鍵、id 等身分欄位;刪除／清空／覆寫函數之保護案(磁碟根、`.`、`..`) | §6.3 | `hostile-input-options-identity.md` |
+| 以已撤銷之 Proxy(`Proxy.revocable`)等讀取即拋錯之值為輸入;選配選項之未給、界線類或無效選項(即拋錯、拒絕輸入);不可信 `length`;主鍵、id 等身分欄位;刪除／清空／覆寫函數之保護案(磁碟根、`.`、`..`) | §6.3 | `hostile-input-options-identity.md` |
+| 製造系統呼叫失敗(`EXDEV`、`ENOSPC`)而暫時改寫 `fs` 方法注入故障 | §1 第 6 點 | `gd-fault-injection.md` |
+| 測遮蔽金鑰、權杖、帳密之修正(redact) | §1 | `gd-masking-tests.md` |
 | 測輪詢、偵測、重試、節流、防抖、排程、逾時、等待類函數;測試內 `sleep(N)`／`setTimeout(resolve, N)`／`delay(N)` 後即斷言;`onTrace`、`mock.timers`;扣住回應之夾具 | §8 | `timer-tests.md` |
 | 測隨機搜尋、最佳化、取樣、洗牌類函數;測鎖、互斥檔、單例資源(`EEXIST`、`EPERM`、`EBUSY`、心跳、殘留鎖);模擬他行程競爭;一案內並行起多個被測物(`Promise.all`) | §9.1,§9.2 | `randomness-locks-concurrency.md` |
-| 交付前之重跑與另一種配置 | §9.3 | 全套耗時長者:`mocha-cli-quirks.md` |
-| 變異驗證、變異有存活者(`mutcheck`、`survivors.md`、等價);修改既有行為而補測試;未入版控之檔之先紅後綠;斷言不得有 `unhandledRejection` | §10 | `mutation.md` |
-| 取修前版複本作先紅後綠或對拍之基準(含接續輪、`git archive` 之換行陷阱);修前版會懸置、耗盡記憶體或起真實外部呼叫之輸入 | §10 第 4 點 | `pre-red-baseline.md` |
+| 交付前之重跑與另一種配置 | §9.3 | `mocha-cli-quirks.md` |
+| 變異驗證、變異有存活者(`mutcheck`、`survivors.md`、等價、`await` 刪除類存活);修改既有行為而補測試;未入版控之檔之先紅後綠;斷言不得有 `unhandledRejection` | §10 | `mutation.md` |
+| 取修前版複本作先紅後綠或對拍之基準(含接續輪、`git archive` 之換行陷阱、並發案之修前紅);修前版會懸置、耗盡記憶體或起真實外部呼叫之輸入 | §10 第 4 點 | `pre-red-baseline.md` |
 | 寫掃描原始碼之守門測試(console 站點、禁用之 API 如 `eval`／`alert`、單一實作、某鍵之讀取處) | §11 | `source-scan-tests.md` |
 | 被測物取今日／現在(`new Date()`、`Date.now()`)、做時區換算或曆日運算(`getTimezoneOffset`、`TZ`、`timezoneId`),或要在多個時區驗同一組測試 | §12 | `timezone-now.md` |
 | 宣告完成前 | §7 | 命中之參考檔末尾之〈檢核〉 |
@@ -117,9 +120,7 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 **有parallel**:`mocha --parallel \"test/*.test.mjs\" --timeout 180000`
 **無parallel**:`mocha --no-parallel \"test/*.test.mjs\" --timeout 180000`
 
-- 啟動伺服器要開 port,分兩類:
-  - **對外服務與 e2e**(被測之系統或服務本身、瀏覽器要連之埠):固定基準埠 ≥ 8000、寫死、不隨機.e2e 之實際埠由 w-package-tools-e2e 之 `reserveE2ePorts` 依占用自動位移(順序固定,仍非隨機;見 skill[role-coder-for-test-e2e]).
-  - **測試內部之夾具伺服器**(只供本測試程序自連之假端點、模擬服務):首選作業系統配發(`listen(0)`,監聽後由 `server.address().port` 取得實際埠再傳給被測程式);不得不固定時用 ≥ 8000 且與他套件錯開之埠,不要依賴 8080、8091 等常用埠,否則多套件同跑時會撞.
+- 啟動伺服器要開 port:對外服務與 e2e 用固定基準埠 ≥ 8000;夾具伺服器用 `listen(0)`.全文見 [references/mocha-cli-quirks.md](references/mocha-cli-quirks.md).
 
 - **用到全機單一資源之測試**(Word／Excel 等 Office COM、桌面滑鼠鍵盤、螢幕截圖、固定之系統服務)一律集中於同一測試檔依序執行;跑可能顯示桌面 UI 之版本前先起可見視窗看門狗(最常犯:因[只跑幾秒]留在別檔).命中即讀 [references/single-resource.md](references/single-resource.md).
 - **盤點各測試檔之案數**用 `mocha --dry-run`:只做收集,`describe` 本體照常執行而 hook 皆不跑(最常犯:於 `describe` 本體建暫存夾,每盤點一次殘留一個).命中即讀 [references/count-cases-dry-run.md](references/count-cases-dry-run.md).
@@ -207,7 +208,7 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 ### 9.3 交付前之重跑與另一種配置
 
 - 全套連跑至少 5 次;易偶發之測試檔(含隨機、鎖、並行、計時者)單獨連跑至少 20 次.連跑次數是下限,不是穩定之證明;反覆出現之偶發紅須以注入錯誤或負載找出根因(§8),不得寫成慣例放行.
-- **於另一種配置再跑一次全套**:例如套件位於 `node_modules` 之外之發布包解開目錄(§5.1)、另一個工作目錄.目錄結構、相依解析、工作目錄、檔案是否入版控之差異,會暴露只在某配置下成立之假設(9.1 之典型錯誤形狀即於另一配置之第 1 次全套才現形).
+- **於另一種配置再跑一次全套**(發布包解開目錄、另一個工作目錄;見 [references/mocha-cli-quirks.md](references/mocha-cli-quirks.md)).
 - **全套耗時長(十數分鐘以上)時,每次改完先單跑受影響之測試檔**,皆綠後才跑全套——全套是最後一道,不是第一個偵錯工具(應先單跑之清單與典型錯誤形狀見 [references/mocha-cli-quirks.md](references/mocha-cli-quirks.md)).
 - 完成前勾選見 §7 與 skill[role-coder-for-validate] §8.
 

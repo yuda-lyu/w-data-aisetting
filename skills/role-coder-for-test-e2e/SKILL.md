@@ -23,15 +23,15 @@ description: |
 |---|---|---|
 | 主代理派工、多子系統、計畫檔、審子代理之圖 | §1.5 | `dispatch-and-review-workflow.md` |
 | 並行跑、臨時實例、`E2E_PORT_OFFSET`、刪含目錄連結之夾 | §1.5 | `full-run-and-instances.md` §5 |
-| 新建或審 e2e-setup、條件式 adapter、寫 helper、`e2eLib.mjs` | §3 | `contract-adapters-and-helpers.md`（契約全文 `e2e-setup-contract.md`） |
+| 新建或審 e2e-setup、條件式 adapter、寫 helper、`e2eLib.mjs`、啟動後掛路由（`onBrowserCreated`） | §3 | `contract-adapters-and-helpers.md`（契約全文 `e2e-setup-contract.md`） |
 | 文字輸入漏字、cell editor、controlled input | §4.2 | `text-input-patterns.md` |
 | `locator.click` 逾時、自訂圓鈕／樹狀勾選框、`[style*=` 選擇器 | §4.3 | `selector-pitfalls.md` |
 | `waitForTimeout`、`networkidle`、改偵測、`Execution context was destroyed`、虛擬捲動、過場遮罩 | §4.4 | `waits-and-sync.md` |
-| `elementFromPoint` 判圓角內外 | §5 | `hit-test-rounded-corners.md` |
+| `elementFromPoint` 判圓角內外；以幾何常數推算命中範圍（洞、熱區） | §5 | `hit-test-rounded-corners.md` |
 | 紅框之對象與幾何（被蓋住、捲入、壓字、壓鄰項、貼邊、兼任圖）、量測 helper、紅框合成 | §7.1～§7.4、§8.3 | `red-box-rules.md`（完整版 `baseline-as-manual.md`） |
 | 產品缺陷畫面、`createKnownDefect`、pending | §7.5 | `known-defect-protocol.md` |
 | 產製或重產標準圖、重產鏈、無框掃描、逐張目視、交審 | §7.6 | `baseline-production-gate.md`、`red-box-rules.md` |
-| 比對失敗、`./testPending/`、`E2E_COLLECT`、`[baseline-headroom]`、重產、`--names`、`--write-mode`、孤兒、改 helper／旗標／假時鐘錨點 | §7.7、§7.9 | `compare-and-regen.md`（真差異另讀 `pixel-mismatch-diagnosis.md`） |
+| 比對失敗、`./testPending/`、`E2E_COLLECT`、`[baseline-headroom]`、重產、`--names`、`--write-mode`、孤兒、改 helper／旗標／假時鐘錨點、改預設外觀 | §7.7、§7.9 | `compare-and-regen.md`（真差異另讀 `pixel-mismatch-diagnosis.md`） |
 | 全量執行、收集趟、重產趟、`reviewPending.mjs` | §7.11 | `full-run-and-instances.md` |
 | 截圖不穩、flake、tooltip／toast 殘留、settle、SMIL、launch 旗標、驗證動畫、`fullPage` | §8.1、§8.4、§8.5、§11.2 | `capture-stability.md` |
 | 執行期寫入之時間戳、「最近 N 天」計數、統計圖表、前端 `dayjs()`／`new Date()` | §8.2 | `fake-clock.md` |

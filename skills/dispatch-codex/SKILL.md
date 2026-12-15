@@ -286,6 +286,8 @@ fs.writeFileSync(out('result.json'), JSON.stringify(result, null, 2));
 
 **步驟 2（以 detached 啟動）、步驟 3（分段等待）、通知後之處置、session 中斷後接手與中止**：依 skill[role-handler-for-schedule-session]〈配方 E〉（該技能 §6.2）與 [dispatch-common.md〈執行步驟〉](../dispatch-claude/references/dispatch-common.md)；`<工作腳本>` 即步驟 1 範本之 `dispatch.mjs`。派工特有之處置：`DONE` 後**再驗產物**——exit 0 與非空輸出都不是成功判準（見〈沙箱與網路〉）；`STILL-RUNNING` 累計超過派工應有的最長總時長（單次嘗試為 4 小時；遞補鏈與工作流依〈逾時分層〉公式）才視為異常；`CRASHED` 找到原因前不要重派；**不要因為換了 session 就重派**。
 
+**長時間之審查派工（`workspace-write`、預計約 10 分鐘以上）不以 `stdout.log` 判斷是否卡住**：該檔可能至結束才一次寫出（使用端回報），靜默不代表停擺。改看兩項：①審查副本內探測檔（被派對象寫下之檔）之最新修改時間；②`codex` 行程之累計 CPU 秒數（`tasklist /v /fo csv` 之 CPU 時間欄，隔一段時間取兩次相減；欄名依系統語系，Git Bash 內須加 `MSYS_NO_PATHCONV=1`）。最後一次寫檔後靜默約 4 分鐘仍屬正常思考（使用端之單次觀察，非保證）。任務書或等待腳本若訂「靜默 N 分鐘即終止」，須同時寫明判據（看哪個檔、哪個欄位），否則被派對象與等待端各用各的標準。
+
 ### 逾時分層：五層都要放行
 
 五層（①呼叫端、②轉接器 `timeoutMs`、③CLI 自身內層逾時、④遞補鏈 `budgetMs`、⑤工作流總時長）**任一層先到就被截斷**，①②④⑤之完整表與設法見 [dispatch-common.md〈逾時分層〉](../dispatch-claude/references/dispatch-common.md)。本家第③層：
@@ -403,6 +405,8 @@ codex login status
 ## 查詢額度（`getQuotaCodex`）：回傳含帳號 email
 
 `wda.getQuotaCodex()` 之結果帶本機登入帳號：`email` 欄是它，`raw` 含帳號或用量回應之原文，指定帳號引數而不符時 `error` 內文也寫出它，找不到憑證時 `error` 則含本機路徑（讀 w-dispatch-ai 1.0.134 原始碼）。**不得整包落檔、印出或寫進回報**：只取 `ok`、`plan`、`source`、`windows`、`errorType`；要記 `error` 時先遮掉 email 與本機路徑。典型錯誤形狀：開派前查額度之腳本 `console.log(JSON.stringify(r))`，帳號 email 進了派工 log 與回報。
+
+**不經遞補層（直接呼叫 `dispatchCodex()` 或自寫探測）時，先查額度再派**：額度用盡時 codex 之失敗形狀為輸出「已達使用上限、請於某時刻後再試」之一句，離開碼 1、數秒即結束（事件為 `turn.failed`，使用端回報），白耗一次派工，又易被誤判成他種錯誤。走 `dispatchAiFallback` 者由預設開啟之 `quotaGate` 代查（見〈逾時分層〉表），不須自寫；自寫者先 `getQuotaCodex()`（只取 `ok`、`windows`，見上段），任一視窗 `usedPercent` 達 95 即不派，由呼叫端決定換家或延後，不以失敗之探測探額度。
 
 ## 派什麼、怎麼驗收：審計／複審／規劃審核類派工先審表，再審方案
 

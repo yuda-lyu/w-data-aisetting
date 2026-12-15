@@ -2,7 +2,7 @@
 
 > 本檔為 SKILL.md §5.1 之細則.實測環境:Windows,Node v24.22.1,2026-11-19(夾具:上層目錄之 `node_modules` 放 `outerpkg`,沙箱自建 `node_modules` 放 `innerpkg`;沙箱內之測試檔分別以 ESM 與 CJS 匯入).
 
-**觸發**:在某專案之樹下,對另一個套件之複本(沙箱、`npm pack` 解開之目錄)跑其測試;審查此類作法;要證明測試沒有讀到沙箱以外之模組.
+**觸發**:在某專案之樹下,對另一個套件之複本(沙箱、`npm pack` 解開之目錄)跑其測試;審查此類作法;要證明測試沒有讀到沙箱以外之模組;改了某套件而要以其下游套件之測試預跑(以解析掛鉤把下游對它之匯入導向改後版,§4).
 
 ## 規則(原 SKILL.md §5.1 正文,2026-12-15 移入)
 
@@ -17,6 +17,7 @@
 7. **乾淨目錄安裝後原生模組沒有建置**:npm 12 擋未列入 `allowScripts` 之安裝腳本(警告 `npm warn install-scripts … had install scripts blocked`,離開碼仍為 0),原生模組(如 `sqlite3`)要到執行時才報 `Could not locate the bindings file`.先看安裝紀錄有無該警告;審過其腳本內容後以 `npm --prefix <乾淨目錄> install-scripts approve <套件>` 放行(寫入該目錄 `package.json` 之 `allowScripts`,只放行、不執行),再 `npm --prefix <乾淨目錄> rebuild <套件>`(不帶 `--prefix` 即作用到當前專案)——專案範圍之安裝不收命令列之 `--allow-scripts`(報 `EALLOWSCRIPTS`;以上 npm 12.1.0 實測,以本機 tarball 相依為例).不要執行任何腳本者,改自本套件之 `node_modules` 複製同版之建置產物並於報告寫明.建乾淨目錄之 `package.json` 以寫檔建立(skill[role-handler-for-command-windows] §2.7).典型錯誤形狀:乾淨目錄實跑缺 binding,被當成發布包缺檔去查 `files`.
 8. **`npm pack --json` 之回傳形狀隨 npm 版本而異**:npm 12 回以套件名為鍵之物件(12.1.0 實測),之前版本為陣列(舊版之形狀未另實測);解析腳本兩種皆收(`Array.isArray(o) ? o[0] : Object.values(o)[0]`).典型錯誤形狀:驗證發布包之腳本取 `o[0].filename`,升 npm 12 後 `o[0]` 為 `undefined` 而拋 `TypeError`.
 9. **套件 `./tmp/` 下之複本與本庫之測試共用固定埠時須依序跑,不並行**:對外服務與 e2e 用固定基準埠(§5),兩邊同時起服務會 `EADDRINUSE`,或連到對方之服務而互相干擾,紅燈看似被測物之缺陷.一邊跑完並確認埠已釋放,再跑另一邊.
+10. **改了某套件,要以其下游套件之既有測試預跑(不改下游、不先發布)**:以解析掛鉤把下游對它之匯入導向改後版,命中以各行程之紀錄檔計,配方與實測見 §4.
 
 ## 1. 為何要守門
 
@@ -69,6 +70,7 @@ NODE_OPTIONS="--import=file:///<守門模組絕對路徑>" SANDBOX_ROOT=<沙箱�
 - 守門只擋**模組解析**;以 `fs` 讀設定檔(如依 `process.cwd()` 找設定)不被擋,故仍須以複本之根為工作目錄(§5.1 第 2 點).
 - 路徑比對在 Windows 不分大小寫;Node 解析時預設還原符號連結／目錄連結為真實路徑,故以目錄連結接回上層專案之 `node_modules` 者,守門會視為沙箱之外而擋下——這也是沙箱不建目錄連結之理由.
 - `--import` 之值須為 file URL(Windows 之磁碟機代號路徑不可直接給).
+- **沙箱以 `--omit=dev` 安裝時,沙箱內沒有 mocha**:入口檔(上層專案之 mocha)位於沙箱之外,守門連它一併擋下,測試根本沒跑(裸 node 實測:入口檔在沙箱之外時守門拋 `[sandbox-guard]`、離開碼 1;入口在沙箱內則正常).須先於沙箱內安裝與上層同版之 mocha(`npm --prefix <沙箱根> install --no-save --omit=dev mocha@<上層同版>`,新版冷卻期之 `ETARGET` 見 §3 第 5 點),並以沙箱內之 mocha 起測(安裝指令為使用端回報,未於本庫實跑).**守門自檢**:另以一次匯入「只存在於上層 devDependency 之套件」之探測,須被擋;只見測試全綠不證明守門生效.
 - `mocha --parallel` 之 worker 繼承 `NODE_OPTIONS`,守門於 worker 內亦觸發(使用端實測:於發布包解開之目錄之 worker 內匯入只在上層專案才有之套件即拋 `[sandbox-guard]`);仍建議每次以一個「故意解析到沙箱外」之探測案確認守門生效.僅於 Node v24.22.1 實測,其他版本之 `registerHooks` 可用性未測.
 
 ## 3. 沙箱配置
@@ -82,8 +84,47 @@ NODE_OPTIONS="--import=file:///<守門模組絕對路徑>" SANDBOX_ROOT=<沙箱�
    - 解開之目錄自帶 `node_modules`、無目錄連結,可兼作變異之鏡像根.
    - 每輪步驟相同而各套件各寫一份包裝者,宜提案由自有套件之共用工具提供,不在技能內附腳本.
 
+## 4. 下游預跑:以解析掛鉤把下游對某套件之匯入導向改後版
+
+**觸發**:改了某套件,要在不改下游、不先發布之下,以其下游套件之既有測試預跑(下游自己之 `node_modules` 內是舊版).
+
+```js
+//redirect.mjs:把解析到之舊檔導向改後版,命中於行程結束時附加寫入紀錄檔
+import { registerHooks } from 'node:module'
+import { appendFileSync } from 'node:fs'
+
+let tail = process.env.HOOK_TAIL   //如 /node_modules/<套件>/src/<檔>
+let to = process.env.HOOK_TO       //改後版之 file URL
+let log = process.env.HOOK_LOG     //紀錄檔
+let hits = 0
+
+registerHooks({
+    resolve(specifier, context, nextResolve) {
+        let r = nextResolve(specifier, context)
+        if (r.url.startsWith('file:') && r.url.endsWith(tail)) {
+            hits++
+            return { ...r, url: to }
+        }
+        return r
+    },
+})
+
+process.on('exit', () => {
+    appendFileSync(log, `pid=${process.pid} hits=${hits}\n`)
+})
+```
+
+以 `NODE_OPTIONS=--import=<本模組之 file URL>` 載入,並以環境變數給 `HOOK_TAIL`、`HOOK_TO`、`HOOK_LOG`;起法同 §2(以 node 直接起 mocha;經 `npm` 起時 npm 自身行程亦載入掛鉤,紀錄檔會多 `hits=0` 之列,未實測).以下實測為裸 node v24.22.1、以假之「下游／舊版／改後版」三份檔,未起 mocha:
+
+1. 無掛鉤得舊版;有掛鉤得改後版,紀錄檔 1 列 `hits=1`.以 `fork` 起子行程時,子行程繼承 `NODE_OPTIONS`:紀錄檔 2 列,主行程 `hits=0`、子行程 `hits=1`.
+2. **命中以附加寫入之紀錄檔計,不用記憶體內計數**:`mocha --parallel` 之 worker 各為一個行程.**判生效看各 worker 行程結束時之命中數皆 >= 1**,主行程為 0 屬正常;預跑之測試含只有改後版才過之案者,另以不帶掛鉤之基準為紅互證.
+3. **先驗正例**:以舊檔之 file URL 直接匯入,有掛鉤得改後版、無掛鉤得舊版(實測如此);正例不過,「全綠」不證明預跑真用了改後版.
+4. **導向後之新檔自它所在之位置解析其相依**:測試若替換某相依之原型或匯出物(如對 `ws` 打補丁),而下游之 `node_modules` 與被改套件自己之 `node_modules` 各有一份時,補丁打在另一份而無聲失效(實測:新檔讀不到補丁).於掛鉤內對該裸名一律回傳同一個 file URL(`{ url: <單一份>, shortCircuit: true }`),實測新檔即讀得到補丁.
+5. **以路徑尾段比對導向者,放在同一路徑下之替身下層會被一併導向真正之下游**,替身案之呼叫次數為 0 而不報錯(使用端回報):替身須經「於測試內複製受測原始碼,把下層之匯入來源換為同夾之替身檔」接入(換前斷言該匯入字樣恰出現一次),不置於被導向之路徑.
+
 ## 檢核
 
 (由 SKILL.md §7 完成前勾選移入;不適用者寫明理由.)
 
-- [ ] 跑他套件之複本／沙箱測試者:以複本之根為工作目錄,沙箱自建 `node_modules`(無目錄連結),已掛解析守門並確認其會觸發;與本庫之測試共用固定埠者依序跑(§5.1)
+- [ ] 跑他套件之複本／沙箱測試者:以複本之根為工作目錄,沙箱自建 `node_modules`(無目錄連結),已掛解析守門並確認其會觸發;與本庫之測試共用固定埠者依序跑;`--omit=dev` 安裝者已於沙箱內裝同版 mocha 並做守門自檢(§5.1)
+- [ ] 以下游測試預跑改後之套件者:掛鉤之命中以各行程之紀錄檔計,各 worker 皆 >= 1,已先驗舊檔 URL 之正例,替換相依原型者新檔與測試解析到同一份相依,替身下層不置於被導向之路徑(§4)

@@ -58,6 +58,8 @@ export async function launchBrowser() { return await wpw.launchChromium({ headle
 
 測試端、regen 端、探查腳本全部走 wrapper。旗標組改動＝全量重產，先授權（範圍為全部之定點重產，不是全量執行之全量趟，SKILL §7.9 ①）。啟動一律經 `w-playwright`（`launchChromium`；持久設定檔用 `launchChromiumPersistent`），不直接用 `playwright`／`playwright-core`。**呼叫端未給 `--lang` 時 `w-playwright` 補主機系統語系**（影響 `sans-serif` 等 generic 字族之選字，截圖因而隨主機而變；依該套件 README，本技能未重現）：需跨機器一致者在 wrapper 明給 `lang`（或 `args` 之 `--lang=…`）；w-package-tools-e2e 之 `chromiumLaunchArgs` 已含 `--lang=zh-TW`，本節片段與骨架經其帶入（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30）。既有專案由直接啟動改經 `w-playwright` 會使啟動命令列改變（多了 `--lang` 與守門停用之功能；`playwright-core` 版次亦可能不同），依上列旗標組改動辦理（先授權）。
 
+**對每個啟動之瀏覽器做同一件事（如掛路由、包裝 `close`）：用 `w-playwright` 之 `onBrowserCreated` 鉤子於共用處掛一次，不在每個 `setBrowserTypeForTest` 替身內各包一層啟動**（依其 README）：替身為**取代式**，替身內 `next()` 繞過其下之替身，各包各的必有一處漏掛；鉤子為疊放式、套在最終回傳之瀏覽器上，與替身正交。處理器須 `return` 其 Promise（否則失敗成為未處理之 rejection、啟動不失敗）；鉤子失敗以固定詞彙 `E_LAUNCH_HOOK` reject、不附原錯誤，wrapper 須經 `funLog('hook-error')` 印出原錯誤；鉤子於替身回傳後才套，替身內不得斷言已掛好，須啟動完成後才斷言。**典型錯誤形狀**：測試自設替身後，啟動之瀏覽器未掛路由而連到真實外網，只在該案才出現。
+
 ## C2 startServersOnce / cleanup
 
 ```js
@@ -448,6 +450,7 @@ chromium\.launch|(from |require\(|import\()['"](@playwright/test|playwright(-cor
 11. `requestAnimationFrame\(\(\) => requestAnimationFrame`——雙重 rAF 為無效 settle，改 waitGridIdle 類內容＋幾何簽章。
 12. 範圍 `test/`：`waitForFunction\(\s*async`——應為空：async 判斷會被當 truthy 立即放行；需 await 者改 waitUntilExist（套件版自行輪詢）。
 13. 範圍 `test/e2e-*.test.mjs` 與 `test/tools/e2e-setup.mjs`：`from 'w-package-tools-e2e/src/`——應為空：一律經 test/tools/e2eLib.mjs 單一橋接（最小骨架無橋接檔，直接匯入，不適用）。
+14. 範圍 `test/`：`setBrowserTypeForTest`（只列檔名），對列出之各檔再搜 `routeLaunch|\.route\(|newContext`——替身內自行掛路由或包裝啟動者，改為共用處之 `onBrowserCreated` 鉤子一處掛上。
 
 ```bash
 node node_modules/w-package-tools-e2e/tools/auditWaits.mjs --only C,E,R .                                                # 固定等待候選：逐一判讀有無非同步來源（SKILL §4.4），有則改偵測／pollUntil
