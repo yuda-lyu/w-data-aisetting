@@ -7,7 +7,7 @@ description: 當任務需要委派給 OpenCode，或需要使用 OpenCode 支援
 
 使用 `w-dispatch-ai` 的 `dispatchOpencode()` 執行自動化 OpenCode 任務。轉接器會呼叫 `opencode run`、選擇代理與模型、透過 stdin 傳入提示詞、視需要注入僅限當次程序的供應商設定與憑證，並以結果物件回報失敗。
 
-**本技能對照 w-dispatch-ai 1.0.157**（**現行內建條目數全文只記此處**，其餘各節不另載條目數、只指向這裡：內建條目表全表 39 條，其中 opencode 條目 17 條：`oc:` 11 條〔`oc:agnes-ai/*` 1＋`oc:opencode/*` 10〕、`ocgo:` 6 條；未設 `OPENCODE_GO_KEYS` 者 33 條〔其餘金鑰變數皆設時〕。2026-12-14 以套件原始碼目錄〔`package.json` 版本 1.0.157〕之 `providers.mjs` 載入實計，未與發布包比對；本技能未自行呼叫模型，各條目之實測為套件側以 opencode 1.19.6 所做，見〈條目表〉）。重跑計數用下列指令；下架或新收時，本技能之條數只改這一處與歷史檔。各版之增刪與條數變遷，以及 1.0.153 以前各次查核之對照句（含本句原有之逐版括注），見 [references/opencode-check-history.md](references/opencode-check-history.md)。
+**本技能對照 w-dispatch-ai 1.0.158**（**現行內建條目數全文只記此處**，其餘各節不另載條目數、只指向這裡：內建條目表全表 41 條，其中 opencode 條目 17 條：`oc:` 11 條〔`oc:agnes-ai/*` 1＋`oc:opencode/*` 10〕、`ocgo:` 6 條；未設 `OPENCODE_GO_KEYS` 者 35 條〔其餘金鑰變數皆設時〕；1.0.158 新增者為 `claude:haiku-5.5`、`codex:gpt-6-luna` 兩條，opencode 條目未變。2026-12-15 以套件原始碼目錄〔`package.json` 版本 1.0.158〕之 `providers.mjs` 載入實計，未與發布包比對；本技能未自行呼叫模型，各條目之實測為套件側以 opencode 1.19.6 所做，見〈條目表〉）。重跑計數用下列指令；下架或新收時，本技能之條數只改這一處與歷史檔。各版之增刪與條數變遷，以及 1.0.153 以前各次查核之對照句（含本句原有之逐版括注），見 [references/opencode-check-history.md](references/opencode-check-history.md)。
 
 ```bash
 # 現行條數之計數指令：於 <技能根>（含 node_modules/ 之目錄，即本技能資料夾之上一層）執行；計的是已安裝版，升版後重跑

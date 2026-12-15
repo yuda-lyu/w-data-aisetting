@@ -132,3 +132,7 @@ SKILL.md〈沙箱與網路〉之「`sandbox` 給了而無效即拒絕」段，�
 ### 頂層 opt 之形狀（1.0.155）
 
 2026-12-14 起（w-dispatch-ai 1.0.155；依套件 README 第 127 條與帳本 R-OWNOPT-1，本技能未自行實跑）：各派工入口之頂層 `opt` 只讀自有屬性、給了而非一般物件即回 `params`。修前：原始值（字串、數字、布林）與陣列視為 `{}` 而改用預設帳號／端點（不報錯）；以 lodash `get` 讀，會讀到原型鏈上之鍵（如 `Object.create({ key })` 之 `key`）；轉傳之鍵（`onStdout` 等）之 getter 拋錯使 async 函數 reject。
+
+### 新增 `codex:gpt-6-luna`（1.0.158）
+
+2026-12-15 起（w-dispatch-ai 1.0.158；依套件 README 第 132 條與該條目註解，本技能未自行實跑）：codex 條目 4 → 5 條，新條目置群組最前，舊 `codex:gpt-5.6-luna` 因仍在型錄而保留。套件側以 codex-cli 0.174.0 依條目原樣實跑：簡答 5.4 秒、推理題 5.3 秒答對、讀中文檔 16.6 秒正確、寫檔 14.5 秒被唯讀沙箱擋下而未落地。行為改變：全取（不給 `pick`）之遞補鏈首條 codex 由 `codex:gpt-5.6-luna` 改為 `codex:gpt-6-luna`。

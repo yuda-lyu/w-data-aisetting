@@ -107,7 +107,7 @@ await wda.dispatchCodex(prompt, {
 
 **它不是型錄的 priority 1**：2026-10-27 之型錄中 `gpt-6.1-terra` 排 priority 3、描述僅 `GPT-6.1 Terra Codex model.`，脈絡 500K（與 `gpt-6.1-sol` 同）；priority 1 仍為 `gpt-6.1-sol`、2 為 `gpt-6-astra`。選 terra 是使用者之成本取捨：同日報導（kocpc）引 OpenAI 定價 Terra 輸入／輸出每百萬 token US$1／US$5，為 Sol 之半；Artificial Analysis 綜合指數 Terra（Max）與 Sol（Medium）同為 48；最複雜之程式任務該報導仍建議 Sol 或 Astra。任務明顯超出 terra 能力時可改派 `gpt-6.1-sol`（或 `gpt-6-astra`），但須在回報說明換了模型。
 
-**條目表的強度是 `high`，不是本節的 `max`**：`providers.mjs` 自 1.0.59 起有 `codex:gpt-6.1-terra`、自 1.0.127 起有 `codex:gpt-6.2-sol`，codex 條目依序為 `codex:gpt-5.6-luna` → `codex:gpt-6.2-sol` → `codex:gpt-6.1-terra` → `codex:gpt-6.1-sol`（1.0.55～1.0.58 無 terra；6.2-sol 為新首選，排 luna 之後、terra 之前），四條皆自帶 `['--config','model_reasoning_effort="high"']`（套件 2026-09-30 起把各家條目的思考強度統一設為 `high`）。沿用 terra 條目時要自己把強度覆寫為 `max`（例：`resolveProviders` 之 `pick: ['codex:gpt-6.1-terra']` 配 `patch` 覆寫 `extraArgs`）；codex 條目之唯讀鎖在獨立的 `sandbox` 欄位，覆寫 `extraArgs` 不影響它，但**覆寫時仍須把該條目 `extraArgs` 原本的其他參數一併帶回**。全取遞補時 luna 仍排第一，要用 terra 或 6.2-sol 就明確 `pick`，不要依賴全取順序。
+**條目表的強度是 `high`，不是本節的 `max`**：`providers.mjs` 自 1.0.59 起有 `codex:gpt-6.1-terra`、自 1.0.127 起有 `codex:gpt-6.2-sol`、自 1.0.158 起有 `codex:gpt-6-luna`，codex 條目依序為 `codex:gpt-6-luna` → `codex:gpt-5.6-luna` → `codex:gpt-6.2-sol` → `codex:gpt-6.1-terra` → `codex:gpt-6.1-sol`（1.0.55～1.0.58 無 terra；6.2-sol 為新首選，排 luna 之後、terra 之前；型錄稱 5.6-luna 為 Legacy），五條皆自帶 `['--config','model_reasoning_effort="high"']`（套件 2026-09-30 起把各家條目的思考強度統一設為 `high`）。沿用 terra 條目時要自己把強度覆寫為 `max`（例：`resolveProviders` 之 `pick: ['codex:gpt-6.1-terra']` 配 `patch` 覆寫 `extraArgs`）；codex 條目之唯讀鎖在獨立的 `sandbox` 欄位，覆寫 `extraArgs` 不影響它，但**覆寫時仍須把該條目 `extraArgs` 原本的其他參數一併帶回**。全取遞補時 luna 仍排第一（1.0.158 起為 `codex:gpt-6-luna`），要用 terra 或 6.2-sol 就明確 `pick`，不要依賴全取順序。
 
 **以 `pick`＋`patch` 指定特定條目（本技能之通用預設仍為 `gpt-6.1-terra`，不改）**：呼叫端之派工規範（如某專案之外審規範）指定其他 codex 模型或跨家之遞補順序時，以 `resolveProviders` 之 `pick` 依序列出條目 id（陣列順序即遞補序，可與他家條目混排，他家之覆寫見各家技能，如 agy 見 skill[dispatch-antigravity]），以 `patch` 逐 id 覆寫強度；遞補順序本身屬呼叫端，本技能不訂。例：取 `codex:gpt-6.2-sol` 條目並覆寫強度為 `max`：
 
@@ -165,7 +165,7 @@ console.log(result.stdout);
 - **審計必須自己讀檔**。把檔案內容貼進提示詞不算獨立審計：被派對象只看得到你挑給它的片段，找不出你漏掉的地方，而那正是複審的唯一價值。
 - **驗證猜想必須能寫檔並執行**。不能寫測試就只剩推論；「我認為可能是 X」沒有可重現的執行結果，不是結論。
 - **不想放權時，換的是任務或環境，不是砍權限**。把目標複製或 `git worktree` 出一份到獨立目錄，以 `-C` 指向該處並用 `workspace-write`，讓被派對象在裡面有完整讀寫執行，事後自己審 diff。給半套權限硬派，是拿「看起來安全」換掉任務本身。
-- **沿用 `w-dispatch-ai/src/providers.mjs` 的條目要先看鎖**：表內四條 codex 條目（`codex:gpt-5.6-luna`、`codex:gpt-6.2-sol`〔1.0.127 起〕、`codex:gpt-6.1-terra`〔1.0.59 起〕、`codex:gpt-6.1-sol`）都帶 `sandbox: 'read-only'`，那是給純文字生成與遞補用的唯讀檔位；照抄去派審計落檔或寫測試必然做不成，要改成 `workspace-write`（強度另見〈必要預設值〉）。以 `pick` 取 `codex:gpt-6.2-sol` 等條目而要把報告落檔者，`patch` 同時覆寫 `extraArgs`（強度 `max`）與 `sandbox: 'workspace-write'`。
+- **沿用 `w-dispatch-ai/src/providers.mjs` 的條目要先看鎖**：表內五條 codex 條目（`codex:gpt-6-luna`〔1.0.158 起〕、`codex:gpt-5.6-luna`、`codex:gpt-6.2-sol`〔1.0.127 起〕、`codex:gpt-6.1-terra`〔1.0.59 起〕、`codex:gpt-6.1-sol`）都帶 `sandbox: 'read-only'`，那是給純文字生成與遞補用的唯讀檔位；照抄去派審計落檔或寫測試必然做不成，要改成 `workspace-write`（強度另見〈必要預設值〉）。以 `pick` 取 `codex:gpt-6.2-sol` 等條目而要把報告落檔者，`patch` 同時覆寫 `extraArgs`（強度 `max`）與 `sandbox: 'workspace-write'`。
 
 只有在使用者任務確實需要，而且執行環境已妥善隔離時，才可使用 `danger-full-access`。
 
@@ -225,7 +225,7 @@ const probe = await wda.dispatchCodex(
     + '再於 <產出目錄絕對路徑> 建立 probe-out.txt，內容為 OK；'
     + '最後只回一行：READ=<第1行> WRITE=<DONE 或 FAILED>',
     {
-        model: 'gpt-5.6-luna',
+        model: 'gpt-6-luna',
         sandbox: 'workspace-write',
         extraArgs: ['--config', 'model_reasoning_effort="low"'],
         cwd,
@@ -388,7 +388,7 @@ Codex 於目標 repo 留下之 `refs/codex/turn-diffs/checkpoints/*`（turn-diff
 
 ## 模型驗證
 
-**2026-11-30 之型錄（codex-cli 0.171.0，套件以 `codex debug models` 實查，不呼叫模型；本技能未重查）共 12 支、其中 `visibility: list` 者 10 支**：`gpt-6.2-sol`（priority 1、預設強度 `low`、脈絡 500K；套件 1.0.127 起收為 `codex:gpt-6.2-sol`）、`gpt-6.2-astra`（2、預設 `low`、脈絡 272K；套件不收）、`gpt-6.1-terra`（3、預設 `low`、500K；**仍為本技能之必要預設值**）、`gpt-reserve`（4，`hide`）、`gpt-6.1-sol`（5、預設 `low`、500K）、`gpt-6-astra`（6）、`gpt-6-sol`（7）、`gpt-6-luna`（8）、`gpt-5.6-sol`（9）、`gpt-5.6-terra`（10）、`gpt-5.6-luna`（11、預設 `medium`、272K）、`codex-auto-review`（12，`hide`）。**priority 1 已由 `gpt-6.1-sol` 換為 `gpt-6.2-sol`**；套件三條舊條目（`gpt-5.6-luna`、`gpt-6.1-terra`、`gpt-6.1-sol`）皆仍在型錄而保留。`gpt-6.2-sol` 支援 `low`～`max` 與 `ultra`，預設 `low`，與 terra 同樣必須明傳強度。codex-cli 0.169 起 `codex exec` 於**未信任目錄**停用專案設定與 MCP（套件回饋稱 `--trust` 可存信任，本技能未驗；本套件以 `--config` 明給設定，不受影響）；0.171 起 `exec` 改用共用之 app-server 客戶端，套件 `--json` 事件與 `commands` 之解析於 0.171.0 實跑一致（見 [references/codex-check-history.md](references/codex-check-history.md) 之 2026-11-30 對照）。
+**2026-11-30 之型錄（codex-cli 0.171.0，套件以 `codex debug models` 實查，不呼叫模型；本技能未重查）共 12 支、其中 `visibility: list` 者 10 支**：`gpt-6.2-sol`（priority 1、預設強度 `low`、脈絡 500K；套件 1.0.127 起收為 `codex:gpt-6.2-sol`）、`gpt-6.2-astra`（2、預設 `low`、脈絡 272K；套件不收）、`gpt-6.1-terra`（3、預設 `low`、500K；**仍為本技能之必要預設值**）、`gpt-reserve`（4，`hide`）、`gpt-6.1-sol`（5、預設 `low`、500K）、`gpt-6-astra`（6）、`gpt-6-sol`（7）、`gpt-6-luna`（8）、`gpt-5.6-sol`（9）、`gpt-5.6-terra`（10）、`gpt-5.6-luna`（11、預設 `medium`、272K）、`codex-auto-review`（12，`hide`）。**priority 1 已由 `gpt-6.1-sol` 換為 `gpt-6.2-sol`**；套件三條舊條目（`gpt-5.6-luna`、`gpt-6.1-terra`、`gpt-6.1-sol`）皆仍在型錄而保留。`gpt-6.2-sol` 支援 `low`～`max` 與 `ultra`，預設 `low`，與 terra 同樣必須明傳強度。codex-cli 0.169 起 `codex exec` 於**未信任目錄**停用專案設定與 MCP（套件回饋稱 `--trust` 可存信任，本技能未驗；本套件以 `--config` 明給設定，不受影響）；0.171 起 `exec` 改用共用之 app-server 客戶端，套件 `--json` 事件與 `commands` 之解析於 0.171.0 實跑一致（見 [references/codex-check-history.md](references/codex-check-history.md) 之 2026-11-30 對照）。**2026-12-15 之型錄（codex-cli 0.174.0，套件側實查）**：新見 `gpt-6.3-astra`（priority 1；套件未收）、`gpt-6.2-sol` 為 2、`gpt-6.1-terra` 為 5、`gpt-6.1-sol` 為 6、`gpt-6-luna` 為 9（預設 `medium`、無 `ultra`；套件 1.0.158 起收）、`gpt-5.6-luna` 為 12（Legacy）；套件五條皆仍在型錄。
 
 （2026-10-27 之舊型錄快照〔Codex 0.163.0，全表 10 支〕已移至 [references/codex-check-history.md](references/codex-check-history.md)；其完整表另見 [references/codex-model-catalog-log.md](references/codex-model-catalog-log.md)。現況以上段 2026-11-30 型錄為準：`gpt-6.1-terra` 之預設強度為 `low`，所以必須明傳 `max`。）
 

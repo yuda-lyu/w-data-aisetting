@@ -26,7 +26,7 @@ description: 當任務需要委派給 Claude，或需要把 Claude 納入多代�
 
 **不傳就是 medium，不是最深**：套件之條目註解記載，未給 `--effort` 時 `-p` 模式實測為 `medium`（Claude Code 2.1.285，以 session 紀錄之 effort 欄確認）。
 
-**條目表的強度是 `high`，不是本節的 `max`**：`providers.mjs` 的 `claude:sonnet` 與 `claude:opus-5.5` 都自帶 `['--tools','Read,Glob,Grep','--strict-mcp-config','--effort','high']`（套件 2026-09-30 起把各家條目的思考強度統一設為 `high`）。照抄條目只有 high——要 `max` 得自己覆寫，且**覆寫 `extraArgs` 時必須把唯讀白名單與強度一併帶回**，否則連防寫都一起掉掉。
+**條目表的強度是 `high`，不是本節的 `max`**：`providers.mjs` 的 `claude:sonnet`、`claude:opus-5.5` 與 `claude:haiku-5.5`（1.0.158 起，訂閱登入版；先前 haiku 只有 API 計費版 `claude-api:haiku-5.5`、`anthropic:haiku-5.5`）都自帶 `['--tools','Read,Glob,Grep','--strict-mcp-config','--effort','high']`（套件 2026-09-30 起把各家條目的思考強度統一設為 `high`）。照抄條目只有 high——要 `max` 得自己覆寫，且**覆寫 `extraArgs` 時必須把唯讀白名單與強度一併帶回**，否則連防寫都一起掉掉。
 
 必須寫完整模型名稱，不可用別名。`fable` 別名目前解析到 Fable 5.1，但別名會隨新版滾動；派工要的是可重現的固定版本，所以固定寫 `claude-fable-5-1`。
 
@@ -135,7 +135,7 @@ const r = await wda.dispatchClaude(prompt, {
 - **審計必須自己讀檔**。把檔案內容貼進提示詞不算獨立審計：被派對象只看得到你挑給它的片段，找不出你漏掉的地方，而那正是複審的唯一價值。
 - **驗證猜想必須能寫檔並執行**。不能寫測試就只剩推論；「我認為可能是 X」沒有可重現的執行結果，不是結論。
 - **不想放權時，換的是任務或環境，不是砍權限**。把目標複製或 `git worktree` 出一份到獨立目錄，`cwd` 指向該處並只 `--add-dir` 該目錄，讓被派對象在裡面有完整讀寫執行，事後自己審 diff。給半套權限硬派，是拿「看起來安全」換掉任務本身。
-- **沿用 `w-dispatch-ai/src/providers.mjs` 的條目要先看鎖**（1.0.40 起兩條目之 `extraArgs` 尾端另帶 `--effort high`）：表內 `claude:sonnet` 與 `claude:opus-5.5` 都帶 `--tools Read,Glob,Grep --strict-mcp-config`，那是給純文字生成與遞補用的唯讀檔位；照抄去派審計或寫測試必然交白卷，要先把對應工具放開（見下一節）。表內另有 `agy:claude-sonnet-5-5-high`、`agy:claude-opus-5-5-high`（1.0.43 起），是**經 agy 呼叫同一模型**的另一條路：額度走 agy 之「Claude and GPT models」群組、與 Claude Code 訂閱無關，可在 `claude:` 受限時遞補；它們的呼叫方式、權限鎖與假成功型態都依 agy，見 skill[dispatch-antigravity]。
+- **沿用 `w-dispatch-ai/src/providers.mjs` 的條目要先看鎖**（1.0.40 起各條目之 `extraArgs` 尾端另帶 `--effort high`）：表內 `claude:sonnet`、`claude:opus-5.5` 與 `claude:haiku-5.5` 都帶 `--tools Read,Glob,Grep --strict-mcp-config`，那是給純文字生成與遞補用的唯讀檔位；照抄去派審計或寫測試必然交白卷，要先把對應工具放開（見下一節）。表內另有 `agy:claude-sonnet-5-5-high`、`agy:claude-opus-5-5-high`（1.0.43 起），是**經 agy 呼叫同一模型**的另一條路：額度走 agy 之「Claude and GPT models」群組、與 Claude Code 訂閱無關，可在 `claude:` 受限時遞補；它們的呼叫方式、權限鎖與假成功型態都依 agy，見 skill[dispatch-antigravity]。
 
 ### 唯讀鎖要用白名單，黑名單已被實測打破
 

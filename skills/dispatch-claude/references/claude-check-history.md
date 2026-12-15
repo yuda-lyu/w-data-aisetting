@@ -133,3 +133,7 @@
 ### 頂層 opt 之形狀（1.0.155）
 
 2026-12-14 起（w-dispatch-ai 1.0.155；依套件 README 第 127 條與帳本 R-OWNOPT-1，本技能未自行實跑）：各派工入口之頂層 `opt` 只讀自有屬性、給了而非一般物件即回 `params`。修前：原始值（字串、數字、布林）與陣列視為 `{}` 而改用預設帳號／端點（不報錯）；以 lodash `get` 讀，會讀到原型鏈上之鍵（如 `Object.create({ key })` 之 `key`）；轉傳之鍵（`onStdout` 等）之 getter 拋錯使 async 函數 reject。
+
+### 新增 `claude:haiku-5.5`（1.0.158）
+
+2026-12-15 起（w-dispatch-ai 1.0.158；依套件 README 第 132 條與該條目註解，本技能未自行實跑）：訂閱登入版之 `claude:` 條目 2 → 3 條，新條目置群組最末。套件側以 Claude Code 2.1.347 依條目原樣實跑：簡答 4.4 秒、推理題 2.6 秒答對、讀中文檔 3.2 秒正確、要求寫檔 7.6 秒未落地（Write 未開放）；另以 `--output-format json` 之 `modelUsage` 確認服務模型為 `claude-haiku-5-5`。行為改變：全取（不給 `pick`）之遞補鏈多一條。
