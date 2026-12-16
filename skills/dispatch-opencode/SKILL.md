@@ -479,7 +479,8 @@ config: { permission: { edit: 'deny', bash: 'ask' } }   // 1.0.34 起之唯讀�
 - `opencode run` 未加 `--auto` 時，收到權限詢問即回覆拒絕，stderr 印 `permission requested: <類別> (<樣式>); auto-rejecting`；工具端得到 `PermissionRejectedError`，訊息 `The user rejected permission to use this specific tool call.`。
 - 工作階段處理器每步以 `shouldBreak = config.experimental?.continue_loop_on_deny !== true` 起算；工具錯誤為 `PermissionRejectedError`（或 `QuestionRejectedError`）時設 `blocked = shouldBreak`，步驟結束時 `blocked` 為真即停止、不再進下一步。
 - 規則明訂 `deny` 者拋的是另一種錯 `PermissionDeniedError`（訊息 `The user has specified a rule which prevents you from using this specific tool call…`），**不設 `blocked`**，只是該次呼叫失敗、模型續跑。所以「`ask` 被拒」與「`deny`」差一個關鍵：前者結束工作階段，後者不會。
-- `build` 代理預設為 `ask` 者（以 `opencode agent list` 實查）：`external_directory`（專案外路徑）、`doom_loop`、`read` 之 `*.env` 與 `*.env.*`（`*.env.example` 為 allow）。實測涵蓋 `external_directory` 與 `.env` 之 `read`；`doom_loop` 未實測。
+- `build` 代理預設為 `ask` 者（以 `opencode agent list` 實查）：`external_directory`（專案外路徑）、`doom_loop`、`read` 之 `*.env` 與 `*.env.*`（`*.env.example` 為 allow）。實測涵蓋 `external_directory` 與 `.env` 之 `read`。
+- **`doom_loop` 不同於上列**（使用端實例，2026-12-15，opencode 1.19.6）：同一工具以相同輸入連續 3 次即詢問 `doom_loop`，非互動時同樣自動拒絕（stderr 同格式之 `permission requested: doom_loop (<工具名>); auto-rejecting`），但詢問發生在工作階段處理器、尚未進入工具，拒絕即拋錯使工作階段以**離開碼 1** 結束；`continue_loop_on_deny`／`continueLoopOnDeny` 管不到它。轉接器 **1.0.159 起**判為 `errorType: 'denied'`、`deniedRule` 為 `doom_loop (<工具名>)`（修前為 `exec`、看不出成因）。**會要求模型連跑數次同一指令之派工**（重跑測試、輪詢某檔）在 `config.permission` 加 `doom_loop: 'allow'`，以 `timeoutMs` 收住真迴圈；不需要重複者維持預設，被拒即視為模型卡住。
 
 **最小重現**：專案夾與專案外夾為同層兄弟夾，專案夾自行 `git init`（原因見〈專案邊界〉）；各案皆用同一段提示詞（`<…>` 換成各夾之完整絕對路徑）：
 
