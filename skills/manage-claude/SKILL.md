@@ -1,6 +1,6 @@
 ---
 name: manage-claude
-description: 管理本機 Claude Code 之多個訂閱帳號(基於 w-manage-ai):列出已登入而可切換之帳號(含各帳號 5 小時、7 天額度之精確百分比)、切換到指定帳號、偵測並自動切換(每 1 分鐘查使用中帳號之額度,達門檻〔預設 99.5%〕即換到清單中下一個有額度之帳號,換完即停;一台只容許一個監看者)、開機自動監看(工作排程,常駐不停;由使用者於各機自決是否註冊)。換帳號是整台生效:本機執行中之全部 Claude Code session 與 `claude -p` 派工,下一個請求即改用新帳號、不中斷。每個功能執行前先確認本機已登入至少 2 個帳號。觸發條件:使用者要求換 Claude 帳號、列出或比較各帳號額度、額度快用盡時要自動換帳號、設定或移除開機自動換帳號,或問本機登入了哪些 Claude 帳號——先調用本技能。不自行決定換帳號:只在使用者要求時切換或起監看。
+description: 管理本機 Claude Code 之多個訂閱帳號(基於 w-manage-ai):列出已登入而可切換之帳號(含各帳號 5 小時、7 天額度之精確百分比)、切換到指定帳號、偵測並自動切換(每 1 分鐘查使用中帳號之額度,達門檻〔預設 99.5%〕即換到清單中下一個有額度之帳號,換完即停;一台只容許一個監看者)、開機自動監看(工作排程,常駐不停;由使用者於各機自決是否註冊)。換帳號是整台生效;Claude Code 2.1.346 起 session 綁定其開始時之帳號,切換後已開啟之 session(含起切換者自己)皆不能接續,須 /fork 或開新 session,故切換或起監看前先告知使用者。每個功能執行前先確認本機已登入至少 2 個帳號。觸發條件:使用者要求換 Claude 帳號、列出或比較各帳號額度、額度快用盡時要自動換帳號、設定或移除開機自動換帳號,或問本機登入了哪些 Claude 帳號——先調用本技能。不自行決定換帳號:只在使用者要求時切換或起監看。
 ---
 
 # manage-claude — 本機 Claude 多帳號之列出、切換與自動輪換
@@ -16,7 +16,13 @@ description: 管理本機 Claude Code 之多個訂閱帳號(基於 w-manage-ai):
 | 開機自動監看(常駐) | `claudeAutostart.mjs --xml <檔>` 產排程檔,使用者於管理員終端機註冊(§6) | 開機即起,每 1 分鐘查一次,換完繼續監看 |
 | 查/停監看者 | `claudeRotate.mjs --status`、`claudeRotate.mjs --stop` | 印目前之監看者(pid、模式、起始時刻、log);請求其停止並等結果 |
 
-**整台生效**:帳號存在 Claude Code 之設定夾(`~/.claude`),一台只有一個使用中帳號.切換後,本機每個執行中之 Claude Code 行程(VS Code 之各 session、終端機、`claude -p` 派工)於下一個請求即改用新帳號,行程與對話不中斷(2026-12-13 實測);各 session 於切換後之第一個請求須重建提示快取(大 session 一次約 20 餘萬 token),故不要來回切.
+**整台生效**:帳號存在 Claude Code 之設定夾(`~/.claude`),一台只有一個使用中帳號.切換後,新開之 session 與新起之 `claude -p` 即用新帳號.
+
+**切換後已開啟之 session 不能接續(Claude Code 2.1.346 起)**:每個 session 綁定其開始時之帳號(session 紀錄檔記 `session-owner`).切換後,已開啟之 session 每次送出皆被拒,畫面顯示「Nothing was sent: this session can't continue on your current sign-in…」;在 VS Code 外掛內改登「目前帳號」亦被拒,只有以該 session 開始之帳號登入才放行.要續用以 `/fork` 複製或開新 session.
+
+- **起切換之 session 也在其內**:監看於背景換帳號後,起監看之 session 與其背景監看(Monitor)一併停擺,其後之通知與派工結果無人接收,直到使用者發現.
+- 官方 changelog 載:2.1.347 起 VS Code 與背景 session 於帳號不同時先詢問(本技能未實測);`claude -p` 以 `--resume`/`--continue` 續接他帳號開始之 session 須加 `--allow-account-switch`(或環境變數 `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1`).
+- 2.1.345 以前切換不中斷(2026-12-13 實測),已不適用.新 session 或 fork 之第一個請求須重建提示快取(大 session 一次約 20 餘萬 token),故不要來回切.
 
 **不自行決定換帳號**:切換、起監看、註冊開機監看,皆只在使用者要求時做.額度高不是自行切換之理由——使用者可能刻意留在某帳號.
 
@@ -29,7 +35,7 @@ description: 管理本機 Claude Code 之多個訂閱帳號(基於 w-manage-ai):
 node -p "require(require('os').homedir() + '/.claude/skills/node_modules/w-manage-ai/package.json').version"
 ```
 
-- 須 **1.0.4 以上**(門檻預設 99.5、`--until-switched`、`--status`、`--stop`、`--quota`、`claudeAutostart.mjs` 皆自 1.0.4 起).找不到或版本較舊即回報使用者到技能根執行 `npm i`,不要自行另找地方安裝.
+- 須 **1.0.4 以上**(門檻預設 99.5、`--until-switched`、`--status`、`--stop`、`--quota`、`claudeAutostart.mjs` 皆自 1.0.4 起).切換日誌與切換後之提示(§4)自 **1.0.8** 起.找不到或版本較舊即回報使用者到技能根執行 `npm i`,不要自行另找地方安裝.
 - 以下指令之 `<技能根>` 在 Git Bash 寫 `~/.claude/skills`;命令列只認得檔頭所列之參數,不要傳 `--help` 等未列之參數.
 
 ## 2. 前置:本機須已登入至少 2 個帳號
@@ -60,9 +66,10 @@ node <技能根>/node_modules/w-manage-ai/claudeList.mjs --quota
 node <技能根>/node_modules/w-manage-ai/claudeSwitch.mjs <email>
 ```
 
-- 先以 §3 確認目標是可切換者,並向使用者確認目標(整台生效,§0).
+- 先以 §3 確認目標是可切換者,並向使用者確認目標;**同時告知:本機已開啟之 Claude Code session(含本 session)切換後皆不能接續**(§0),使用者確認後才切換.由 session 內之 agent 執行切換者,本 session 之後續請求預期被拒(同一回合內之情形未實測,以最壞情形處置):回報與交接寫在切換之前.
 - 切換時持 Claude Code 自身之資料夾鎖,先把使用中帳號之最新憑證寫回其槽位,再換;只替換全域設定之 `oauthAccount`,其餘設定原樣.
-- 切換後以 `claudeList.mjs` 回驗使用中帳號已是目標.
+- 切換後以 `claudeList.mjs` 回驗使用中帳號已是目標(由新 session 或終端機執行).
+- **切換日誌**(1.0.8 起):每次經切換函數之切換(手動、輪換之單次與監看、程式庫呼叫)皆追加於 `~/.w-manage-ai/claude/_switch.log`:觸發來源、from -> to、本機 Claude Code 版本、取鎖與各步驟之成敗、警告、未切換之原因(已是該帳號、目標不存在、憑證無效等);不含權杖.事後查「換了沒、哪一步失敗」先讀此檔,再讀監看之 `_watch.log`.
 - 與 w-dispatch-ai 之訂閱額度閘門並用時,其額度帳於換帳號後最長 30 分鐘內自動作廢;要立即生效,呼叫 w-dispatch-ai 之 `forgetQuota(store, 'claude')`.
 
 ## 5. 偵測並自動切換(一次性監看;由 session 之 agent 於額度快用盡時起)
@@ -74,6 +81,7 @@ nohup node <技能根>/node_modules/w-manage-ai/claudeRotate.mjs --interval 1 --
 node <技能根>/node_modules/w-manage-ai/claudeRotate.mjs --status
 ```
 
+- **代價先講**:監看一旦切換,本機已開啟之 session 全部不能接續,起監看之 session 亦然(§0).起之前向使用者說明,並於回覆寫明「切換後以 `/fork` 或新 session 接續」.
 - **以 detached 執行**:監看可能持續數小時,掛在工具呼叫上會被時限砍掉(全域設定 §8.5).起後立即以 `--status` 確認已登錄,把 pid 與 log 路徑寫進回覆之〈執行狀態〉.
 - **一台一個監看者**:已有監看者(本 session 或他 session 起的、或開機監看)時,新起者印出既有者之資訊即結束,不另起;此時回報既有者,不要重試.
 - **每次檢查**:讀使用中帳號之 5 小時與 7 天視窗(單一模型之視窗不計),任一 ≥ 門檻即換;候選依清單順序自使用中帳號之下一個起算,先取額度已知未達門檻者,皆無時取額度未知者;已達門檻者記至其重置時刻,期間不再換回.清單預設為全部槽位(`--emails a,b` 可指定順序與範圍).
@@ -119,6 +127,9 @@ node <技能根>/node_modules/w-manage-ai/claudeAutostart.mjs --xml ~/.w-manage-
 5. 為了「確認額度」而開啟憑證檔閱讀.
 6. 替使用者在本機註冊開機排程(須管理員權限,且屬使用者之機器層設定).
 7. 在專案目錄 `npm i w-manage-ai` 或以 `npm ls` 查版本,看到的不是技能根之實裝.
+8. 以為切換不中斷,於工作中之 session 起自動切換:切換後本 session 與其背景監看全部停擺,其間完成之派工無人收件、通知無人接收,至使用者發現已過數小時.
+9. 切換後送出被拒,於外掛內改登「目前帳號」想救回舊 session:只有以 session 開始之帳號登入才放行;正解為 `/fork` 或新 session.
+10. 續接 `claude -p` 派工(`--resume`)未加 `--allow-account-switch`,換帳號後續接即停.
 
 ## 9. 完成前勾選
 
@@ -126,7 +137,7 @@ node <技能根>/node_modules/w-manage-ai/claudeAutostart.mjs --xml ~/.w-manage-
 完成前勾選
 - [ ] 已確認技能根之 w-manage-ai ≥ 1.0.4
 - [ ] 已以 claudeList 確認本機至少 2 個帳號(不足時已告知使用者補登之指令,未代為登入)
-- [ ] 切換或起監看係使用者要求;切換前已向使用者確認目標
+- [ ] 切換或起監看係使用者要求;切換前已向使用者確認目標,並告知已開啟之 session 切換後不能接續
 - [ ] 切換後已回驗使用中帳號;起監看後已以 --status 確認並於〈執行狀態〉寫 pid 與 log 路徑
 - [ ] 未讀、未印任何權杖或憑證檔;email 未送外部服務
 ```

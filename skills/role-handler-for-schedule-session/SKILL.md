@@ -406,7 +406,9 @@ done
 
 那條 `elif` 不可省：只監看「有更新」的話，管線掛掉與一切安靜在使用者眼裡完全相同。Monitor 工具自己的說明也強調 *silence is not success*。重掛時 `last` 會重新取一次 mtime，到期與重掛之間的更新會漏推一次，所以紀錄檔仍是唯一真相（§8）。Monitor 仍綁 session。
 
-監看日誌（`tail -f <日誌> | grep …`）同理：stdout 每一行就是一則通知，所以 filter 要有選擇性，但必須同時涵蓋成功與失敗訊號——只抓成功字樣時，崩潰、卡死與非預期退出全都靜默。掛之前自問「此刻它若崩了，filter 會吐出東西嗎？」不會就放寬，例如 `grep -E --line-buffered "done|Traceback|Error|FAILED|Killed|OOM|exit code [1-9]"`。管線每一段都要逐行 flush：`grep` 加 `--line-buffered`、`awk` 用 `fflush()`；`head` 無法 flush，`| head -N` 會整段吞掉。stderr 不進事件流，自己跑的指令要 `2>&1` 併入。
+監看日誌一律寫成會自己結束之形式：`timeout <秒> tail -F <日誌> | grep --line-buffered …`，秒數不長於該監看之 `timeout_ms`。Monitor 逾時或 session 中斷時只終止外層 bash，管線內之 `tail` 與 `grep` 在 Windows 上會留下來（實測：不帶 `timeout` 者逾時後兩者皆在，帶者到期即全部結束），每次重掛就多留一組，數天即累積數十個殘留行程。
+
+其 filter 同理：stdout 每一行就是一則通知，所以 filter 要有選擇性，但必須同時涵蓋成功與失敗訊號——只抓成功字樣時，崩潰、卡死與非預期退出全都靜默。掛之前自問「此刻它若崩了，filter 會吐出東西嗎？」不會就放寬，例如 `grep -E --line-buffered "done|Traceback|Error|FAILED|Killed|OOM|exit code [1-9]"`。管線每一段都要逐行 flush：`grep` 加 `--line-buffered`、`awk` 用 `fflush()`；`head` 無法 flush，`| head -N` 會整段吞掉。stderr 不進事件流，自己跑的指令要 `2>&1` 併入。
 
 ### 6.4 管線內建巡檢（不依賴 session）
 
