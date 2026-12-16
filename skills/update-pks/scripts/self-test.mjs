@@ -1,11 +1,11 @@
 //update-pks 內附腳本之自驗: 於 ./tmp/update-pks-selftest/(相對 process.cwd())建合成夾具,
-//驗 snapshot.mjs、check-imports.mjs、compare-closure.mjs 與 _lib.mjs 之正例與反例,結束刪除夾具。
+//驗 snapshot.mjs、check-imports.mjs、compare-closure.mjs、old-set-hook.mjs 與 _lib.mjs 之正例與反例,結束刪除夾具。
 //用法: node self-test.mjs (不接受任何參數); 末行 RESULT cases=N fail=M, fail>0 時離開碼 1。
 //只用 node 內建模組; 不連網; 不執行安裝; 版控案例(--before-from-git)需本機有 git,無則略過並註明。
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { tokenize, extractSpecs, cliReasons, classifySpec } from './_lib.mjs'
 
 if (process.argv.length > 2) {
@@ -371,6 +371,49 @@ let main = () => {
     ok('F20 反例: --timeout-ms 過小 -> 離開碼 2', r.status === 2, `${r.status}`)
     r = run('check-imports.mjs', ['--root', P(proj), '--before', P('p6/package.json')])
     ok('F21 反例: --before 非快照 JSON -> 離開碼 2', r.status === 2, `${r.status}`)
+
+    //---- G. old-set-hook.mjs: 舊版以封閉集整組替換之解析掛鉤 ----
+    //使用端(新版組): kutil 2(無 fnOld)、calc 2(用 fnNew)、kother; CJS 之 calc-cjs 2
+    //舊夾(整組): calc 1 連同其當期之 kutil 1; calc 1 另匯入 kother(舊夾內無 -> 須自使用端之根解析)
+    //舊夾之上層(他專案)另有 kother 9.9.9 與 kother-cjs 9.9.9: 向上找到即錯
+    let gm = (dir, name, ver, file, text, cjs = false) => {
+        wj(`${dir}/${name}/package.json`, cjs ? { name, version: ver, main: 'index.js' } : { name, version: ver, type: 'module', main: 'index.mjs' })
+        w(`${dir}/${name}/${file}`, text)
+    }
+    let cn = 'g/consumer/node_modules'
+    gm(cn, 'kutil', '2.0.0', 'index.mjs', "export function fnNew(x){ return x * 10 }\nexport let ver = 'u2'\n")
+    gm(cn, 'calc', '2.0.0', 'index.mjs', "import { fnNew, ver } from 'kutil'\nexport function calc(x){ return fnNew(x) + 1 }\nexport let info = 'calc2+' + ver\n")
+    gm(cn, 'kother', '1.0.0', 'index.mjs', "export let o = 'o-root'\n")
+    gm(cn, 'calc-cjs', '2.0.0', 'index.js', "module.exports = { info: 'cjs2' }\n", true)
+    gm(cn, 'kother-cjs', '1.0.0', 'index.js', "module.exports = { o: 'co-root' }\n", true)
+    wj('g/consumer/package.json', { name: 'g-consumer', version: '1.0.0', type: 'module' })
+    w('g/consumer/main.mjs', "import { calc, info } from 'calc'\nimport { createRequire } from 'node:module'\nlet require = createRequire(import.meta.url)\nconsole.log('OUT ' + JSON.stringify({ info, r: calc(3), cjs: require('calc-cjs').info }))\n")
+    let on = 'g/old/node_modules'
+    gm(on, 'kutil', '1.0.0', 'index.mjs', "export function fnOld(x){ return x * 100 }\nexport let ver = 'u1'\n")
+    gm(on, 'calc', '1.0.0', 'index.mjs', "import { fnOld, ver } from 'kutil'\nimport { o } from 'kother'\nexport function calc(x){ return fnOld(x) + 1 }\nexport let info = 'calc1+' + ver + '+' + o\n")
+    gm(on, 'calc-cjs', '1.0.0', 'index.js', "module.exports = { info: 'cjs1+' + require('kother-cjs').o }\n", true)
+    gm('g/node_modules', 'kother', '9.9.9', 'index.mjs', "export let o = 'o-WRONG-upper'\n")
+    gm('g/node_modules', 'kother-cjs', '9.9.9', 'index.js', "module.exports = { o: 'co-WRONG-upper' }\n", true)
+    gm('g/mix/node_modules', 'calc', '1.0.0', 'index.mjs', fs.readFileSync(P(`${on}/calc/index.mjs`), 'utf8'))
+    let hookUrl = pathToFileURL(path.join(here, 'old-set-hook.mjs')).href
+    let runHook = (env, withHook = true) => {
+        let e = { ...process.env, ...env }
+        let args = withHook ? ['--import', hookUrl, P('g/consumer/main.mjs')] : [P('g/consumer/main.mjs')]
+        let rr = spawnSync(process.execPath, args, { cwd: P('g/consumer'), encoding: 'utf8', windowsHide: true, timeout: 60000, env: e })
+        let out = String(rr.stdout || '')
+        let line = out.split('\n').find((l) => l.startsWith('OUT ')) || ''
+        return { status: rr.status, res: line ? JSON.parse(line.slice(4)) : null, err: String(rr.stderr || '') }
+    }
+    let g0 = runHook({}, false)
+    ok('G1 對照: 無掛鉤 -> 新版組(calc2+u2, 31, cjs2)', g0.status === 0 && g0.res && g0.res.info === 'calc2+u2' && g0.res.r === 31 && g0.res.cjs === 'cjs2', JSON.stringify(g0))
+    let g1 = runHook({ UPKS_OLD_DIR: P('g/old'), UPKS_OLD_NAMES: 'calc,calc-cjs', UPKS_ROOT: P('g/consumer') })
+    ok('G2 正例: 整組導向舊夾 -> import 與 require 皆為舊版且其相依取舊夾之當期版', g1.status === 0 && g1.res && g1.res.r === 301 && g1.res.info.startsWith('calc1+u1+') && g1.res.cjs.startsWith('cjs1+'), JSON.stringify(g1))
+    ok('G3 正例: 舊夾內沒有之相依自使用端之根解析,不向上找到他專案之 node_modules', g1.res && g1.res.info === 'calc1+u1+o-root' && g1.res.cjs === 'cjs1+co-root', JSON.stringify(g1.res))
+    ok('G4 正例: stderr 記實際載入之版本(讀解析後之 package.json)', /\[old-set-hook\] calc 1\.0\.0 /.test(g1.err) && /\[old-set-hook\] calc-cjs 1\.0\.0 /.test(g1.err), g1.err)
+    let g5 = runHook({ UPKS_OLD_DIR: P('g/mix'), UPKS_OLD_NAMES: 'calc', UPKS_ROOT: P('g/consumer') })
+    ok('G5 偵測到: 只換一個套件(舊 calc 配新 kutil)-> 載入即失敗', g5.status !== 0 && /does not provide an export named 'fnOld'/.test(g5.err), `${g5.status} ${g5.err}`)
+    let g6 = runHook({ UPKS_OLD_DIR: '', UPKS_OLD_NAMES: '' })
+    ok('G6 反例: 未給 UPKS_OLD_DIR/UPKS_OLD_NAMES -> 拒絕執行', g6.status !== 0 && g6.res === null && /UPKS_OLD_DIR/.test(g6.err), `${g6.status} ${g6.err}`)
 }
 
 //---- 執行與清理 ----
