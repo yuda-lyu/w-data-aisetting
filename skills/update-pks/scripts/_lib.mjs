@@ -994,3 +994,237 @@ export let samePath = (a, b) => {
     }
     return norm(a) === norm(b)
 }
+
+//---- 載入圖(compare-closure 之 --graph-entry): 自專案入口依打包器慣例展開實際載入之檔 ----
+//與 closureOf 不同: closureOf 只跟相對 import; 本節另跟進裸匯入(進入 node_modules 內之套件)、別名與 .vue 之 <script>,
+//故可看出「專案以打包器深層匯入他套件 src,該 src 再匯入頂層副本」之實際載入; 解析不了者逐筆記錄於 unresolved,不靜默略過
+
+//dynamicSites, 自 token 列找出無法靜態解析之載入: import()/require() 之引數非字面字串、require.context、import.meta.glob 等; 回傳 [{ kind, at }](at 為原文起點)
+export let dynamicSites = (toks) => {
+    let res = []
+    let literalCall = (i) => {
+        let b = toks[i + 2]
+        let c = toks[i + 3]
+        return !!b && b.t === 'str' && (isP(c, ')') || isP(c, ','))
+    }
+    for (let i = 0; i < toks.length; i++) {
+        let tk = toks[i]
+        if (tk.t !== 'id' || isP(toks[i - 1], '.')) {
+            continue
+        }
+        if (tk.v === 'import') {
+            let a = toks[i + 1]
+            if (isP(a, '(') && !literalCall(i)) {
+                res.push({ kind: 'dynamic-import', at: tk.s })
+            }
+            else if (isP(a, '.') && isId(toks[i + 2], 'meta') && isP(toks[i + 3], '.') && ['glob', 'globEager', 'webpackContext'].includes((toks[i + 4] || {}).v)) {
+                res.push({ kind: 'context', at: tk.s })
+            }
+        }
+        else if (tk.v === 'require' && !isId(toks[i - 1], 'function')) {
+            let a = toks[i + 1]
+            if (isP(a, '(') && !literalCall(i)) {
+                res.push({ kind: 'dynamic-require', at: tk.s })
+            }
+            else if (isP(a, '.') && isId(toks[i + 2], 'context') && isP(toks[i + 3], '(')) {
+                res.push({ kind: 'context', at: tk.s })
+            }
+        }
+    }
+    return res
+}
+
+//.vue 之 <script src="..."> 所指之外部檔(readSource 只取內嵌之 <script> 本文)
+export let vueScriptSrcs = (raw) => [...raw.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1])
+
+let leafTargets = (v, out) => {
+    if (typeof v === 'string') {
+        out.push(v)
+    }
+    else if (Array.isArray(v)) {
+        v.forEach((x) => leafTargets(x, out))
+    }
+    else if (v && typeof v === 'object') {
+        for (let [k, x] of Object.entries(v)) {
+            if (k !== 'types' && !k.startsWith('.')) {
+                leafTargets(x, out)
+            }
+        }
+    }
+    return out
+}
+
+//pkgTargets, 套件之進入點或深層匯入(sub 為空字串即套件名本身)可能被載入之檔(相對套件根)。
+//打包器依 browser、module、import、require、default 等條件擇一,本函數不擇一,取全部條件之聯集(寧多報、不漏報); 回傳 { files:[相對路徑], reason }
+export let pkgTargets = (pj, sub) => {
+    let ex = pj.exports
+    let strip = (arr) => arr.filter((t) => typeof t === 'string' && !/\.d\.[cm]?ts$/.test(t)).map((t) => t.replace(/^\.\//, ''))
+    if (ex !== null && ex !== undefined) {
+        if (typeof ex === 'string' || Array.isArray(ex) || !hasSubpathKeys(ex)) {
+            return sub === '' ? { files: strip(leafTargets(ex, [])) } : { files: [], reason: 'exports 未匯出此子路徑' }
+        }
+        let key = sub === '' ? '.' : './' + sub
+        if (key in ex) {
+            return { files: strip(leafTargets(ex[key], [])) }
+        }
+        for (let k of Object.keys(ex)) {
+            if (!k.includes('*')) {
+                continue
+            }
+            let [pre, suf] = k.split('*')
+            if (key.startsWith(pre) && key.endsWith(suf) && key.length >= pre.length + suf.length) {
+                let mid = key.slice(pre.length, key.length - suf.length)
+                return { files: strip(leafTargets(ex[k], []).map((t) => t.replace('*', mid))) }
+            }
+        }
+        return { files: [], reason: 'exports 未對應此子路徑' }
+    }
+    if (sub !== '') {
+        return { files: [sub] }
+    }
+    return { files: strip([pj.module, typeof pj.browser === 'string' ? pj.browser : null, pj.main || 'index.js']) }
+}
+
+//graphOf, 自入口檔展開載入圖。entryFiles: 絕對路徑; opts: { aliases:[{ prefix, dir(絕對) }], maxFiles }
+//回傳 { files: Map(絕對路徑 -> { code }), edges:[{ from, spec, name, pkgDir, to:[絕對路徑] }], unresolved:[{ from, spec, kind, reason, line? }],
+//       ambiguous:[{ pkgDir, spec, targets:[絕對路徑] }], linked:[pkgDir], truncated }
+export let graphOf = (entryFiles, opts = {}) => {
+    let aliases = opts.aliases || []
+    let maxFiles = opts.maxFiles || 20000
+    let files = new Map()
+    let edges = []
+    let unresolved = []
+    let ambiguous = []
+    let linked = new Set()
+    let queue = []
+    let queued = new Set()
+    let enqueue = (fp) => {
+        if (!queued.has(fp)) {
+            queued.add(fp)
+            queue.push(fp)
+        }
+    }
+    let unres = (from, spec, kind, reason, line) => {
+        unresolved.push(line ? { from, spec, kind, reason, line } : { from, spec, kind, reason })
+    }
+    for (let e of entryFiles) {
+        enqueue(e)
+    }
+    let truncated = false
+    while (queue.length > 0) {
+        if (files.size >= maxFiles) {
+            truncated = true
+            break
+        }
+        let fp = queue.shift()
+        if (!CODE_EXT.test(fp)) {
+            files.set(fp, { code: false })
+            continue
+        }
+        let txt
+        let raw
+        try {
+            txt = readSource(fp)
+            raw = fp.endsWith('.vue') ? fs.readFileSync(fp, 'utf8') : ''
+        }
+        catch (e) {
+            unres(fp, fp, 'read', `讀檔失敗: ${e.code || e.message}`)
+            files.set(fp, { code: false })
+            continue
+        }
+        let toks = tokenize(txt)
+        let specs = [...new Set(extractSpecs(toks).map((x) => x.spec))]
+        for (let d of dynamicSites(toks)) {
+            unres(fp, txt.slice(d.at, d.at + 60).replace(/\s+/g, ' '), d.kind, d.kind === 'context' ? '依目錄或樣式載入,未展開' : '引數非字面字串,未展開', lineOf(txt, d.at))
+        }
+        for (let s of vueScriptSrcs(raw)) {
+            specs.push(s.startsWith('.') ? s : `./${s}`)
+        }
+        files.set(fp, { code: true, specs })
+        for (let spec of specs) {
+            let c = classifySpec(spec)
+            if (c.kind === 'builtin') {
+                continue
+            }
+            if (/[!?]/.test(spec) || c.kind === 'bundler') {
+                unres(fp, spec, 'bundler', '含 loader 或查詢字串,未展開')
+                continue
+            }
+            if (c.kind === 'relative') {
+                if (spec.startsWith('/')) {
+                    unres(fp, spec, 'absolute', '絕對路徑,未展開')
+                    continue
+                }
+                let r = resolveFileLike(path.dirname(fp), spec)
+                if (r === null) {
+                    unres(fp, spec, 'relative', '找不到檔')
+                }
+                else {
+                    enqueue(r)
+                }
+                continue
+            }
+            if (c.kind === 'alias' || c.kind === 'bare') {
+                let al = aliases.find((a) => spec === a.prefix || spec.startsWith(`${a.prefix}/`))
+                if (al) {
+                    let r = resolveFileLike(al.dir, spec.slice(al.prefix.length).replace(/^\//, ''))
+                    if (r === null) {
+                        unres(fp, spec, 'alias', '別名對應之檔不存在')
+                    }
+                    else {
+                        enqueue(r)
+                    }
+                    continue
+                }
+            }
+            if (c.kind === 'alias') {
+                unres(fp, spec, 'alias', '未知別名(以 --alias <前綴>=<資料夾> 指定)')
+                continue
+            }
+            if (c.kind === 'hash') {
+                unres(fp, spec, 'hash', 'package.json imports(#)未展開')
+                continue
+            }
+            if (c.kind === 'url') {
+                unres(fp, spec, 'url', '非檔案之網址或協定,未展開')
+                continue
+            }
+            let name = c.name
+            let pkgDir = nearestPackageDir(path.dirname(fp), name)
+            if (!pkgDir) {
+                unres(fp, spec, 'bare', '找不到套件(node_modules 內無)')
+                continue
+            }
+            try {
+                if (fs.lstatSync(pkgDir).isSymbolicLink()) {
+                    linked.add(pkgDir)
+                }
+            }
+            catch (e) {
+            }
+            let pj = readJson(path.join(pkgDir, 'package.json'))
+            if (!pj) {
+                unres(fp, spec, 'bare', '套件無可讀之 package.json')
+                continue
+            }
+            let t = pkgTargets(pj, spec === name ? '' : spec.slice(name.length + 1))
+            if (t.files.length === 0) {
+                unres(fp, spec, 'bare', t.reason || '找不到進入點')
+                continue
+            }
+            let rs = [...new Set(t.files.map((rel) => resolveFileLike(pkgDir, rel)).filter(Boolean))]
+            if (rs.length === 0) {
+                unres(fp, spec, 'bare', '進入點檔不存在')
+                continue
+            }
+            if (rs.length > 1) {
+                ambiguous.push({ pkgDir, spec, targets: rs })
+            }
+            edges.push({ from: fp, spec, name, pkgDir, to: rs })
+            for (let r of rs) {
+                enqueue(r)
+            }
+        }
+    }
+    return { files, edges, unresolved, ambiguous, linked: [...linked], truncated }
+}

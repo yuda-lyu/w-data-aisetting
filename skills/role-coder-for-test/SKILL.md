@@ -46,7 +46,7 @@ description: |
 | 以已撤銷之 Proxy(`Proxy.revocable`)等讀取即拋錯之值為輸入;選配選項之未給、界線類或無效選項(即拋錯、拒絕輸入);不可信 `length`;主鍵、id 等身分欄位;刪除／清空／覆寫函數之保護案(磁碟根、`.`、`..`) | §6.3 | `hostile-input-options-identity.md` |
 | 製造系統呼叫失敗(`EXDEV`、`ENOSPC`)而暫時改寫 `fs` 方法注入故障 | §1 第 6 點 | `gd-fault-injection.md` |
 | 測遮蔽金鑰、權杖、帳密之修正(redact) | §1 | `gd-masking-tests.md` |
-| 測輪詢、偵測、重試、節流、防抖、排程、逾時、等待類函數;測試內 `sleep(N)`／`setTimeout(resolve, N)`／`delay(N)` 後即斷言;`onTrace`、`mock.timers`;扣住回應之夾具 | §8 | `timer-tests.md` |
+| 測輪詢、偵測、重試、節流、防抖、排程、逾時、等待、關閉／清理類函數;測試內 `sleep(N)`／`setTimeout(resolve, N)` 後即斷言;`onTrace`、`mock.timers`;扣住回應之夾具 | §8 | `timer-tests.md` |
 | 測隨機搜尋、最佳化、取樣、洗牌類函數;測鎖、互斥檔、單例資源(`EEXIST`、`EPERM`、`EBUSY`、心跳、殘留鎖);模擬他行程競爭;一案內並行起多個被測物(`Promise.all`) | §9.1,§9.2 | `randomness-locks-concurrency.md` |
 | 交付前之重跑與另一種配置 | §9.3 | `mocha-cli-quirks.md` |
 | 變異驗證、變異有存活者(`mutcheck`、`survivors.md`、等價、`await` 刪除類存活);修改既有行為而補測試;未入版控之檔之先紅後綠;斷言不得有 `unhandledRejection` | §10 | `mutation.md` |

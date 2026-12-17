@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { tokenize, extractSpecs, cliReasons, classifySpec } from './_lib.mjs'
+import { tokenize, extractSpecs, cliReasons, classifySpec, dynamicSites } from './_lib.mjs'
 
 if (process.argv.length > 2) {
     console.error('用法: node self-test.mjs (不接受任何參數;於要放 ./tmp/ 之專案根執行)')
@@ -396,10 +396,10 @@ let main = () => {
     gm('g/node_modules', 'kother-cjs', '9.9.9', 'index.js', "module.exports = { o: 'co-WRONG-upper' }\n", true)
     gm('g/mix/node_modules', 'calc', '1.0.0', 'index.mjs', fs.readFileSync(P(`${on}/calc/index.mjs`), 'utf8'))
     let hookUrl = pathToFileURL(path.join(here, 'old-set-hook.mjs')).href
-    let runHook = (env, withHook = true) => {
+    let runHook = (env, withHook = true, mainRel = 'g/consumer/main.mjs', cwdRel = 'g/consumer') => {
         let e = { ...process.env, ...env }
-        let args = withHook ? ['--import', hookUrl, P('g/consumer/main.mjs')] : [P('g/consumer/main.mjs')]
-        let rr = spawnSync(process.execPath, args, { cwd: P('g/consumer'), encoding: 'utf8', windowsHide: true, timeout: 60000, env: e })
+        let args = withHook ? ['--import', hookUrl, P(mainRel)] : [P(mainRel)]
+        let rr = spawnSync(process.execPath, args, { cwd: P(cwdRel), encoding: 'utf8', windowsHide: true, timeout: 60000, env: e })
         let out = String(rr.stdout || '')
         let line = out.split('\n').find((l) => l.startsWith('OUT ')) || ''
         return { status: rr.status, res: line ? JSON.parse(line.slice(4)) : null, err: String(rr.stderr || '') }
@@ -414,6 +414,180 @@ let main = () => {
     ok('G5 偵測到: 只換一個套件(舊 calc 配新 kutil)-> 載入即失敗', g5.status !== 0 && /does not provide an export named 'fnOld'/.test(g5.err), `${g5.status} ${g5.err}`)
     let g6 = runHook({ UPKS_OLD_DIR: '', UPKS_OLD_NAMES: '' })
     ok('G6 反例: 未給 UPKS_OLD_DIR/UPKS_OLD_NAMES -> 拒絕執行', g6.status !== 0 && g6.res === null && /UPKS_OLD_DIR/.test(g6.err), `${g6.status} ${g6.err}`)
+
+    //驅動腳本不在使用端之樹下: 其自己之樹有同名套件(替身 9.0.0),未經掛鉤之新版組靜默載入替身
+    w('g/driver/main.mjs', fs.readFileSync(P('g/consumer/main.mjs'), 'utf8'))
+    gm('g/driver/node_modules', 'calc', '9.0.0', 'index.mjs', "export function calc(x){ return -1 }\nexport let info = 'calc-DECOY'\n")
+    gm('g/driver/node_modules', 'calc-cjs', '9.0.0', 'index.js', "module.exports = { info: 'cjs-DECOY' }\n", true)
+    let g7 = runHook({}, false, 'g/driver/main.mjs', 'g/driver')
+    ok('G7 對照(修前之風險): 驅動腳本在使用端之樹外且新版組不經掛鉤 -> 靜默載入驅動腳本自己之樹內之同名替身,無任何報錯', g7.status === 0 && g7.res && g7.res.info === 'calc-DECOY' && g7.res.cjs === 'cjs-DECOY', JSON.stringify(g7))
+    let g8 = runHook({ UPKS_OLD_DIR: P('g/consumer'), UPKS_OLD_NAMES: 'calc,calc-cjs', UPKS_ROOT: P('g/consumer') }, true, 'g/driver/main.mjs', 'g/driver')
+    ok('G8 正例: 新版組亦經掛鉤(UPKS_OLD_DIR 指使用端之根)-> import 與 require 皆為使用端之版本,不載入替身', g8.status === 0 && g8.res && g8.res.info === 'calc2+u2' && g8.res.r === 31 && g8.res.cjs === 'cjs2', JSON.stringify(g8))
+    let seen = (err, name) => (err.split('\n').find((l) => l.startsWith(`[old-set-hook] ${name} `)) || '').replace(/\\/g, '/')
+    ok('G9 正例: stderr 之行載明實際載入之版本與路徑(在使用端之 node_modules 下,不在驅動腳本之樹)',
+        /^\[old-set-hook\] calc 2\.0\.0 .*\/g\/consumer\/node_modules\/calc\/package\.json$/.test(seen(g8.err, 'calc')) && /^\[old-set-hook\] calc-cjs 2\.0\.0 .*\/g\/consumer\/node_modules\/calc-cjs\/package\.json$/.test(seen(g8.err, 'calc-cjs')) && !g8.err.includes('DECOY') && !/\/g\/driver\/node_modules\//.test(g8.err.replace(/\\/g, '/')), g8.err)
+    let g10 = runHook({ UPKS_OLD_DIR: P('g/consumer'), UPKS_OLD_NAMES: 'calc,calc-cjs,kutil', UPKS_ROOT: P('g/consumer') }, true, 'g/driver/main.mjs', 'g/driver')
+    ok('G10 只被其他套件匯入、列於 UPKS_OLD_NAMES 者(kutil 經 calc 匯入)亦於 stderr 記版本與路徑', /^\[old-set-hook\] kutil 2\.0\.0 .*\/g\/consumer\/node_modules\/kutil\/package\.json$/.test(seen(g10.err, 'kutil')), g10.err)
+    let g11 = runHook({ UPKS_OLD_DIR: P('g/old'), UPKS_OLD_NAMES: 'calc,calc-cjs', UPKS_ROOT: P('g/consumer') }, true, 'g/driver/main.mjs', 'g/driver')
+    ok('G11 同一驅動腳本(樹外)舊版組與新版組之 stderr 路徑相異: 舊版組之路徑在舊夾下,版本為舊版', g11.status === 0 && g11.res && g11.res.info === 'calc1+u1+o-root' && /^\[old-set-hook\] calc 1\.0\.0 .*\/g\/old\/node_modules\/calc\/package\.json$/.test(seen(g11.err, 'calc')), JSON.stringify(g11))
+
+    //---- H. compare-closure.mjs(--graph-entry 載入圖: 打包器自專案入口深層匯入他套件 src) ----
+    //w-ui 之進入點為打包檔(不匯入 wsemi),其 src/x.mjs 匯入 wsemi; 專案入口深層匯入 w-ui/src/x.mjs
+    //預設判定(只看進入點閉包)標 w-ui 為「否」; 載入圖須標為「是」。修前(無此選項)之腳本對本組之 H2 起各案皆不成立。
+    let dsRe = (code) => dynamicSites(tokenize(code)).map((d) => d.kind)
+    ok('H0 單元: dynamicSites 抓非字面之 import()/require()/require.context/import.meta.glob,不抓字面者與註解字串內者',
+        sortedEq(dsRe("let a = await import(name)\nlet b = require(p)\nlet c = require.context('.', true)\nlet d = import.meta.glob('./*.js')\n"), ['dynamic-import', 'dynamic-require', 'context', 'context'])
+        && dsRe("import('./a.mjs')\nrequire('b')\nimport.meta.url\nobj.require(x)\n// import(zz)\nlet s = 'require(zz)'\n").length === 0,
+        JSON.stringify(dsRe("let a = await import(name)\nlet b = require(p)\nlet c = require.context('.', true)\nlet d = import.meta.glob('./*.js')\n")))
+    wj('h1/package.json', { name: 'h1', type: 'module', dependencies: { 'w-ui': '^1.0.0', 'w-direct': '^1.0.0', 'w-idle': '^1.0.0', 'w-cond': '^1.0.0', wsemi: '^2.0.0' } })
+    pkg('h1', 'wsemi', { name: 'wsemi', version: '2.0.0', type: 'module', main: 'index.mjs' }, { 'index.mjs': 'export let fn = 2\n' })
+    pkg('h1', 'w-ui', { name: 'w-ui', version: '1.0.0', type: 'module', main: 'dist/w-ui.mjs', dependencies: { wsemi: '^2.0.0' } }, {
+        'dist/w-ui.mjs': "export default 'bundled'\n",
+        'src/x.mjs': "import { fn } from 'wsemi'\nexport let x = fn\n",
+    })
+    pkg('h1', 'w-direct', { name: 'w-direct', version: '1.0.0', type: 'module', main: 'index.mjs', dependencies: { wsemi: '^2.0.0' } }, { 'index.mjs': "import { fn } from 'wsemi'\nexport default fn\n" })
+    pkg('h1', 'w-idle', { name: 'w-idle', version: '1.0.0', type: 'module', main: 'index.mjs', dependencies: { wsemi: '^2.0.0' } }, { 'index.mjs': "import { fn } from 'wsemi'\nexport default fn\n" })
+    pkg('h1', 'w-cond', { name: 'w-cond', version: '1.0.0', exports: { '.': { import: './esm.mjs', require: './cjs.cjs' } }, dependencies: { wsemi: '^2.0.0' } }, {
+        'esm.mjs': "export default 'esm-no-dep'\n",
+        'cjs.cjs': "module.exports = require('wsemi')\n",
+    })
+    w('h1/src/main.mjs', "import ui from 'w-ui'\nimport { x } from 'w-ui/src/x.mjs'\nimport d from 'w-direct'\nimport c from 'w-cond'\nexport default [ui, x, d, c]\n")
+    w('h1/src/lib/a.mjs', 'export default 1\n')
+    w('h1/src/dyn.mjs', "import { x } from 'w-ui/src/x.mjs'\nimport a from '@/lib/a.mjs'\nlet n = 'w-' + 'idle'\nlet m = await import(n)\nexport default [x, a, m]\n")
+    wj('out/snap-h1.json', { installed: true, ownInstalled: { 'node_modules/wsemi': '1.0.0', 'node_modules/w-ui': '1.0.0', 'node_modules/w-direct': '1.0.0', 'node_modules/w-idle': '1.0.0', 'node_modules/w-cond': '1.0.0' }, topLevel: {} })
+    let hBase = ['--before', P('out/snap-h1.json'), '--root', P('h1')]
+    let consumerLine = (out, name) => out.split('\n').find((l) => l.includes(`使用端: ${name}@`)) || ''
+    r = run('compare-closure.mjs', hBase)
+    ok('H1 對照(預設,不給 --graph-entry): w-ui 之進入點閉包判「否」,輸出載明此判定只就進入點',
+        r.status === 0 && /進入點閉包匯入該相依: 否/.test(consumerLine(r.out, 'w-ui')) && /只就各套件之進入點展開相對 import/.test(r.out) && !/載入圖/.test(consumerLine(r.out, 'w-ui')), r.out)
+    r = run('compare-closure.mjs', [...hBase, '--graph-entry', 'src/main.mjs', '--out', P('out/cmp-h1.json')])
+    ok('H2 偵測到: 載入圖判 w-ui(深層匯入其 src 者)為「到達並匯入該相依」,且預設判定仍為否(兩者並列)',
+        r.status === 0 && /載入圖: 到達並匯入該相依\(是\)/.test(consumerLine(r.out, 'w-ui')) && /進入點閉包匯入該相依: 否/.test(consumerLine(r.out, 'w-ui')), r.out)
+    ok('H3 載入圖: 直接匯入者為是; 專案不載入者為「未到達」; 條件匯入取聯集(w-cond 僅 require 分支匯入 wsemi 仍為是)',
+        /載入圖: 到達並匯入該相依\(是\)/.test(consumerLine(r.out, 'w-direct')) && /載入圖: 未到達該使用端/.test(consumerLine(r.out, 'w-idle')) && /載入圖: 到達並匯入該相依\(是\)/.test(consumerLine(r.out, 'w-cond')), r.out)
+    ok('H4 變更套件列出載入圖內之檔數與自外部匯入者', /載入圖\(自 --graph-entry\): 是\(圖內 1 檔; 自外部匯入者 [^)]*node_modules\/w-ui\/src\/x\.mjs/.test(r.out) && /node_modules\/w-direct\/index\.mjs/.test(r.out) && /node_modules\/w-cond\/cjs\.cjs/.test(r.out), r.out)
+    ok('H5 乾淨入口: 解析不了 0 筆,未截斷,末行 GRAPH 統計', /GRAPH files=\d+ unresolved=0 truncated=no/.test(r.out), r.out)
+    let hj = r.status === 0 ? rj('out/cmp-h1.json') : { graph: null }
+    ok('H6 --out 含 graph(entries、files、unresolved、ambiguous),條件匯入有多個候選者被記錄', !!hj.graph && hj.graph.entries[0] === 'src/main.mjs' && hj.graph.unresolved.length === 0 && hj.graph.ambiguous.some((x) => x.pkg === 'node_modules/w-cond' && x.targets.length === 2), JSON.stringify(hj.graph))
+    r = run('compare-closure.mjs', [...hBase, '--graph-entry', 'src/dyn.mjs', '--out', P('out/cmp-h2.json')])
+    let hj2 = r.status === 0 ? rj('out/cmp-h2.json') : { graph: { unresolved: [] } }
+    let unr = hj2.graph.unresolved
+    ok('H7 偵測到: 非字面 import() 與未知別名各被逐筆列出(stdout 與 --out 皆有),不靜默略過',
+        r.status === 0 && /未解析\[dynamic-import\] import\(n\)/.test(r.out) && /未解析\[alias\] @\/lib\/a\.mjs/.test(r.out) && unr.some((u) => u.kind === 'dynamic-import' && u.from === 'src/dyn.mjs' && u.line === 4) && unr.some((u) => u.kind === 'alias' && u.spec === '@/lib/a.mjs'), r.out)
+    ok('H8 有未解析時,「未到達」不得據以判定不載入: 改寫為「未見到達」並附未解析筆數之限定語,不再寫「此入口不載入它」', /載入圖: 未見到達該使用端\(但有 2 項未解析,不能據以判定不載入\)/.test(consumerLine(r.out, 'w-idle')) && !/此入口不載入它/.test(consumerLine(r.out, 'w-idle')), consumerLine(r.out, 'w-idle'))
+    r = run('compare-closure.mjs', [...hBase, '--graph-entry', 'src/dyn.mjs', '--alias', '@=src', '--out', P('out/cmp-h3.json')])
+    let unr3 = r.status === 0 ? rj('out/cmp-h3.json').graph.unresolved : []
+    ok('H9 --alias 後,別名解析成功而只剩非字面 import() 一筆', r.status === 0 && unr3.length === 1 && unr3[0].kind === 'dynamic-import', r.out)
+    r = run('compare-closure.mjs', [...hBase, '--graph-entry', 'src/main.mjs', '--max-files', '1'])
+    ok('H10 偵測到: 載入圖達 --max-files 上限 -> 明示截斷,且「未到達」附截斷之限定語', r.status === 0 && /截斷 是\(達 --max-files 1\)/.test(r.out) && /載入圖被截斷/.test(consumerLine(r.out, 'w-ui')), r.out)
+    r = run('compare-closure.mjs', [...hBase, '--graph-entry', 'src/nope.mjs'])
+    ok('H11 反例: --graph-entry 入口檔不存在 -> 離開碼 1', r.status === 1, `${r.status} ${r.out}`)
+    r = run('compare-closure.mjs', [...hBase, '--alias', '@=src'])
+    ok('H12 反例: --alias 缺 --graph-entry -> 離開碼 2', r.status === 2 && hasUsage(r), `${r.status}`)
+    r = run('compare-closure.mjs', [...hBase, '--graph-entry', 'src/main.mjs', '--alias', 'noequal'])
+    ok('H13 反例: --alias 格式錯誤 -> 離開碼 2', r.status === 2, `${r.status}`)
+    r = run('compare-closure.mjs', [...hBase, '--graph-entry', 'src/main.mjs', '--max-files', '0'])
+    ok('H14 反例: --max-files 非正整數 -> 離開碼 2', r.status === 2, `${r.status}`)
+
+    //---- I. diff-outputs.mjs(新舊兩組輸出之兩階段比對; 以「只換一個套件」之混搭組驗鑑別力) ----
+    //驅動腳本在使用端之樹外(其自己之樹有替身); 新版組、舊版組、混搭組皆經 old-set-hook,混搭組 = 只把 kround 換回舊版、kfmt 仍為新版
+    //預期(8 個輸入 x 3 類鍵 = 24 鍵): 新 vs 混搭 相異 12(round 6、both 6; fmt 0); 新 vs 舊 相異 22; 舊 vs 混搭 相異 16
+    gm('i/consumer/node_modules', 'kround', '2.0.0', 'index.mjs', 'export let round = (x) => Math.round(x * 10) / 10\n')
+    gm('i/consumer/node_modules', 'kfmt', '2.0.0', 'index.mjs', "export let fmt = (n) => 'V' + n\n")
+    gm('i/old/node_modules', 'kround', '1.0.0', 'index.mjs', 'export let round = (x) => Math.round(x)\n')
+    gm('i/old/node_modules', 'kfmt', '1.0.0', 'index.mjs', "export let fmt = (n) => 'v' + n\n")
+    gm('i/mix/node_modules', 'kround', '1.0.0', 'index.mjs', 'export let round = (x) => Math.round(x)\n')
+    gm('i/mix/node_modules', 'kfmt', '2.0.0', 'index.mjs', "export let fmt = (n) => 'V' + n\n")
+    gm('i/driver/node_modules', 'kround', '9.0.0', 'index.mjs', 'export let round = () => -999\n')
+    gm('i/driver/node_modules', 'kfmt', '9.0.0', 'index.mjs', "export let fmt = (n) => 'DECOY' + n\n")
+    wj('i/consumer/package.json', { name: 'i-consumer', version: '1.0.0', type: 'module' })
+    w('i/driver/main.mjs', [
+        "import { round } from 'kround'",
+        "import { fmt } from 'kfmt'",
+        'let xs = [0.04, 0.26, 1.5, 2.34, 3, 7.77, 10.07, 100.49]',
+        'for (let x of xs) {',
+        "    console.log('REC ' + JSON.stringify({ key: 'round:' + x, out: { r: round(x) } }))",
+        "    console.log('REC ' + JSON.stringify({ key: 'fmt:' + x, out: { s: fmt(x) } }))",
+        "    console.log('REC ' + JSON.stringify({ key: 'both:' + x, out: { s: fmt(round(x)), r: round(x) } }))",
+        '}',
+        '',
+    ].join('\n'))
+    let runDriver = (env, withHook = true) => {
+        let args = withHook ? ['--import', hookUrl, P('i/driver/main.mjs')] : [P('i/driver/main.mjs')]
+        let rr = spawnSync(process.execPath, args, { cwd: P('i/driver'), encoding: 'utf8', windowsHide: true, timeout: 60000, env: { ...process.env, ...env } })
+        return { status: rr.status, recs: String(rr.stdout || '').split('\n').filter((l) => l.startsWith('REC ')).map((l) => l.slice(4)), err: String(rr.stderr || '') }
+    }
+    let setEnv = (dir) => ({ UPKS_OLD_DIR: P(dir), UPKS_OLD_NAMES: 'kround,kfmt', UPKS_ROOT: P('i/consumer') })
+    let putRecs = (rel, d) => w(rel, d.recs.join('\n') + '\n')
+    let sum = (out) => (/DIFF-OUTPUTS keys=(\d+) same=(\d+) differ=(\d+) float-noise=(\d+) onlyA=(\d+) onlyB=(\d+) detail=(\d+)/.exec(out) || []).slice(1).map(Number).join(',')
+    let dNew = runDriver(setEnv('i/consumer'))
+    let dNew2 = runDriver(setEnv('i/consumer'))
+    let dOld = runDriver(setEnv('i/old'))
+    let dMix = runDriver(setEnv('i/mix'))
+    let dDecoy = runDriver({}, false)
+    for (let [rel, d] of [['out/i-new.jsonl', dNew], ['out/i-new2.jsonl', dNew2], ['out/i-old.jsonl', dOld], ['out/i-mix.jsonl', dMix], ['out/i-decoy.jsonl', dDecoy]]) {
+        putRecs(rel, d)
+    }
+    let lineOfErr = (d, name) => (d.err.split('\n').find((l) => l.startsWith(`[old-set-hook] ${name} `)) || '').replace(/\\/g, '/')
+    ok('I0 夾具: 三組各 24 筆; 新版組載入使用端之 kround、kfmt 2.0.0(路徑在使用端下),混搭組為 kround 1.0.0 + kfmt 2.0.0,未載入替身',
+        [dNew, dOld, dMix].every((d) => d.status === 0 && d.recs.length === 24) && !dNew.recs.join('').includes('DECOY') && !dMix.recs.join('').includes('DECOY')
+        && /kround 2\.0\.0 .*\/i\/consumer\/node_modules\/kround\/package\.json$/.test(lineOfErr(dNew, 'kround')) && /kfmt 2\.0\.0 .*\/i\/consumer\/node_modules\/kfmt\/package\.json$/.test(lineOfErr(dNew, 'kfmt'))
+        && /kround 1\.0\.0 .*\/i\/mix\/node_modules\/kround\/package\.json$/.test(lineOfErr(dMix, 'kround')) && /kfmt 2\.0\.0 .*\/i\/mix\/node_modules\/kfmt\/package\.json$/.test(lineOfErr(dMix, 'kfmt')),
+        JSON.stringify([dNew.status, dNew.recs.length, dMix.err]))
+    r = run('diff-outputs.mjs', ['--a', P('out/i-new.jsonl'), '--b', P('out/i-new2.jsonl')])
+    ok('I1 對照: 同一組跑兩次 -> 無相異(不誤報),末行 differ=0', r.status === 0 && sum(r.out) === '24,24,0,0,0,0,0', r.out)
+    r = run('diff-outputs.mjs', ['--a', P('out/i-new.jsonl'), '--b', P('out/i-mix.jsonl'), '--out', P('out/i-d1.json')])
+    let dj = r.status === 0 ? rj('out/i-d1.json') : { differ: [], paths: [] }
+    let dkeys = dj.differ.map((x) => x.key)
+    ok('I2 偵測到: 只換一個套件(kround 換回舊版)之混搭組 vs 新版組 -> 相異 12 鍵,全在 round 與 both 兩類,fmt 類 0(未過度報告)',
+        sum(r.out) === '24,12,12,0,0,0,12' && dkeys.every((k) => !k.startsWith('fmt:')) && dkeys.filter((k) => k.startsWith('round:')).length === 6 && dkeys.filter((k) => k.startsWith('both:')).length === 6, r.out)
+    let pth = (p) => (dj.paths.find((x) => x.path === p) || {}).keys
+    ok('I3 階段二: 相異欄位路徑彙總正確(r 在 12 鍵、s 在 6 鍵相異),並列出兩邊之值', pth('r') === 12 && pth('s') === 6 && /r: A=0\.3 B=0/.test(r.out) && r.out.includes('相異鍵 both:0.26'), r.out)
+    r = run('diff-outputs.mjs', ['--a', P('out/i-new.jsonl'), '--b', P('out/i-old.jsonl')])
+    ok('I4 偵測到: 新版組 vs 舊版組(兩個套件皆換)-> 相異 22,相同 2(round:0.04、round:3)', sum(r.out) === '24,2,22,0,0,0,22', r.out)
+    r = run('diff-outputs.mjs', ['--a', P('out/i-old.jsonl'), '--b', P('out/i-mix.jsonl')])
+    ok('I5 偵測到: 舊版組 vs 混搭組 -> 相異 16(只有 kfmt 之差異: fmt 8 與 both 8,round 類 0)', sum(r.out) === '24,8,16,0,0,0,16', r.out)
+    r = run('diff-outputs.mjs', ['--a', P('out/i-new.jsonl'), '--b', P('out/i-decoy.jsonl')])
+    ok('I6 偵測到: 新版組 vs 驅動腳本不經掛鉤所載入之替身組 -> 全部 24 鍵相異(驅動腳本在使用端之樹外之風險可被比對發現)', sum(r.out) === '24,0,24,0,0,0,24', r.out)
+    //微小變異: 只改一個數字 / 少一筆 / 多一筆
+    let nlines = dNew.recs.slice()
+    let at = nlines.findIndex((l) => JSON.parse(l).key === 'round:0.26')
+    let o1 = JSON.parse(nlines[at])
+    o1.out.r = 7
+    nlines[at] = JSON.stringify(o1)
+    w('out/i-m1.jsonl', nlines.join('\n') + '\n')
+    r = run('diff-outputs.mjs', ['--a', P('out/i-new.jsonl'), '--b', P('out/i-m1.jsonl')])
+    ok('I7 變異: 只改一個鍵之一個數字 -> 恰 1 鍵相異,指出 round:0.26 之 r', sum(r.out) === '24,23,1,0,0,0,1' && r.out.includes('相異鍵 round:0.26') && /r: A=0\.3 B=7/.test(r.out), r.out)
+    w('out/i-m2.jsonl', dNew.recs.slice(1).join('\n') + '\n' + JSON.stringify({ key: 'extra:1', out: 1 }) + '\n')
+    r = run('diff-outputs.mjs', ['--a', P('out/i-new.jsonl'), '--b', P('out/i-m2.jsonl')])
+    ok('I8 變異: B 少一鍵、多一鍵 -> 只在 A 1、只在 B 1,並列出鍵名', sum(r.out) === '25,23,0,0,1,1,0' && r.out.includes('只在 A(前 1): round:0.04') && r.out.includes('只在 B(前 1): extra:1'), r.out)
+    //正規化與浮點末位
+    w('out/i-k1.jsonl', '{"key":"k","out":{"a":1,"b":{"x":[1,2],"y":null}}}\n{"meta":{"note":"x"}}\n')
+    w('out/i-k2.jsonl', '{"out":{"b":{"y":null,"x":[1,2]},"a":1},"key":"k"}\n')
+    r = run('diff-outputs.mjs', ['--a', P('out/i-k1.jsonl'), '--b', P('out/i-k2.jsonl')])
+    ok('I9 正規化: 物件鍵之先後不同、meta 行不比對 -> 相同', sum(r.out) === '1,1,0,0,0,0,0', r.out)
+    w('out/i-f1.jsonl', '{"key":"n","out":{"v":0.30000000000000004,"w":5}}\n{"key":"m","out":{"v":0.1,"w":1}}\n')
+    w('out/i-f2.jsonl', '{"key":"n","out":{"v":0.3,"w":5}}\n{"key":"m","out":{"v":0.1000000001,"w":2}}\n')
+    r = run('diff-outputs.mjs', ['--a', P('out/i-f1.jsonl'), '--b', P('out/i-f2.jsonl')])
+    ok('I10 浮點末位: 只差末位者標「僅浮點末位」,混有實質差異者不標(m 之 v 差 1e-10 超過容許,w 為整數差)', sum(r.out) === '2,0,2,1,0,0,2' && /相異鍵 n\(僅浮點末位\)/.test(r.out) && /相異鍵 m: 2 欄/.test(r.out), r.out)
+    //失敗與用法
+    w('out/i-dup.jsonl', '{"key":"a","out":1}\n{"key":"a","out":2}\n')
+    r = run('diff-outputs.mjs', ['--a', P('out/i-dup.jsonl'), '--b', P('out/i-k2.jsonl')])
+    ok('I11 反例: 同檔鍵重複(會使後者被靜默忽略)-> 離開碼 1 並列出重複之鍵', r.status === 1 && r.out.includes('重複之鍵') && r.out.includes('a(第 1、2 行)'), `${r.status} ${r.out}`)
+    w('out/i-bad.jsonl', '{"key":"a","out":1}\nnot json\n')
+    r = run('diff-outputs.mjs', ['--a', P('out/i-bad.jsonl'), '--b', P('out/i-k2.jsonl')])
+    ok('I12 反例: 某行非 JSON -> 離開碼 1 並指出行號', r.status === 1 && r.out.includes('第 2 行不是 JSON'), `${r.status} ${r.out}`)
+    w('out/i-noout.jsonl', '{"key":"a"}\n')
+    r = run('diff-outputs.mjs', ['--a', P('out/i-noout.jsonl'), '--b', P('out/i-k2.jsonl')])
+    ok('I13 反例: 缺 out 之行 -> 離開碼 1', r.status === 1, `${r.status} ${r.out}`)
+    r = run('diff-outputs.mjs', ['--a', P('out/nope.jsonl'), '--b', P('out/i-k2.jsonl')])
+    ok('I14 反例: 找不到檔 -> 離開碼 1', r.status === 1, `${r.status} ${r.out}`)
+    r = run('diff-outputs.mjs', ['--bogus'])
+    ok('I15 反例: 不認得之參數 -> 印用法、離開碼 2', r.status === 2 && hasUsage(r), `${r.status}`)
+    r = run('diff-outputs.mjs', ['--a', P('out/i-k1.jsonl')])
+    ok('I16 反例: 缺 --b -> 離開碼 2', r.status === 2, `${r.status}`)
+    r = run('diff-outputs.mjs', ['--a', P('out/i-k1.jsonl'), '--b', P('out/i-k2.jsonl'), '--show', '0'])
+    ok('I17 反例: --show 非正整數 -> 離開碼 2', r.status === 2, `${r.status}`)
 }
 
 //---- 執行與清理 ----

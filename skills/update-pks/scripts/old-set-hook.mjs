@@ -8,7 +8,12 @@
 //  2. 舊夾內之檔匯入者,舊夾內有則用之;舊夾內沒有者改自使用端之根解析,不向上找到舊夾上層之 node_modules(舊夾位於他專案之樹下時)。
 //  3. 其餘照使用端解析。import 與 require 兩路皆導向:require 之解析改 context.parentURL 無效(Node v24.22.1 實測),改以 createRequire 解析;
 //     掛鉤內呼叫 require.resolve 會再進入掛鉤,以「來源為錨點」者直接放行止住遞迴。
-//  4. 每個被導向之套件於首次解析時,於 stderr 印一行 `[old-set-hook] <套件名> <版本> <package.json 路徑>`(實際載入之版本,供對拍之 meta 記錄)。
+//  4. 每個列於 UPKS_OLD_NAMES 之套件於首次解析時(使用端之檔匯入者,與舊夾內之檔匯入者皆是),於 stderr 印一行
+//     `[old-set-hook] <套件名> <版本> <package.json 路徑>`(實際載入之版本與路徑,供核對與對拍之 meta 記錄)。
+//  5. 驅動腳本(起使用端程式者)不在使用端之樹下時(如使用端為他處之複本或他專案,驅動腳本放在主任務之 ./tmp/<案名>/),未經本掛鉤之套件自驅動腳本所在之樹解析,
+//     可能靜默載入他處之同名套件(或找不到),而不報錯。故新版組亦須經本掛鉤:UPKS_OLD_DIR 指使用端之根(其下有 node_modules)、
+//     UPKS_OLD_NAMES 列整個封閉集之套件名、UPKS_ROOT 指使用端之根; 舊版組則 UPKS_OLD_DIR 指舊夾。兩組各跑一次,皆以 stderr 之上列行核對版本與路徑。
+//     驅動腳本在使用端之樹內者,新版組依預設解析即使用端之樹,不需此法(此時掛鉤不介入,亦無 stderr 行可核對)。
 //只用 node 內建模組;不連網、不安裝;須 Node 提供 module.registerHooks(本機實測 v24.22.1)。
 import fs from 'node:fs'
 import path from 'node:path'
@@ -111,8 +116,15 @@ registerHooks({
         catch (e) {
         }
         if (r && (inOld(r.url) || String(r.url).startsWith('node:'))) {
+            if (names.includes(n)) {
+                logVersion(n, r.url)
+            }
             return r
         }
-        return isReq ? viaRequire(reqRoot, specifier) : nextResolve(specifier, { ...context, parentURL: rootAnchor })
+        let rr = isReq ? viaRequire(reqRoot, specifier) : nextResolve(specifier, { ...context, parentURL: rootAnchor })
+        if (names.includes(n)) {
+            logVersion(n, rr.url)
+        }
+        return rr
     },
 })

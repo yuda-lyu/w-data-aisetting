@@ -7,12 +7,19 @@ import { spawnSync } from 'node:child_process'
 import {
     DEFAULT_EXCLUDES, parseArgs, usageExit, failExit, readJson, posix, isOwnName, nameOfPath, walkNodeModules, parseLock, lockOwn,
     cmpVer, resolveDepPath, scanProject, classifySpec, tokenize, entryOf, exportsTarget, looksBundled, resolveFileLike, closureOf, lineOf,
+    graphOf,
 } from './_lib.mjs'
 
 let USAGE = `用法: node compare-closure.mjs (--before <snapshot.json> | --before-from-git <rev>) [--lock <lockfile 相對路徑,預設 package-lock.json>]
         [--root <專案根,預設 cwd>] [--out <結果.json>] [--exclude <資料夾名或相對路徑>]...
         [--old-dir <舊版解開之資料夾> --pkg <套件名> [--entry <套件內相對路徑>]...]
+        [--graph-entry <專案內相對路徑>]... [--alias <前綴>=<專案內相對資料夾>]... [--max-files <N,預設 20000>]
   步驟 6b-e: 比對安裝前後版本有變之全部自有套件(wsemi 與 w-*,含被連帶升版者與巢狀副本),列出「舊版 -> 新版」並標出使用端。
+  「是否載入」之預設判定只展開各套件「進入點」之相對 import 閉包: 打包器自專案入口深層匯入他套件 src(如 <套件>/src/x)者,其 src 再匯入頂層副本之關係不在此閉包內,
+    會被標為「否(疑為內嵌…)」而誤判。--graph-entry 自專案入口依打包器慣例展開實際載入圖(相對 import、裸匯入進入 node_modules、--alias 別名、.vue 之 <script>),
+    另列各變更套件與各使用端是否在載入圖內。載入圖解析不了者(非字面之 import()/require()、require.context、import.meta.glob、含 loader 之 specifier、
+    未知別名、找不到之檔或套件)逐筆列出(同一 specifier 合併計數,全部明細見 --out 之 graph.unresolved),不靜默略過; 有任何未解析或截斷時,載入圖之「否」不得據以判定不載入。
+    條件匯入(exports 之 import/require/browser 等)不擇一,取全部條件之聯集(寧多報不漏報)。--graph-entry 可重複; --alias 為 <前綴>=<資料夾>,如 @=src。
   安裝前之來源(二擇一):
     --before          snapshot.mjs 於安裝前產出之 JSON(實裝版本)
     --before-from-git 未於安裝前快照時,自版控中該 <rev> 之 lockfile 重建(git show <rev>:<lockfile>,只讀版控)。限制: lockfile 須入版控,且該 <rev> 為安裝前狀態(已提交安裝後之 lockfile 者須選更早之 rev); lockfile 不入版控者不適用; 只支援 npm 之 package-lock.json、npm-shrinkwrap.json; lockfile 記載之版本通常與實裝一致,但非實測。
@@ -29,13 +36,34 @@ let isOwnEntry = (e) => isOwnName(e.name) || (!!e.pkg.name && isOwnName(e.pkg.na
 
 let main = () => {
     let pr = parseArgs(process.argv.slice(2), {
-        values: ['--before', '--before-from-git', '--lock', '--root', '--out', '--old-dir', '--pkg'],
-        multi: ['--exclude', '--entry'],
+        values: ['--before', '--before-from-git', '--lock', '--root', '--out', '--old-dir', '--pkg', '--max-files'],
+        multi: ['--exclude', '--entry', '--graph-entry', '--alias'],
     })
     if (pr.error) {
         usageExit(USAGE, pr.error)
     }
     let a = pr.args
+    let maxFiles = 20000
+    if (a.maxFiles !== undefined) {
+        if (!/^[1-9][0-9]{0,8}$/.test(a.maxFiles)) {
+            usageExit(USAGE, '--max-files 須為正整數')
+        }
+        maxFiles = Number(a.maxFiles)
+    }
+    let aliasSpecs = []
+    for (let s of a.alias) {
+        let i = s.indexOf('=')
+        if (i <= 0 || i === s.length - 1) {
+            usageExit(USAGE, `--alias 須為 <前綴>=<資料夾>: ${s}`)
+        }
+        aliasSpecs.push({ prefix: s.slice(0, i), rel: s.slice(i + 1) })
+    }
+    if (aliasSpecs.length > 0 && a.graphEntry.length === 0) {
+        usageExit(USAGE, '--alias 須與 --graph-entry 併用')
+    }
+    if (a.maxFiles !== undefined && a.graphEntry.length === 0) {
+        usageExit(USAGE, '--max-files 須與 --graph-entry 併用')
+    }
     if (!!a.before === !!a.beforeFromGit) {
         usageExit(USAGE, '--before 與 --before-from-git 須二擇一')
     }
@@ -150,6 +178,43 @@ let main = () => {
         }
     }
 
+    //4b. 載入圖(選用, --graph-entry): 自專案入口展開實際載入之檔
+    let graph = null
+    if (a.graphEntry.length > 0) {
+        let entryFiles = []
+        for (let e of a.graphEntry) {
+            let fp = path.resolve(root, e)
+            if (!fs.existsSync(fp) || !fs.statSync(fp).isFile()) {
+                failExit(`--graph-entry 找不到入口檔: ${e}`, 1)
+            }
+            entryFiles.push(fp)
+        }
+        let aliases = aliasSpecs.map((s) => ({ prefix: s.prefix, dir: path.resolve(root, s.rel) }))
+        for (let al of aliases) {
+            if (!fs.existsSync(al.dir) || !fs.statSync(al.dir).isDirectory()) {
+                failExit(`--alias 之資料夾不存在: ${al.prefix}=${al.dir}`, 1)
+            }
+        }
+        let g = graphOf(entryFiles, { aliases, maxFiles })
+        let under = (fp, dir) => posix(fp).startsWith(posix(dir).replace(/\/+$/, '') + '/')
+        let rel = (fp) => posix(path.relative(root, fp))
+        let nmFiles = [...g.files.keys()].filter((f) => rel(f).includes('node_modules/')).length
+        //未解析與截斷時,「否」不得據以判定不載入
+        let uncertain = g.unresolved.length > 0 || g.truncated
+        let qual = uncertain ? `(但有 ${g.unresolved.length} 項未解析${g.truncated ? '且載入圖被截斷' : ''},不能據以判定不載入)` : ''
+        graph = {
+            g, under, rel, uncertain, qual, nmFiles,
+            filesUnder: (dir) => [...g.files.keys()].filter((f) => under(f, dir)),
+            importersOf: (dir) => [...new Set(g.edges.filter((e) => e.to.some((t) => under(t, dir)) && !under(e.from, dir)).map((e) => rel(e.from)))].sort(cmp),
+            loads: (consumerDir, depDir) => {
+                if (![...g.files.keys()].some((f) => under(f, consumerDir))) {
+                    return 'not-reached'
+                }
+                return g.edges.some((e) => under(e.from, consumerDir) && e.to.some((t) => under(t, depDir))) ? 'yes' : 'no'
+            },
+        }
+    }
+
     //5. 使用端: 其他已安裝套件(依相依解析模擬)
     let afterPaths = new Set(entries.map((e) => e.path))
     let beforePaths = new Set(before.map.keys())
@@ -194,6 +259,7 @@ let main = () => {
                 after: ra ? { path: ra, version: va } : null,
                 newlyInstalled: own && !before.map.has(x.path),
                 loadsDep: own ? loadsDep(x, d) : null,
+                graphLoads: graph && ra ? graph.loads(x.dir, path.join(root, ra)) : null,
             })
         }
     }
@@ -212,6 +278,12 @@ let main = () => {
             if (en) {
                 L(`    進入點: ${en.from}=${en.file}${looksBundled(en.file) ? '(疑為打包檔; src 比對僅作索引,行為須以新舊兩版打包檔對同一組輸入實算)' : ''}`)
             }
+            if (graph && c.to !== null) {
+                let dir = path.join(root, c.path)
+                let fu = graph.filesUnder(dir)
+                let imp = graph.importersOf(dir)
+                L(`    載入圖(自 --graph-entry): ${fu.length > 0 ? `是(圖內 ${fu.length} 檔; 自外部匯入者 ${imp.slice(0, 5).join(', ') || '無(入口自身即在其內)'}${imp.length > 5 ? ' …' : ''})` : `否${graph.qual}`}`)
+            }
         }
         let u = projByName.get(name)
         if (u) {
@@ -223,10 +295,61 @@ let main = () => {
         }
         for (let cs of consumers.filter((x) => x.dep === name)) {
             let fmt = (r) => (r ? `${r.path}@${r.version}` : '無')
-            L(`    使用端: ${cs.pkg}@${cs.version}(${cs.path}${cs.own ? '' : ',非自有套件'})  舊解析 ${fmt(cs.before)} -> 新解析 ${fmt(cs.after)}${cs.own ? `; 進入點閉包匯入該相依: ${LOADS[cs.loadsDep]}` : ''}${cs.newlyInstalled ? '; 本次新出現' : ''}`)
+            let unc = !!graph && graph.uncertain
+            let GL = {
+                yes: '到達並匯入該相依(是)',
+                no: unc ? `到達但未見匯入該相依${graph.qual}` : '到達但未見匯入該相依',
+                'not-reached': unc ? `未見到達該使用端${graph.qual}` : '未到達該使用端(此入口不載入它)',
+            }
+            L(`    使用端: ${cs.pkg}@${cs.version}(${cs.path}${cs.own ? '' : ',非自有套件'})  舊解析 ${fmt(cs.before)} -> 新解析 ${fmt(cs.after)}${cs.own ? `; 進入點閉包匯入該相依: ${LOADS[cs.loadsDep]}` : ''}${graph ? `; 載入圖: ${cs.graphLoads ? GL[cs.graphLoads] : '未判定(新解析無此相依)'}` : ''}${cs.newlyInstalled ? '; 本次新出現' : ''}`)
         }
     }
     L('提醒: 以上為版本與使用端之機械比對; 變更紀錄之判讀(6b-a)、站點判定(6b-b)仍須人工,打包檔為進入點者見 6b 開頭。')
+    L('範圍: 「進入點閉包匯入該相依」只就各套件之進入點展開相對 import; 打包器自專案入口深層匯入他套件 src 者不在其內,「否」不代表未載入(須以 --graph-entry 展開實際載入圖,或讀原始碼確認)。')
+
+    //6b. 載入圖摘要與未解析逐筆
+    let graphOut = null
+    if (graph) {
+        let g = graph.g
+        let isNm = (fp) => graph.rel(fp).includes('node_modules/')
+        let groups = new Map()
+        for (let u of g.unresolved) {
+            let k = `${u.kind}\t${u.spec}\t${u.reason}`
+            let cur = groups.get(k)
+            if (!cur) {
+                cur = { kind: u.kind, spec: u.spec, reason: u.reason, count: 0, first: `${graph.rel(u.from)}${u.line ? ':' + u.line : ''}`, project: false }
+                groups.set(k, cur)
+            }
+            cur.count++
+            if (!isNm(u.from)) {
+                cur.project = true
+            }
+        }
+        let lines = [...groups.values()].sort((x, y) => (x.project === y.project ? cmp(x.kind + x.spec, y.kind + y.spec) : x.project ? -1 : 1))
+        L(`GRAPH 入口 ${a.graphEntry.length} 個(${a.graphEntry.join(', ')}); 載入圖共 ${g.files.size} 檔(node_modules 內 ${graph.nmFiles}); 解析不了 ${g.unresolved.length} 筆(合併後 ${lines.length} 種); 條件匯入聯集有多個候選 ${g.ambiguous.length} 處; 目錄連結之套件 ${g.linked.length} 個; 截斷 ${g.truncated ? `是(達 --max-files ${maxFiles})` : '否'}`)
+        let CAP = 100
+        for (let x of lines.slice(0, CAP)) {
+            L(`  未解析[${x.kind}] ${x.spec} ×${x.count}(${x.project ? '專案檔' : 'node_modules'}; 首見 ${x.first}): ${x.reason}`)
+        }
+        if (lines.length > CAP) {
+            L(`  … 另 ${lines.length - CAP} 種未列(僅限 node_modules 內者排後); 全部明細見 --out 之 graph.unresolved`)
+        }
+        if (g.linked.length > 0) {
+            L(`  目錄連結之套件(以連結位置計,不跟進其實際位置): ${g.linked.map((d) => graph.rel(d)).join(', ')}`)
+        }
+        L(`GRAPH files=${g.files.size} unresolved=${g.unresolved.length} truncated=${g.truncated ? 'yes' : 'no'}`)
+        graphOut = {
+            entries: a.graphEntry,
+            aliases: aliasSpecs,
+            maxFiles,
+            files: g.files.size,
+            nodeModulesFiles: graph.nmFiles,
+            truncated: g.truncated,
+            unresolved: g.unresolved.map((u) => ({ from: graph.rel(u.from), spec: u.spec, kind: u.kind, reason: u.reason, line: u.line ?? null })),
+            ambiguous: g.ambiguous.map((x) => ({ pkg: graph.rel(x.pkgDir), spec: x.spec, targets: x.targets.map((t) => graph.rel(t)) })),
+            linked: g.linked.map((d) => graph.rel(d)),
+        }
+    }
 
     //7. 閉包比對(選用)
     let closureDiff = null
@@ -365,7 +488,11 @@ let main = () => {
             let u = projByName.get(name)
             projectUsers[name] = u ? { files: [...u.files].sort(cmp), deep: [...u.deep].sort(cmp) } : null
         }
-        fs.writeFileSync(outPath, JSON.stringify({ tool: 'update-pks/compare-closure', schema: 1, before: { source: before.source, count: before.map.size }, changes, consumers, projectUsers, closureDiff }, null, 1) + '\n', 'utf8')
+        let outObj = { tool: 'update-pks/compare-closure', schema: 1, before: { source: before.source, count: before.map.size }, changes, consumers, projectUsers, closureDiff }
+        if (graphOut) {
+            outObj.graph = graphOut
+        }
+        fs.writeFileSync(outPath, JSON.stringify(outObj, null, 1) + '\n', 'utf8')
     }
 }
 
