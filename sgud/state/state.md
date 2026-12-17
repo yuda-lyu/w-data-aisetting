@@ -10,17 +10,17 @@
 |---|---|---|---|
 | role-coder-for-test | 14,000 | 13,995 | 5 |
 | role-coder-for-validate | 18,300 | 18,285 | 15 |
-| role-coder-for-test-e2e | 23,700 | 23,223 | 477 |
+| role-coder-for-test-e2e | 23,700 | 23,491 | 209 |
 
 - 量測:`node tools/count-core.mjs [--refs]`(第一行 `COUNT-CORE over=0`)。
-- test 核心僅餘 5 字、validate 核心僅餘 15 字:下一輪凡核心淨增皆須先搬出等量情境內容(逐字,以 `tools/verify-move.mjs` 驗只搬移);改核心之〈依任務找章節與參考檔〉表以補觸發字眼為主。
+- test 核心僅餘 5 字、validate 核心僅餘 15 字、e2e 核心餘 209 字:下一輪凡核心淨增皆須先搬出等量情境內容(逐字,以 `tools/verify-move.mjs` 驗只搬移);改核心之〈依任務找章節與參考檔〉表以補觸發字眼為主。
 - 新規則先查全庫是否已有等價者;屬特定情境者寫入該情境之參考檔,並確認 `SKILL.md` 表有一列能以任務書或程式碼內之字眼命中它。
-- 參考檔逾 12,000 code point(`--refs` 標 `REF-OVER`)者目前只在 e2e:`e2e-setup-contract.md`(約 40,500)、`full-run-and-instances.md`(約 26,100)、`baseline-as-manual.md`(約 22,500),另 `test-e2e-check-history.md`(約 12,500,查核沿革)。三個大檔尚未依情境再拆;test 與 validate 之參考檔皆在 12,000 內(最大者 `timer-tests.md` 約 11,830,距上限餘約 170,再增須先拆)。
-- 近期新增之情境參考檔:test 之 `brw-browser-behavior-infra.md`、`gd-fault-injection.md`、`gd-masking-tests.md`;validate 之 `L0a之匯入檢查.md`;`role-researcher-for-calculation` 之 `references/reference-solution-traps.md`。test 之 `mocha-cli-quirks.md` 另收原核心內之連接埠細則與〈另一種配置再跑一次全套〉。
+- 參考檔逾 12,000 code point(`--refs` 標 `REF-OVER`)者目前只在 e2e:`e2e-setup-contract.md`(約 40,500)、`full-run-and-instances.md`(約 26,100)、`baseline-as-manual.md`(約 22,500),另 `test-e2e-check-history.md`(約 12,500,查核沿革)。三個大檔尚未依情境再拆;test 與 validate 之參考檔皆在 12,000 內(最大者 `timer-tests.md` 約 11,900,距上限餘約 100,再增須先拆)。
+- 近期新增之情境參考檔:test 之 `brw-browser-behavior-infra.md`、`gd-fault-injection.md`、`gd-masking-tests.md`;validate 之 `L0a之匯入檢查.md`;`role-researcher-for-calculation` 之 `references/reference-solution-traps.md`。test 之 `mocha-cli-quirks.md` 另收原核心內之連接埠細則與〈另一種配置再跑一次全套〉。e2e 新增 `touch-and-scroll.md`(觸控長按以 CDP 注入、觸控捲動不用 `synthesizeScrollGesture` 之 touch 型、真滑鼠停著再捲動之補發事件;§0 表一列與 §4.1 表之 L2.5 列命中)。test 新增處:`wiring-tests.md`(同一觸發兩條路徑綁定而去重)、`mutation.md` 第 33 點(`--bail` 驅動器判殺須另 `--grep` 單跑)、`timer-tests.md` §10(負載試驗取整機獨占測試閘);其中本輪三處皆未動核心,命中靠既有 §0 列(接線列、變異驗證列、§8 觸發句)。
 
 ## update-pks 內附腳本(R10)
 
-`skills/update-pks/scripts/`:`snapshot.mjs`(安裝前快照自有套件版本)、`check-imports.mjs`(6a 匯入檢查)、`compare-closure.mjs`(6b 版本閉包比對,含自 lockfile 重建安裝前版本;`--graph-entry`／`--alias`／`--max-files` 自專案進入點展開載入圖,未解析項逐項列出、不靜默略過)、`old-set-hook.mjs`(以 `module.registerHooks` 令驅動腳本載入舊版閉包,首次解析時於 stderr 印版本與 package.json 路徑)、`diff-outputs.mjs`(兩份 JSONL 輸出之兩段式比對:先正規化雜湊、僅對不同鍵逐欄,標出僅浮點雜訊之差)、`_lib.mjs`(共用)、`self-test.mjs`(自驗)。`SKILL.md` 之步驟 2、5、6、6a、6b 指向腳本。自驗:`node skills/update-pks/scripts/self-test.mjs`,末行 `RESULT cases=128 fail=0`(本機無 git 時略過版控案例)。載入圖尚未處理 `imports`(`#` 子路徑)、打包器之條件別名、`require.context` 之展開,遇之列為未解析。
+`skills/update-pks/scripts/`:`snapshot.mjs`(安裝前快照自有套件版本)、`check-imports.mjs`(6a 匯入檢查)、`compare-closure.mjs`(6b 版本閉包比對,含自 lockfile 重建安裝前版本;`--graph-entry`／`--alias`／`--max-files` 自專案進入點展開載入圖,未解析項逐項列出、不靜默略過)、`old-set-hook.mjs`(以 `module.registerHooks` 令驅動腳本載入舊版閉包,首次解析時於 stderr 印版本與 package.json 路徑)、`diff-outputs.mjs`(兩份 JSONL 輸出之兩段式比對:先正規化雜湊、僅對不同鍵逐欄,標出僅浮點雜訊之差)、`_lib.mjs`(共用)、`self-test.mjs`(自驗)。`SKILL.md` 之步驟 2、5、6、6a、6b 指向腳本;6b 之載入圖(`--graph-entry`)全文在 `references/load-graph.md`,6b-g 之 `old-set-hook`、`diff-outputs` 操作細則在 `references/old-set-and-diff.md`,核心只留觸發、一句原則與指向(`SKILL.md` 約 15,400 code point;6b-b 至 6b-g 其餘細則與各「典型錯誤形狀」仍在核心)。自驗:`node skills/update-pks/scripts/self-test.mjs`,末行 `RESULT cases=128 fail=0`(本機無 git 時略過版控案例)。載入圖尚未處理 `imports`(`#` 子路徑)、打包器之條件別名、`require.context` 之展開,遇之列為未解析。
 
 ## 全域設定稿件(R6)
 
@@ -41,7 +41,11 @@
 
 - 規則帳本 R3(表列命中)、R4(條文寫法)、R6(全域設定大小)、R9(本機路徑與使用端專案名)尚無機械檢查,靠人工與主控之 `private-guard`。
 - e2e 三個大參考檔之情境再拆(見上)。
+- e2e `references/touch-and-scroll.md` 第 4 點(真滑鼠停著再捲動、負載下偶發補發)只有使用端回報,本機閒置時量得之補發為 5/5(程式捲動)與 0/5(觸控捲動);負載下之重量須取整機獨占測試閘後另量。無觸控硬體機器之行為未測。
+- update-pks 之 6b-b 至 6b-f 與各「典型錯誤形狀」仍在核心(約 15,400 code point),可續搬至 `references/`。
+- test 核心(13,995／14,000)已無餘裕:再增觸發字須先搬出等量核心內容。
+- command-windows `references/event-log.md` 其餘條目仍是 Windows 10 之實測;轉碼改 node 與 `grep -a`(成因為 `wevtutil` 輸出內含 NUL 位元組,非中文字元)已於 Windows 11 重量並註明。
 
 ## 最近一次驗證
 
-`check-skills` errors=0 warnings=0;`count-core` over=0;五支測試(check-skills、verify-move、install-settings、count-core、update-pks 自驗)皆 fail=0;三個大技能對 HEAD 之 `verify-move --refs` 皆 missing=0 stale=0 refs=0(改動之原行皆附註記)。
+`check-skills` errors=0 warnings=0;`count-core` over=0(refsOver=4,皆為既有之 e2e 大參考檔);五支測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案、update-pks 自驗 128 案)皆 fail=0;update-pks、test、command-windows 對 HEAD 之 `verify-move --refs` 皆 missing=0 stale=0 refs=0(改動之原行皆附註記:各 1、1、5 行),e2e、spec、validate 無需註記。

@@ -370,7 +370,7 @@ let dirSize = (src, dst = './tmp/__null__') => new Promise((resolve, reject) => 
 
 **觸發**:查當機、藍屏、異常關機、服務或驅動錯誤之原因;要依時間窗、等級、來源篩選事件或抽欄位.
 
-**原則**:以 Git Bash ＋ `wevtutil qe`(旗標前加 `MSYS_NO_PATHCONV=1`)查,不改用 `Get-WinEvent`(全域設定 §2.2).**必記三點**(實測,中文版 Windows、UTC+8):①`/f:text` 之 `Date:` 是**本地時間卻標 `Z`**,而 `/q:` 之 `@SystemTime` 以 **UTC** 篩選——時間窗與比對一律以 `/f:xml` 之 `SystemTime` 為準;②經管線之輸出為系統碼頁(cp950),接 `iconv -f cp950 -t utf-8` 轉碼;③`/f:xml` 無說明文字、只有 EventData 欄位(要說明文字用 `/f:text` 或 `/f:RenderedXml`).另:Kernel-Power 41 之 `BugcheckCode` 為**十進位**,傾印失敗時是唯一留下停止代碼之處;NTSTATUS 以 `certutil -error 0x<碼>` 解碼;查「之前是否發生過」前先確認記錄最舊一筆之時刻.寫法、藍屏與異常關機之事件對照表見 [references/event-log.md](references/event-log.md).
+**原則**:以 Git Bash ＋ `wevtutil qe`(旗標前加 `MSYS_NO_PATHCONV=1`)查,不改用 `Get-WinEvent`(全域設定 §2.2).**必記三點**(實測,中文版 Windows、UTC+8):①`/f:text` 之 `Date:` 是**本地時間卻標 `Z`**,而 `/q:` 之 `@SystemTime` 以 **UTC** 篩選——時間窗與比對一律以 `/f:xml` 之 `SystemTime` 為準;②經管線之輸出為系統碼頁(cp950),接 node 之 `TextDecoder('big5')` 轉碼(寫法同 §7.1;本機 Git Bash 無 `iconv`);③`/f:xml` 無說明文字、只有 EventData 欄位(要說明文字用 `/f:text` 或 `/f:RenderedXml`).另:Kernel-Power 41 之 `BugcheckCode` 為**十進位**,傾印失敗時是唯一留下停止代碼之處;NTSTATUS 以 `certutil -error 0x<碼>` 解碼;查「之前是否發生過」前先確認記錄最舊一筆之時刻.寫法、藍屏與異常關機之事件對照表見 [references/event-log.md](references/event-log.md).
 
 **典型錯誤形狀**:以 `/f:text` 之 `Date: …T22:52…Z` 下 `@SystemTime>='…T22:00:00Z'` 查當機前之事件,實際查到一個時差之後(或空集合),誤判「當機前沒有任何事件」.
 

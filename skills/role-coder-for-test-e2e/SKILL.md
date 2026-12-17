@@ -34,6 +34,7 @@ description: |
 | 比對失敗、`./testPending/`、`E2E_COLLECT`、`[baseline-headroom]`、重產、`--names`、`--write-mode`、孤兒、改 helper／旗標／假時鐘錨點、改預設外觀 | §7.7、§7.9 | `compare-and-regen.md`（真差異另讀 `pixel-mismatch-diagnosis.md`） |
 | 全量執行、收集趟、重產趟、`reviewPending.mjs` | §7.11 | `full-run-and-instances.md` |
 | 截圖不穩、flake、tooltip／toast 殘留、settle、SMIL、launch 旗標、驗證動畫、`fullPage` | §8.1、§8.4、§8.5、§11.2 | `capture-stability.md` |
+| 觸控長按、`Input.dispatchTouchEvent`、`synthesizeScrollGesture`、觸控捲動、真滑鼠停在頁面上再捲動而斷言無提示／無 hover | §4.1 | `touch-and-scroll.md` |
 | 執行期寫入之時間戳、「最近 N 天」計數、統計圖表、前端 `dayjs()`／`new Date()` | §8.2 | `fake-clock.md` |
 | 產製時間、耗時、即時數值、canvas／WebGL、遮罩、貼圖覆蓋 | §8.2 | `unfixable-values-masking.md` |
 | `reserveE2ePorts`、`cleanup()`、node 不退出、`restartBackend`、逐檔隔離、測試中介資料 | §9.1、§9.2 | `lifecycle-ports-isolation.md` |
@@ -144,6 +145,7 @@ description: |
 | L1 真鍵盤 | `keyboard.type` / `pressSequentially` / `keyboard.press` | ✅ |
 | L1.5 IME 注入 | `keyboard.insertText` | ✅ 解 controlled input race |
 | L2 真滑鼠 | `page.mouse.click(x, y)` | ✅ 特殊情境（canvas 圖例：取 zrender `getDisplayList()` 座標後真點） |
+| L2.5 觸控長按 | CDP `Input.dispatchTouchEvent` 之 `touchStart`／`touchEnd`，可按住任意毫秒（不需 `hasTouch`） | ✅ 觸控專屬行為，寫法見 `references/touch-and-scroll.md` |
 | L3 Locator | `locator.click()` / `dblclick()` / `check()` | ✅ 預設 |
 | L4 | `locator.fill(v)` | ❌ 跳過 focus / mousedown / keydown |
 | L5 | `page.evaluate(el.value=X)` / `dispatchEvent` | ❌ |
