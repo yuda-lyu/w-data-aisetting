@@ -127,7 +127,7 @@ variant：low、high、max
 | `iceman-contributor-free` | 262,144／131,072 | 僅文字 | 無檔位 | 官方標 Free（限時）、Unlimited |
 | ~~`muse-spark-1.3-contributor`~~ | — | — | — | **1.0.154 已移除**（原月額 $60；使用者裁定非免費即不收） |
 | `subq-savant-1.4-free` | 4,194,304／4,194,304 | 文字、圖片與 PDF | low／high／max | 官方 Go 頁標限時免費（Free for a limited time），單價 0 |
-| `muse-ember-1.1-free` | 1,048,576／270,000 | 文字、圖片、影片與 PDF | minimal／low／medium／high／xhigh／max | 官方 Go 頁標限時免費（Free for a limited time），單價 0 |
+| ~~`muse-ember-1.1-free`~~ | — | — | — | **1.0.161 已移除**（2026-12-17 官方 Go 型錄下架，改列付費款 `muse-ember-1.1`，套件未收；`oc:opencode/muse-ember-1.1-free` 不受影響） |
 
 型錄脈絡窗不等於實際可用：`iceman-contributor-free` 伺服器上限 262,139 且 opencode 預設預留 32,000 給 completion（本機實測約 18.9 萬 token 答對、輸入約 23.6 萬被拒）；付費條目的實際上限未測。
 
