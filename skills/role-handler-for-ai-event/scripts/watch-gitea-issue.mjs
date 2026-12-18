@@ -1,4 +1,4 @@
-//等候一個 Gitea issue 之變化, 以本機事件中樞(w-manage-ai 之 eventSend)通知等候中之 session; session 不必自己輪詢
+//等候一個 Gitea issue 之變化, 以本機事件中樞(w-manage-ai 之 eventSend)通知等候中之 session; session 不必自己輪詢(全域技能 role-handler-for-ai-event 附帶; 2026-12-18 自 manage-claude 移來)
 //本程式定時查詢 Gitea API(不耗 AI token), 有新留言、已關閉、監看到期、連續查詢失敗時各發一則事件; 以 detached 執行
 //用法: node watch-gitea-issue.mjs --base <repo 之 API 網址> --issue <編號> --target <對象名>
 //          [--token-env <環境變數名>] [--token-file <檔>] [--every-min 10] [--max-hours 72] [--state-dir <夾>] [--port N] [--event-root <夾>]

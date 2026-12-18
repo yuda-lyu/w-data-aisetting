@@ -2,7 +2,7 @@
 name: role-handler-for-schedule-session
 description: |
   讓 Claude session「稍後醒來繼續做事」的做法：使用者要求之定時任務（定時巡檢與自主修復、N 分鐘後叫醒、幾點後才開始、多步串接）與 agent 自發之延後執行（等背景指令、排程輪次、外部服務、檔案或日誌變化）。**硬性第一步：先自檢執行環境是 VS Code 外掛（headless）還是終端機 TUI**——外掛內 `CronCreate`／`ScheduleWakeup` 建得成卻永不觸發，只有背景 `sleep`／`until` 計時器（`run_in_background`）與 `Monitor` 會叫醒 agent，且皆有時限（背景指令未給 `timeout` 30 分鐘、最長 2 小時；`Monitor` 最長 30 分鐘），超過即分段重掛，逾 2 小時之工作 detached 執行；子代理結束回合即不再被叫醒，不得以背景任務收尾，預估逾 2 分鐘之指令一開始即背景執行。內容：環境自檢、選機制之決策表、先驗證再依靠（nonce 探針、Monitor 最小實驗）、自足任務書六項、各機制配方、巡檢要點、紀錄檔規範、維護與實測附錄。
-  觸發條件：不限於「排程／定時」字眼——凡 agent 打算「現在停下、之後被叫醒繼續」即觸發：定時巡檢、N 分鐘後叫醒、延後啟動、cron 或外掛排程沒觸發；要等背景工作、排程輪次或外部程序完成再做下一步、輪詢檔案或日誌、用到 `Monitor`／`sleep`／`CronCreate`／`ScheduleWakeup` 任一者；或派發子代理、自身為子代理而有逾 2 分鐘之指令要等時。
+  觸發條件：不限於「排程／定時」字眼——凡 agent 打算「現在停下、之後被叫醒繼續」即觸發：定時巡檢、N 分鐘後叫醒、延後啟動、cron 或外掛排程沒觸發；要等背景工作、排程輪次或外部程序完成再做下一步、輪詢檔案或日誌、用到 `Monitor`／`sleep`／`CronCreate`／`ScheduleWakeup` 任一者；或派發子代理、自身為子代理而有逾 2 分鐘之指令要等時。要等外部狀態(自己提交之 issue、他 session 或程式之通知)而可能等很久、跨 session 或換帳號者,另調用 role-handler-for-ai-event(本機事件中樞,不自己輪詢)。
 ---
 
 # role-handler-for-schedule-session — 讓 session 自己定時醒來做事
@@ -130,7 +130,7 @@ description: |
 | 做完 A、等一段時間、再做 B | 一次性 cron 串接 | 背景計時器配方 B（md 驅動） |
 | agent 自發：等某條件成立再繼續（排程輪次跑完、背景指令結束、檔案／日誌出現變化） | 背景條件輪詢配方 D（§6.2）或 `Monitor` | 同左——外掛內這是**唯一**會叫醒 agent 的方式 |
 | 等一個會超過 115 分鐘、或要撐過 session 重開的工作（長批次、長派工） | 工作本身以 detached 啟動、結果與 PID 落檔，等待用配方 E（§6.2）分段 | 同左 |
-| 等外部狀態（自己提交之 issue 被回覆或結案、他 session 或程式之通知），且等待可能跨 session 重開或換帳號 | 程式定時查、經本機事件中樞發事件，session 訂閱（skill[manage-claude] §10）；不由 agent 自己輪詢 | 同左 |
+| 等外部狀態（自己提交之 issue 被回覆或結案、他 session 或程式之通知），且等待可能跨 session 重開或換帳號 | 程式定時查、經本機事件中樞發事件，session 訂閱（skill[role-handler-for-ai-event]）；不由 agent 自己輪詢 | 同左 |
 | 檔案／行程／指令輸出**一有變化就立刻知道** | `Monitor`（事件驅動） | `Monitor` |
 | 永遠有紀錄、不依賴 session | 管線內建巡檢（§6.4） | 同左 |
 | 視窗關了也要準時啟動 | 作業系統排程拉起 headless claude（§6.5，未實測） | 同左 |

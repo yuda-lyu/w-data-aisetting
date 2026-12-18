@@ -65,7 +65,7 @@
 **觸發**:改code時發現自有套件有問題或須擴充時.
 
 - **先以最新版確認問題仍在,才發 issue**:以 `npm view <套件> version` 查最新版(registry 須指向 Verdaccio,§5.1);專案所裝非最新版者,先升級(或以 `npm pack <套件>@<最新版>` 取得)後重現,最新版仍有問題才提報,並於 issue 寫明版本基準(安裝版與最新版).why:以舊版提報會把已修之問題再報一次,造成重複或類似之修正.
-- 先讀 http://100.120.70.67:3000/semi/opensrcOper 內`通知方請用gitea.md`,依其發 issue 將問題或擴充需求傳給 opensrcOper(主控 agent 以事件中樞收件,依輕重緩急、任務量與額度安排).提交後依該文件〈提交之後〉起監看程式並訂閱本機事件中樞(skill[manage-claude] §10),不由 agent 自己輪詢:主控已收件、issue 已關閉且結案留言已發布,才安裝與連帶更新程式碼.
+- 先讀 http://100.120.70.67:3000/semi/opensrcOper 內`通知方請用gitea.md`,依其發 issue 將問題或擴充需求傳給 opensrcOper(主控 agent 以事件中樞收件,依輕重緩急、任務量與額度安排).提交後依該文件〈提交之後〉訂閱本機事件中樞(skill[role-handler-for-ai-event]),不自己輪詢:主控已收件、issue 已關閉且結案留言已發布,才安裝與連帶更新程式碼.
 
 ## 6. UI/UX之要點
 
@@ -133,7 +133,7 @@
 
 ### 8.5 長任務:背景指令與 `Monitor` 皆有時限,逾 115 分鐘之工作一律 detached＋分段等待
 
-**觸發**:預估超過 2 分鐘之作業(測試全跑,批次重產,派工外部 CLI AI,下載/爬取,建置);或要「現在停下,之後被叫醒再繼續」——定時任務,延後執行,等背景指令/外部程序/排程輪次完成,等檔案或日誌變化,或用到 `Monitor`/`sleep`/`CronCreate`/`ScheduleWakeup` 任一者,不論使用者要求或 agent 自發.命中即先調用 skill[role-handler-for-schedule-session];子代理結束回合即不再被叫醒,不得以背景任務收尾(該技能 §1.3).
+**觸發**:預估超過 2 分鐘之作業(測試全跑,批次重產,派工外部 CLI AI,下載/爬取,建置);或要「現在停下,之後被叫醒再繼續」——定時任務,延後執行,等背景指令/外部程序/排程輪次完成,等檔案或日誌變化,或用到 `Monitor`/`sleep`/`CronCreate`/`ScheduleWakeup` 任一者,不論使用者要求或 agent 自發.命中即先調用 skill[role-handler-for-schedule-session];子代理結束回合即不再被叫醒,不得以背景任務收尾(該技能 §1.3).**避免輪詢**:等外部狀態(issue、他 session 或程式之通知)者以訂閱本機事件中樞、被動取得通知為主,不由 agent 定時自查,另調用 skill[role-handler-for-ai-event].
 
 ## 9. 版本控制(Git)
 
