@@ -12,7 +12,7 @@
 | `skills/` | 全域技能原稿(每個技能一個資料夾,含 `SKILL.md`)與其 `package.json`(自有套件 `wsemi`、`w-*` 寫 `^x.y.z`,外部套件釘確切版本——外部套件經供應鏈檢查後才升版,`^` 會讓各台 `npm update` 未經檢查即升) | `~/.claude/skills/`(其後 `npm i` 與 `npm update`) |
 | `skills/.npmrc` | 技能根之 registry(內網 Verdaccio:自有套件發布於此,並代理 npmjs 之外部套件;匿名讀取,不含權杖,也不得放權杖)。於技能根執行之任何 npm 指令都以它為準,不受各台 npm 設定影響 | `~/.claude/skills/.npmrc` |
 | `hooks/` | `settings_global.json` 之 hook 所執行之腳本:`transcript-size-warn.mjs`(對話紀錄達 800 MB 提醒一次、達 1,500 MB 每則提醒;背景工作通知不算) | `~/.claude/hooks/` |
-| `settings_global.json` | 全域 Claude Code 設定原稿(權限、沙箱、模型設定、hook 等);hook 指令之路徑寫成 `{{HOME}}/.claude/hooks/<檔>`,**不寫死使用者**;不得放金鑰(公開庫) | `~/.claude/settings.json`(整份取代;`{{HOME}}` 由 `tools/install-settings.mjs` 填入該台之使用者目錄,原檔備份為 `settings.json.bak`) |
+| `settings_global.json` | 全域 Claude Code 設定原稿(環境變數、權限、沙箱、模型設定、hook 等;`env.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` 使換帳號後已開啟之 session 於新帳號接續,見技能 manage-claude §0);hook 指令之路徑寫成 `{{HOME}}/.claude/hooks/<檔>`,**不寫死使用者**;不得放金鑰(公開庫) | `~/.claude/settings.json`(整份取代;`{{HOME}}` 由 `tools/install-settings.mjs` 填入該台之使用者目錄,原檔備份為 `settings.json.bak`) |
 | `tools/report-skill-deps.mjs` | 列出技能根之自有套件已安裝版與 registry 最新版(`node tools/report-skill-deps.mjs <技能根>`;於技能根執行 npm,故依其 `.npmrc`;只報告) | 不同步(由 `sync.bat` 執行) |
 | `tools/install-settings.mjs` | 安裝 hook 腳本、刪除已改名技能之舊名資料夾(見〈技能命名規則〉),並以 `settings_global.json` 產生 `settings.json`(`--dry` 預覽;其他參數〔含 `--help`〕只印用法、離開碼 2、不執行);測試 `tools/test-install-settings.mjs` | 不同步(由 `sync.bat` 自暫存 clone 執行) |
 | `tools/renamed-skills.json` | 已改名技能之對照(`renamed`:舊名 → 新名;`retiredPrefixes`:已退役之名稱前綴).`install-settings.mjs` 依此刪各台之舊名資料夾,`check-skills.mjs` 依此擋舊名之殘留引用 | 不同步 |
