@@ -151,11 +151,11 @@ node <技能根>/node_modules/w-manage-ai/claudeAutostart.mjs --xml ~/.w-manage-
 - [ ] (用背景接收通知時)w-manage-ai ≥ 1.0.10;接收端已先連過一次才發布;訂閱方式依 §10.2;未代寫任何設定檔;處理完已 eventAck
 ```
 
-## 10. 背景接收通知(本機事件中樞;試行)
+## 10. 背景接收通知(本機事件中樞)
 
 適用:要等某件事(自己提交之 issue 被回覆或結案、某時刻到、他 session 或程式之通知)才繼續,又不想由 agent 每隔幾分鐘自己查.作法:由一支**程式**(不是 agent)定時查詢外部狀態,有變化就發一則事件到本機中樞;session 以 §10.2 之任一方式訂閱,只在有事件時被叫醒,等待期間不耗 token.須 w-manage-ai **1.0.10 以上**;與帳號切換互不相干(不讀寫憑證、槽位).
 
-試行中:中樞不常駐、不設開機排程,需要時以 `--ensure` 起.
+各台各自起中樞(只聽本機),不常駐、不設開機排程,需要時以 `--ensure` 起;重開機後由下一個要用之 session 再 `--ensure` 並重起其監看程式.主控之 Gitea 收件自 2026-12-17 起只走中樞(並行試行 5 則真實新件,0 漏、0 重複);提交 Gitea issue 後之等候一律用 §10.3,不由 agent 自己輪詢(2026-12-18 起).
 
 ### 10.1 指令(皆在 `<技能根>/node_modules/w-manage-ai/`)
 
@@ -168,7 +168,7 @@ node <技能根>/node_modules/w-manage-ai/claudeAutostart.mjs --xml ~/.w-manage-
 | 確認 | `eventAck.mjs --target <對象名> <id>…` | 處理完才確認;未確認者每 30 分鐘再提醒 |
 | hook 設定 | `eventHookConfig.mjs --target <對象名> [--timeout-sec N]` | 只印 Stop hook 設定片段(`asyncRewake: true`),不寫任何設定檔 |
 
-對象名為英數、底線、連字號 1～64 字,同一對象同時只容一個接收端(hook、`eventWait`、`eventStream` 共用);建議用專案資料夾名或任務名.離開碼 3、4 與 `claudeRotate.mjs` 之 3、4 數值相同、語意不同.
+對象名為英數、底線、連字號 1～64 字,同一對象同時只容一個接收端(hook、`eventWait`、`eventStream` 共用);命名用 `<專案名>`(專案資料夾名),同一專案同時有多個 session 各等各的事者用 `<專案名>_<任務>`(以 `_` 分隔,如 `w-component-vue_i353`);不用他專案之名(會收到他人未確認之事件;對象名綁定專案之防護尚未實作).離開碼 3、4 與 `claudeRotate.mjs` 之 3、4 數值相同、語意不同.
 
 ### 10.2 選訂閱方式
 
