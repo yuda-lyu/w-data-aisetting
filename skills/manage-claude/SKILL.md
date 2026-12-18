@@ -38,7 +38,7 @@ description: 管理本機 Claude Code 之多個訂閱帳號(基於 w-manage-ai):
 node -p "require(require('os').homedir() + '/.claude/skills/node_modules/w-manage-ai/package.json').version"
 ```
 
-- 須 **1.0.4 以上**(門檻預設 99.5、`--until-switched`、`--status`、`--stop`、`--quota`、`claudeAutostart.mjs` 皆自 1.0.4 起).切換日誌與切換後之提示(§4)自 **1.0.8** 起;背景接收通知(skill[role-handler-for-ai-event])自 **1.0.10** 起.找不到或版本較舊即回報使用者到技能根執行 `npm i`,不要自行另找地方安裝.
+- 須 **1.0.4 以上**(門檻預設 99.5、`--until-switched`、`--status`、`--stop`、`--quota`、`claudeAutostart.mjs` 皆自 1.0.4 起).切換日誌與切換後之提示(§4)自 **1.0.8** 起;外部切換之「可能過期」偵測與依實測改寫之切換後提示自 **1.0.13** 起;背景接收通知(skill[role-handler-for-ai-event])自 **1.0.10** 起.找不到或版本較舊即回報使用者到技能根執行 `npm i`,不要自行另找地方安裝.
 - 以下指令之 `<技能根>` 在 Git Bash 寫 `~/.claude/skills`;命令列只認得檔頭所列之參數,不要傳 `--help` 等未列之參數.
 
 ## 2. 前置:本機須已登入至少 2 個帳號
@@ -70,7 +70,7 @@ node <技能根>/node_modules/w-manage-ai/claudeSwitch.mjs <email>
 ```
 
 - 先以 §3 確認目標是可切換者,並向使用者確認目標;**同時確認 `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG` 已於本機生效**(`node -p "process.env.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"` 於本 session 之 Bash 回 `1`):未生效者告知本機已開啟之 session(含本 session)切換後可能停在帳號選單(§0),使用者確認後才切換,回報與交接寫在切換之前.
-- **槽位之憑證會過期**:外掛內或 `/login` 之手動切換不經本套件,前一帳號之最新憑證不寫回槽位;Claude Code 使用中會換發權杖,舊槽位之 refresh token 隨之失效(依錯誤字樣之推論).其後以 `claudeSwitch` 換回該帳號,本機每個 Claude Code 行程於下一請求報「OAuth session expired and could not be refreshed」(2026-12-18 實測).手動切換前先執行 `claudeCapture.mjs`(存使用中帳號之最新憑證);已發生者請使用者重登該帳號後再 `claudeCapture`.
+- **槽位之憑證會過期**:外掛內或 `/login` 之手動切換不經本套件,前一帳號之最新憑證不寫回槽位;Claude Code 使用中會換發權杖,舊槽位之 refresh token 隨之失效(依錯誤字樣之推論).其後以 `claudeSwitch` 換回該帳號,本機每個 Claude Code 行程於下一請求報「OAuth session expired and could not be refreshed」(2026-12-18 實測).手動切換前先執行 `claudeCapture.mjs`(存使用中帳號之最新憑證);已發生者請使用者重登該帳號後再 `claudeCapture`.**1.0.13 起自動偵測**:本套件每次切換後記下使用中帳號(槽位根之 `_active.json`,只含 email、帳號識別與時間);`claudeList`、`claudeSwitch`、`claudeRotate`、`claudeCapture` 執行時若使用中帳號與記錄不同(外部切換),把被切離之帳號槽位標為「可能過期」:`claudeList` 該列標 `[可能過期]` 並印處置;`claudeSwitch` 拒切(`SLOT_STALE`,不設強制旗標);`claudeRotate` 略過之;該帳號使用中時 `claudeCapture` 或重新 `claudeLogin` 即清除標記.
 - 切換時持 Claude Code 自身之資料夾鎖,先把使用中帳號之最新憑證寫回其槽位,再換;只替換全域設定之 `oauthAccount`,其餘設定原樣.
 - 切換後以 `claudeList.mjs` 回驗使用中帳號已是目標(由新 session 或終端機執行).
 - **切換日誌**(1.0.8 起):每次經切換函數之切換(手動、輪換之單次與監看、程式庫呼叫)皆追加於 `~/.w-manage-ai/claude/_switch.log`:觸發來源、from -> to、本機 Claude Code 版本、取鎖與各步驟之成敗、警告、未切換之原因(已是該帳號、目標不存在、憑證無效等);不含權杖.事後查「換了沒、哪一步失敗」先讀此檔,再讀監看之 `_watch.log`.
