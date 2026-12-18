@@ -25,7 +25,7 @@ description: |
 | 並行跑、臨時實例、`E2E_PORT_OFFSET`、刪含目錄連結之夾 | §1.5 | `full-run-and-instances.md` §5 |
 | 新建或審 e2e-setup、條件式 adapter、寫 helper、`e2eLib.mjs`、啟動後掛路由（`onBrowserCreated`） | §3 | `contract-adapters-and-helpers.md`（契約全文 `e2e-setup-contract.md`） |
 | 文字輸入漏字、cell editor、controlled input | §4.2 | `text-input-patterns.md` |
-| `locator.click` 逾時、自訂圓鈕／樹狀勾選框、`[style*=` 選擇器 | §4.3 | `selector-pitfalls.md` |
+| `locator.click` 逾時、自訂圓鈕／樹狀勾選框、`[style*=` 選擇器、鍵盤測試（Tab 後按 Esc／Enter）、從頁首重新 Tab | §4.3 | `selector-pitfalls.md` |
 | `waitForTimeout`、`networkidle`、改偵測、`Execution context was destroyed`、虛擬捲動、過場遮罩 | §4.4 | `waits-and-sync.md` |
 | `elementFromPoint` 判圓角內外；以幾何常數推算命中範圍（洞、熱區） | §5 | `hit-test-rounded-corners.md` |
 | 紅框之對象與幾何（被蓋住、捲入、壓字、壓鄰項、貼邊、兼任圖）、量測 helper、紅框合成 | §7.1～§7.4、§8.3 | `red-box-rules.md`（完整版 `baseline-as-manual.md`） |
@@ -161,7 +161,7 @@ description: |
 
 ### 4.3 焦點與選擇器
 
-- click 後驗 `document.activeElement === el`，把「焦點被 `@mousedown.prevent` 攔截」的 silent fail 提早發現。
+- click 後與鍵盤動作前驗 `document.activeElement === el`，把「焦點被 `@mousedown.prevent` 攔截」「焦點不在被測元素、負向讀值照樣成立」的 silent fail 提早發現；從頁首重新 Tab 以 `page.reload()` 或新頁重設（`blur()`、同網址 `goto` 不重設起點；見 `selector-pitfalls.md`）。
 - 優先序：①語意（`getByRole` / `getByLabel` / `getByText`）→ ②`data-fmid` 類測試屬性 → ③結構 selector → ④座標；**降級到②③④須經使用者同意**，先窮盡①變體並告知試過哪些。
 - 組件庫按鈕常是 `div[role=button]`；icon 定位 `svg path[d="${mdiXxx}"]`，path 一律 `import` 自 icon 套件（手抄永不命中）。
 - 同字撞名（cht 下 modal「取消」與表單「取消」）→ scope 到容器；`hasText` 可能被 hint 誤命中 → 收窄到 label 元素。
