@@ -107,6 +107,7 @@ Windows(NTFS)上 `readdirSync`／`readdir` 回傳檔名之次序,等於各檔名
 kill 與 rm 皆**不保證成功**,執行後必回頭驗證,不可假設已成功:
 
 - **殺程序**:taskkill 後再 `netstat`/`tasklist` 確認該 PID **已消失,埠已釋放**.用埠號抓 PID 只殺得到「當下在監聽」者——卡住/未監聽之舊實例會漏殺.
+- **停掉背景工作後,重起同一工作或同一測試前,以命令列確認前一次之子行程全部結束**(查法見 §3),不以日誌停止、進度檔或鎖之狀態判.**為何**:停法不同,波及範圍不同——只殺父行程時,detached 之後代與非 node 寫成之父行程之後代不隨之結束(§3);以 `nohup … &` 起而工具呼叫已返回者不屬任何背景任務,停任務不及於它.**典型錯誤形狀**:鎖已可回收、日誌已停,前一輪之子行程仍在跑,重起之同一測試與它寫同一檔、占同一埠而互相干擾.
 - **刪檔/資料夾**:`rm -rf` 後以 `[ -d 夾 ]`/`ls` 確認**真的沒了**(rm 可能因鎖定/權限靜默失敗;Windows 下數萬檔以上之刪法見 §6).
 - **Bash 內以變數組成刪除目標時一律寫 `"${VAR:?}"`**(含 `rm -f` 單檔):變數未設或為空時 Bash 報錯停止、不執行刪除;或改用字面之絕對路徑.不寫 `rm -rf "$T/$d"`——變數為空即展開成 `/` 或磁碟根,Claude Code 之內建安全檢查會攔下這類目標(須人工核准,非互動 session 等同失敗).例:`rm -rf "${T:?}/${d:?}"`.node 之 `fs.rmSync` 同理,刪除前先確認路徑非空且非磁碟根(§6(1) 之腳本已有此檢查).
 - **刪除被外部程式開著之檔**(防毒、索引、檢視器):Windows 上刪除失敗,**錯誤碼隨 API 而異**——實測(環境與耗時見 [references/measurements.md](references/measurements.md) §2):`fs.unlinkSync` 與 `fs.promises.unlink` 得 `EBUSY`,`fs.rmSync(fp, { force: true })` 得 `EPERM`(檔仍在).**`rmSync` 失敗時有內層等待(`retryDelay` 預設 100 ms,`maxRetries: 0` 亦然)**——自行重試者須明傳 `maxRetries: 0, retryDelay: 0`,否則等待有兩個擁有者.故 `EPERM`、`EBUSY`(另 `EACCES`)**皆視為占用而有界重試**,只認 `EBUSY` 者在 Windows 上常從不重試.`force` 只吞「不存在」,照樣拋出.Node 文件稱 `rmSync` 之 `maxRetries`(預設 0)於非 recursive 時忽略,實作對單一檔案亦重試(實測成立,見 [references/measurements.md](references/measurements.md) §2)——**文件與實作不一致,不依賴**;刪除之重試改經專案或 wsemi 之統一包裝(占用類有界退避重試,總預算依外部程式之持有時間定;不存在視為成功;其餘碼立即失敗).以前綴(如 `_dl_`)清暫存檔者另防同名資料夾(`rmSync` 非 recursive 對資料夾得 `ERR_FS_EISDIR`).**模擬**:Node 一般 `openSync` 帶 `FILE_SHARE_DELETE`,持檔模擬不出占用(實測 `unlinkSync` 照樣成功),須以不共用旗標持檔,寫法見 skill[role-coder-for-test] §9.2〈被外部程式占用時之刪除、改名之測試〉.Windows 下對 memory-mapped 檔(如 LMDB `.mdb`)之 rm 會移除目錄名,但**行程仍持有舊檔映射**,存活之舊程序會無聲**續用舊資料**(假象「刪了,重建了」).
@@ -378,7 +379,7 @@ let dirSize = (src, dst = './tmp/__null__') => new Promise((resolve, reject) => 
 
 - [ ] 查行程之命令列或父行程、大量刪檔、查有無跳出視窗、看各邏輯處理器負載時先用不需 PowerShell 之法(改用 PowerShell 前已徵詢),命令列只截前段(§3、§6(1)、§7.1、§7.4)
 - [ ] 清瀏覽器殘留之查詢涵蓋 `chrome.exe` 與 `chrome-headless-shell.exe`;系統 Chrome(`channel: 'chrome'`)另核對命令列,未只憑執行檔路徑與父死就殺(§5)
-- [ ] 殺程序、刪除、重啟之後已回驗(§4),未以健康檢查代替「新行程即服務者」之確認
+- [ ] 殺程序、刪除、重啟之後已回驗(§4),未以健康檢查代替「新行程即服務者」之確認;停背景工作後重起同一工作前已以命令列確認子行程結束(§4)
 - [ ] 新寫或修改之 Chromium 啟動(含一次性之截圖)經 `w-playwright`;缺瀏覽器以 `ensureChromium()` 或 `autoInstall` 取得,未用 `npx playwright install`、未以 `executablePath` 指向他版(§5)
 - [ ] 刪除含目錄連結之目錄前已以不跟進連結之方式列出並拆除,回驗連結目標完好(§6(1))
 - [ ] robocopy 與 Remove-Item 分兩道指令;離開碼依 §6(4) 判讀

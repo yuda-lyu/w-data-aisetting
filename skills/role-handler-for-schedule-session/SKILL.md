@@ -379,7 +379,7 @@ Bash({ run_in_background: true, timeout: 7200000, description: '等待 <案名>�
 - **`run_in_background` 之指令內不再以 `&` 結尾**（兩者擇一）：加了 `&`，shell 立即結束，工具隨即回報「已完成」，而 `&` 起之行程仍在跑——完成通知不代表工作完成；其日誌若於進行中只有標頭，又易誤判為已死（提案端一例：變異批次）。要不掛在工具呼叫上者走配方 E（前景 `nohup … &`＋PID 檔＋分段等待）。確認某行程是否仍在，以 PID 檔（`process.kill(pid, 0)`）或命令列查行程（Windows 用 PowerShell `Get-CimInstance Win32_Process`，比對 `CommandLine`），不以日誌有無新行判斷。
 - **每段一律在時限前自行結束**（≤ 6900 秒），不要靠被 harness 終止來叫醒：被終止的通知是 killed，附帶「已給最長 timeout 就不要重啟」之類提示，那是針對工作本身，容易讓人誤判成不該再掛。
 - 命令內印出設定時刻與到期時刻，通知的 `output-file` 會帶回這兩行，可算延遲。
-- 背景工作的 `output-file`（通知內附其絕對路徑，內含 stdout＋stderr）期間隨時可 `Read` 看中途進度；要提前中止用 `TaskStop`（帶 task id），不必撈 PID。
+- 背景工作的 `output-file`（通知內附其絕對路徑，內含 stdout＋stderr）期間隨時可 `Read` 看中途進度；要提前中止用 `TaskStop`（帶 task id），不必撈 PID。中止後要重起同一工作前，仍依 skill[role-handler-for-command-windows] §4 以命令列確認前一次之子行程已結束。
 - 時刻用 `date -d "<絕對時刻>" +%s` 計算，不要心算秒數；`t ≤ 0` 時直接執行不 sleep。
 - 一個計時器只做一件事；要「到期後跑程式」就接在 `sleep` 之後（`sleep N; node x.mjs`），通知即代表程式已跑完——但 `sleep` 加程式的總時長同樣受 `timeout` 約束，程式可能跑很久就改用配方 E。
 - 通知抵達時你可能正忙於其他 turn，通知會排隊不會遺失；但 session 結束就全部消失。

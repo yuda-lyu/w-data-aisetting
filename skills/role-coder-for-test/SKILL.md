@@ -38,16 +38,16 @@ description: |
 | 盤點各測試檔之案數、核對 README 之測試表;`mocha --dry-run` | §5 | `count-cases-dry-run.md` |
 | 在某專案之樹下,對另一個套件之複本、沙箱或發布包解開之目錄跑測試;`npm pack`、`npm ci`、`install-scripts`、`Could not locate the bindings file` | §5.1 | `sandbox-run.md` |
 | 被測物依名稱起外部程式或送外部請求(`codex`／`claude`／`opencode` 等外部 CLI、付費 API、寄信、全域 `fetch`);跑其修前版或變異;測試內起 `npm`;假外部程式;解析外部程式之輸出 | §5.2 | `external-cli-requests.md` |
-| 測試於執行時取得外部執行檔、大型資料或 CDN 函式庫:`ensureBins`、`fsEnsureBinsBudget`、`ensureChromium`、`autoInstall`、`PLAYWRIGHT_BROWSERS_PATH`、`createCdnLocal`、下載函式、頁面之 `https://` 腳本 | §5.3 | `external-fetch-in-tests.md` |
+| 測試於執行時取得外部執行檔、大型資料或 CDN 函式庫:`ensureBins`、`fsEnsureBinsBudget`、`ensureChromium`、`autoInstall`、`PLAYWRIGHT_BROWSERS_PATH`、`createCdnLocal`、下載函式、頁面之 `https://` 腳本、預建檔或釘選版本之斷言 | §5.3 | `external-fetch-in-tests.md` |
 | 以真瀏覽器測函式庫行為(`page.route`、import map) | §5.3 | `brw-browser-behavior-infra.md` |
 | 證明預設全套不開有頭／安裝版瀏覽器、不外連:`NODE_OPTIONS=--import` 之攔截器、`--host-resolver-rules`、`PROGRAMFILES` | §5.4 | `runtime-proof-no-browser.md` |
 | 產製測試/樣本/示範數據,欄位含 URL、參考文獻、報告編號 | §6.1 | `test-data-references.md` |
-| 自產合成資料測依索引或鍵搬移、過濾、重新編號、合併或每筆多值之欄的功能;以重算核對計數、p 值等統計量;測輸出文字內之數量;以截斷重算驗只用當下以前之資料;並列取法、含等號之門檻 | §6.2 | `synthetic-data.md` |
+| 自產合成資料測依索引或鍵搬移、過濾、重新編號、合併、取欄或每筆多值之欄的功能;以重算核對計數、p 值等統計量;測輸出文字內之數量;以截斷重算驗只用當下以前之資料;並列取法、含等號之門檻 | §6.2 | `synthetic-data.md` |
 | 以已撤銷之 Proxy(`Proxy.revocable`)等讀取即拋錯之值為輸入;選配選項之未給、界線類或無效選項(即拋錯、拒絕輸入);不可信 `length`;主鍵、id 等身分欄位;刪除／清空／覆寫函數之保護案(磁碟根、`.`、`..`) | §6.3 | `hostile-input-options-identity.md` |
 | 製造系統呼叫失敗(`EXDEV`、`ENOSPC`)而暫時改寫 `fs` 方法注入故障 | §1 第 6 點 | `gd-fault-injection.md` |
 | 測遮蔽金鑰、權杖、帳密之修正(redact) | §1 | `gd-masking-tests.md` |
 | 測輪詢、偵測、重試、節流、防抖、排程、逾時、等待、關閉／清理類函數;測試內 `sleep(N)`／`setTimeout(resolve, N)` 後即斷言;`onTrace`、`mock.timers`;扣住回應之夾具 | §8 | `timer-tests.md` |
-| 測隨機搜尋、最佳化、取樣、洗牌類函數;測鎖、互斥檔、單例資源(`EEXIST`、`EPERM`、`EBUSY`、心跳、殘留鎖);模擬他行程競爭;一案內並行起多個被測物(`Promise.all`) | §9.1,§9.2 | `randomness-locks-concurrency.md` |
+| 測隨機搜尋、最佳化、取樣、洗牌類函數;測鎖、互斥檔、單例資源(`EEXIST`、`EPERM`、`EBUSY`、心跳、殘留鎖、占埠);模擬他行程競爭、強制終止後還原;一案內並行起多個被測物(`Promise.all`) | §9.1,§9.2 | `randomness-locks-concurrency.md` |
 | 交付前之重跑與另一種配置 | §9.3 | `mocha-cli-quirks.md` |
 | 變異驗證、變異有存活者(`mutcheck`、`survivors.md`、等價、`await` 刪除類存活);修改既有行為而補測試;未入版控之檔之先紅後綠;斷言不得有 `unhandledRejection` | §10 | `mutation.md` |
 | 取修前版複本作先紅後綠或對拍之基準(含接續輪、`git archive` 之換行陷阱、並發案之修前紅);修前版會懸置、耗盡記憶體或起真實外部呼叫之輸入 | §10 第 4 點 | `pre-red-baseline.md` |
@@ -161,7 +161,7 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 
 ### 6.2 合成之測試資料:各欄之值須逐筆相異
 
-**觸發**:自產合成資料(帳本、資料表、陣列、樣本檔)測依索引或鍵搬移、過濾、排序、重新編號、合併或每筆多值之欄的功能;以重算核對統計量;測輸出文字內之數量;彙總量;只用當下以前之資料;並列與含等號之門檻.
+**觸發**:自產合成資料(帳本、資料表、陣列、樣本檔)測依索引或鍵搬移、過濾、排序、重新編號、合併、取欄或每筆多值之欄的功能;以重算核對統計量;測輸出文字內之數量;彙總量;只用當下以前之資料;並列與含等號之門檻.
 
 各欄之值逐筆相異、看值即知來自哪一筆,對取值索引植入變異須轉紅(最常犯:整欄填 0、空字串或同一時間戳,搬錯位置照樣全綠).命中即讀 [references/synthetic-data.md](references/synthetic-data.md).
 
@@ -210,7 +210,6 @@ assertion 必須是 spec 的可執行翻譯,不是[跟上次跑出來一樣]的�
 - 全套連跑至少 5 次;易偶發之測試檔(含隨機、鎖、並行、計時者)單獨連跑至少 20 次.連跑次數是下限,不是穩定之證明;反覆出現之偶發紅須以注入錯誤或負載找出根因(§8),不得寫成慣例放行.
 - **於另一種配置再跑一次全套**(發布包解開目錄、另一個工作目錄;見 [references/mocha-cli-quirks.md](references/mocha-cli-quirks.md)).
 - **全套耗時長(十數分鐘以上)時,每次改完先單跑受影響之測試檔**,皆綠後才跑全套——全套是最後一道,不是第一個偵錯工具(應先單跑之清單與典型錯誤形狀見 [references/mocha-cli-quirks.md](references/mocha-cli-quirks.md)).
-- 完成前勾選見 §7 與 skill[role-coder-for-validate] §8.
 
 ## 10. 變異驗證之判讀與對照
 
