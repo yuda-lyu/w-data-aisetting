@@ -1,6 +1,6 @@
 # 狀態(現況)
 
-只記現況,不寫過程(過程入經驗)。接續工作先讀本檔,規則與檢查指令見 `sgud/rule/rulebook.md`(條號 R1~R11)。
+只記現況,不寫過程(過程入經驗)。接續工作先讀本檔,規則與檢查指令見 `sgud/rule/rulebook.md`(條號 R1~R12)。
 
 ## 三個大型編碼技能:核心加參考檔(規則帳本 R1、R2、R5)
 
@@ -10,13 +10,15 @@
 |---|---|---|---|
 | role-coder-for-test | 14,000 | 13,975 | 25 |
 | role-coder-for-validate | 18,300 | 18,037 | 263 |
-| role-coder-for-test-e2e | 23,700 | 23,665 | 35 |
+| role-coder-for-test-e2e | 23,700 | 23,678 | 22 |
 
 - 量測:`node tools/count-core.mjs [--refs]`(第一行 `COUNT-CORE over=0`)。
-- test 核心僅餘 25 字、validate 核心餘 263 字、e2e 核心餘 35 字:下一輪凡核心淨增皆須先搬出等量情境內容(逐字,以 `tools/verify-move.mjs` 驗只搬移);改核心之〈依任務找章節與參考檔〉表以補觸發字眼為主。
+- test 核心僅餘 25 字、validate 核心餘 263 字、e2e 核心餘 22 字:下一輪凡核心淨增皆須先搬出等量情境內容(逐字,以 `tools/verify-move.mjs` 驗只搬移);改核心之〈依任務找章節與參考檔〉表以補觸發字眼為主。
 - 新規則先查全庫是否已有等價者;屬特定情境者寫入該情境之參考檔,並確認 `SKILL.md` 表有一列能以任務書或程式碼內之字眼命中它。
-- 參考檔逾 12,000 code point(`--refs` 標 `REF-OVER`)者目前只在 e2e:`e2e-setup-contract.md`(約 40,500)、`full-run-and-instances.md`(約 26,100)、`baseline-as-manual.md`(約 22,500),另 `test-e2e-check-history.md`(約 12,500,查核沿革)。三個大檔尚未依情境再拆;test 與 validate 之參考檔皆在 12,000 內(最大者 `timer-tests.md` 約 11,900,距上限餘約 100,再增須先拆)。
+- 參考檔逾 12,000 code point(`--refs` 標 `REF-OVER`)者目前只在 e2e:`e2e-setup-contract.md`(約 40,500)、`full-run-and-instances.md`(約 26,100)、`baseline-as-manual.md`(約 22,500),另 `test-e2e-check-history.md`(約 13,100,查核沿革;第 70 筆收原核心〈沿革與版本〉段論參考檔日期之一句,該句已不合現況)。三個大檔尚未依情境再拆;test 與 validate 之參考檔皆在 12,000 內(最大者 `timer-tests.md` 約 11,900,距上限餘約 100,再增須先拆)。
 - 近期新增之情境參考檔:test 之 `brw-browser-behavior-infra.md`、`gd-fault-injection.md`、`gd-masking-tests.md`;validate 之 `L0a之匯入檢查.md`、`序列化與寫入確認軸.md`;`role-researcher-for-calculation` 之 `references/reference-solution-traps.md`。test 之 `mocha-cli-quirks.md` 另收原核心內之連接埠細則與〈另一種配置再跑一次全套〉。e2e 新增 `touch-and-scroll.md`(觸控長按以 CDP 注入、觸控捲動不用 `synthesizeScrollGesture` 之 touch 型、真滑鼠停著再捲動之補發事件;§0 表一列與 §4.1 表之 L2.5 列命中)。test 新增處:`wiring-tests.md`(同一觸發兩條路徑綁定而去重)、`mutation.md` 第 33 點(`--bail` 驅動器判殺須另 `--grep` 單跑)、`timer-tests.md` §10(負載試驗取整機獨占測試閘);其中本輪三處皆未動核心,命中靠既有 §0 列(接線列、變異驗證列、§8 觸發句)。
+- e2e 依 R12 盤點後之擴充:`references/waits-and-sync.md` 第七項〈點擊之目標與座標於點擊當下取自當下之狀態;條件式步驟不可默默略過〉(與既有之「切頁後點擊前以 `elementFromPoint` 確認最上層」相鄰;核心 §0 表 §4.4 列、§4.4 摘要「其餘七項」、§12 act 列命中);`references/touch-and-scroll.md` 第 6 點(觸控快速移動後放開其後第一次輕點不送 `click`、放開前停住才送;真滑鼠在既有選取上起拖成原生拖放而不送 `mouseup`／`click`;§0 觸控列命中);`references/capture-stability.md`〈Timing flake 自己修〉之「失敗之步每次不同」排查;`references/explore-and-probe.md` 第 3 點指向第七項。
+- ui(無核心上限,`SKILL.md` 約 14,900 code point):§4 第 16 條(容器於過場中逐幀改變尺寸而子元件依其尺寸繪製者須同幀跟上;尺寸偵測改同步發出、逐幀量測於後建之 ResizeObserver 回呼內讀),§0 表、§4 觸發段、§7 勾選與 frontmatter 各有對應;第 14 條與第 16 條互指;新建 `references/transition-resize-measurements.md`(本庫實測與使用端回報之數據、量測腳本要點)。第 15 條 ④ 補連續拖曳前清除選取之指向。
 - validate 另兩處:`references/自有套件使用界線.md`〈提擴充「行為」前之同類比對〉(全域設定 §4 第 2 點指向 L0e;命中靠表之 wsemi、w-* 列);`references/失敗回傳方式之改變.md` 之「回呼改等資源關閉完成才呼叫」(須含資源開啟失敗一格;表列已補字眼,Step 6「清理路徑」項之指向改由表列承載)。
 
 ## update-pks 內附腳本(R10)
@@ -49,8 +51,10 @@
 - e2e `references/touch-and-scroll.md` 第 4 點(真滑鼠停著再捲動、負載下偶發補發)只有使用端回報,本機閒置時量得之補發為 5/5(程式捲動)與 0/5(觸控捲動);負載下之重量須取整機獨占測試閘後另量。無觸控硬體機器之行為未測。
 - test 核心(13,975／14,000)幾無餘裕:再增觸發字須先搬出等量核心內容。
 - validate `references/對拍工具.md` §5 第 11 點(壓縮器重排短名)與 `references/序列化與寫入確認軸.md` 之未確認寫入典型形狀、test 之 CRLF／LF 並存工作樹與「停留置於終止步驟之後致偶發紅」,僅使用端回報,本庫未重現(本機無壓縮器與資料庫)。
+- R12 盤點而未重整(只命中「可以更精簡」):e2e 有 19 份參考檔之檔頭或實測段記有日期(多為「自 SKILL.md 移出」之日),與「日期事件集中於歷程檔」之原則不一;ui §4 觸發段以「第 N 條另於…觸發」逐條累加,第 7～12 條之另加觸發只在 §0 表;ui 第 14、15 條內含實測數字,未移入 references。
+- ui 第 16 條之同步發出只核實 wsemi `domDetect` 之 `sync`(技能根所裝版本之原始碼);以其為底之元件庫尺寸指令是否轉傳此選項,技能根未裝該元件庫,未核(條文要求使用端先讀該元件之原始碼)。e2e touch-and-scroll 第 6 點之「慣性捲動」成因為提出端所述,本機 headless shell 看不到放開後之捲動量。
 - command-windows `references/event-log.md` 其餘條目仍是 Windows 10 之實測;轉碼改 node 與 `grep -a`(成因為 `wevtutil` 輸出內含 NUL 位元組,非中文字元)已於 Windows 11 重量並註明。
 
 ## 最近一次驗證
 
-`check-skills` errors=0 warnings=0(42 技能、219 份 .md);`count-core` over=0(refsOver=4,皆為既有之 e2e 大參考檔);`verify-move`(validate)missing=0 stale=0 refs=0;四支工具測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案)皆 fail=0。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。
+`check-skills` errors=0 warnings=0(42 技能、220 份 .md);`count-core` over=0(refsOver=4,皆為既有之 e2e 大參考檔);`verify-move`(ui、e2e 兩技能,附註記檔)missing=0 stale=0 refs=0;四支工具測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案)皆 fail=0。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。

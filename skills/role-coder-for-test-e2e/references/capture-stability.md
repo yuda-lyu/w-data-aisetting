@@ -2,7 +2,7 @@
 
 > 本檔為 SKILL.md §8.1、§8.4、§8.5 與 §11.2 之全文（2026-12-15 自 SKILL.md 移出；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
 
-**觸發**：截圖不穩或 flake、冷啟 paint、hover／focus／tooltip／toast 殘留、寫 settle 訊號、`<img>` 內 SMIL 動畫；launch 旗標、拉丁字偶發散落差異（常只 eng 中招）；要驗證動畫在不在動；`fullPage` 截圖時抽屜翻面、圖片瀏覽器縮回、canvas 重排；負載下偶紅。
+**觸發**：截圖不穩或 flake、冷啟 paint、hover／focus／tooltip／toast 殘留、寫 settle 訊號、`<img>` 內 SMIL 動畫；launch 旗標、拉丁字偶發散落差異（常只 eng 中招）；要驗證動畫在不在動；`fullPage` 截圖時抽屜翻面、圖片瀏覽器縮回、canvas 重排；負載下偶紅；失敗之步每次不同而像偶發。
 
 ## captureStable 與 settle 訊號（原 §8.1）
 
@@ -30,6 +30,8 @@ headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶
 
 「給它無限時間會穩定通過嗎？」會 → timing flake 自己 iterate（加 wait → 具體 ready 訊號：元件狀態機優先，其次內容＋幾何簽章連續穩定（§8.1；不用雙重 rAF）→ 5s 仍 flake 才隔離）；不會 → 真問題才問使用者。不把 flake 包裝成「A 或 B」拋給使用者；不拿掉 pixel 層。超容差真差異照 references 七步。
 
+**失敗之步每次不同、各元素之位移不一致（而非一致平移）時，先查狀態是否已被前面之操作改變，再當 timing flake**：記錄每次點擊之落點（點前 `elementFromPoint` 之結果）與點後之狀態，查是否觸發了縮放或重新排版；再以靜置取樣（不操作，以固定間隔取視口之位置與縮放等狀態若干秒）排除資料輪詢之影響。落點錯誤者依 [waits-and-sync.md](waits-and-sync.md)〈點擊之目標與座標於點擊當下取自當下之狀態〉修，不以加等待或重試掩蓋。
+
 **負載下偶紅、而在允許之 CPU 壓力下重現不出時**（壓力行程 ≤ 邏輯核數 − 2、與測試同為低於標準之優先權）：以 Playwright 路由對本機請求注入延遲（在暫存副本上，不改專案測試檔），掃出舊碼之失敗閾值，於同一閾值驗新碼；回報寫「已緩解、未證實根除」，不寫「已修復」。此即「非缺陷之時序變異」之 e2e 作法（skill[role-coder-for-test] 之 references/timer-tests.md §12 末段）。
 
 **負載試驗**（刻意壓滿 CPU 以驗時序，如上段之壓力與 `touch-and-scroll.md` 第 4 點之重複）須取專案提供之整機獨占測試閘、不以一般測試閘執行，並遵守壓力行程數上限與低於標準之優先權（skill[role-coder-for-test] 之 references/timer-tests.md §10）；專案另有規格者從之。
@@ -39,3 +41,4 @@ headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶
 （本情境之勾選在 SKILL.md §12 完成前勾選之「核心契約無缺口…」與「探測腳本 finally…（含 fullPage 選擇已依 §8.5 判別）」兩列，未移出。）
 
 - [ ] 負載試驗已取整機獨占測試閘（非一般測試閘），壓力行程數未超過上限，結束後已回驗壓力行程全數結束
+- [ ] 失敗之步每次不同者，已先記錄點擊落點與點後狀態、以靜置取樣排除資料輪詢，才當 timing flake 處理

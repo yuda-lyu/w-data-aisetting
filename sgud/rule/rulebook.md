@@ -19,6 +19,7 @@
 | R9 | 公開庫衛生(金鑰樣式、內網位址、本機路徑、使用端專案名) | `node tools/check-skills.mjs`;主控之 `private-guard` | 部分(`check-skills` 只擋金鑰樣式與內網位址) |
 | R10 | update-pks 內附腳本之寫法與自驗 | `node skills/update-pks/scripts/self-test.mjs` | 已做(機械) |
 | R11 | 工具各有離線測試,且測試對工具本身之變異有鑑別力 | `node tools/test-*.mjs` | 已做 |
+| R12 | 擴充時先盤點零碎與過時,必要時重整 | 報告之盤點表;`verify-move`(保全與 `--refs`)、`check-skills`、`count-core`;情境演練 | 部分(盤點與演練靠人工) |
 
 ## R1 三個大型編碼技能之核心字數上限
 
@@ -90,6 +91,16 @@
 - 新增或修改工具後,對工具本身植入變異(判定符號、計數方式、離開碼、各參數之缺值檢查),逐一以其測試判殺,存活者補案。
 - 盤點:`node tools/test-check-skills.mjs`、`node tools/test-verify-move.mjs`、`node tools/test-install-settings.mjs`、`node tools/test-count-core.mjs`。
 
+## R12 擴充時先盤點零碎與過時,必要時重整
+
+- 依據:使用者 2026-12-19 指示「因多次擴充調整全域技能,可能技能之內容過於破碎或未清理舊資訊,容易導致誤讀,故若有必要就可進行重整,也請紀錄至相關文件中」;處理方式由主控定。
+- 規則:擴充技能(依 issue 或回饋加規則)之前,先盤點該技能之 `SKILL.md` 與 `references/`(至少本輪要改之節、〈依任務找章節與參考檔〉表與相關參考檔),不只照提案加句。盤點項:同一主題散在多節或多個參考檔、新舊兩說並存、條目已被後來之規則取代而未刪、觸發表與內文不符、指向錯(技能名、節號、檔名)、過時之版本或旗標、核心已近字數上限而以補丁式短句堆疊。
+- 判準(命中任一才於本輪重整該技能之相關部分):①讀者照現文可能做錯;②同一規則須讀兩處以上才完整;③核心已達上限而新內容只能擠進去。只命中「可以更精簡」者不重整,列入盤點表即可。
+- 作法:以搬移、合併重複、刪除已被取代之舊條為主,不改規則語意(須改語意者另列並說明依據,交主控);不寫原始碼行號與位置式指向;沿革與實測紀錄放 `references/`;核心字數依 R1、R2。
+- 分段:重整範圍逾一個技能之一半、或須改多個技能之分工者,本輪只交盤點結果與重整計畫(逐項之位置、問題、處置、預估字數變化),不動手重整,由主控複審後另派;擴充照常完成。
+- 驗收:①逐行保全:`node tools/verify-move.mjs --base HEAD skills/<技能> --refs --notes <註記檔>`,改前每一非空行須在改後某檔出現,未出現者逐條註記為補字、改寫、被取代、重複或過時與依據(註為補字者另以子序列核對確為只增字);②指向:`node tools/check-skills.mjs` 與 `verify-move --refs`;③情境演練:以本輪各 issue 之情境各走一次,讀者自觸發表能否找到新規則、找到後照做是否正確。
+- 紀錄:盤點表(位置、問題、判準命中項、處置)與驗收結果入報告;`sgud/state/state.md` 記重整後之現況與列而未做之項。
+
 ## 各檢查工具與指令
 
 | 工具 | 指令 | 判準(第一行或末行) |
@@ -99,5 +110,6 @@
 | `verify-move.mjs` | `node tools/verify-move.mjs --base HEAD skills/<技能> --refs [--notes <註記檔>]` | `VERIFY-MOVE missing=0 stale=0 refs=0` |
 | `install-settings.mjs` | 各台同步時執行;預覽 `--dry` | 見其測試 |
 | 各測試 | `node tools/test-<工具>.mjs` | 末行 `RESULT cases=N fail=0` |
+| 擴充前盤點(R12) | 報告之盤點表;`node tools/verify-move.mjs --base HEAD skills/<技能> --refs --notes <註記檔>` | `missing=0 stale=0 refs=0`;盤點表無空格 |
 | update-pks 自驗 | `node skills/update-pks/scripts/self-test.mjs` | 末行 `RESULT cases=N fail=0` |
 | ai-event 監看程式自驗 | `node skills/role-handler-for-ai-event/scripts/self-test.mjs` | 末行 `RESULT cases=N fail=0` |

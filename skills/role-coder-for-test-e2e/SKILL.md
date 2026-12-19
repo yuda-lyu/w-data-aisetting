@@ -13,7 +13,7 @@ description: |
 
 **閱讀順序**：§0 勘查 → §1 交付物 → §1.5 作業模式（單人或派工）→ §2 從 spec 到 case → §3 契約 → §4 act → §5 assert → §6 隔離 → §7 標準圖（操作手冊用圖）→ §8 穩定性 → §9 lifecycle → §10 場景 → §11 執行、探索與探測腳本 → §12 勾選。各節之參考檔見下表。
 
-**沿革與版本**：本檔（SKILL.md）只寫現行規則。日期事件、已淘汰之舊版分支（共用層 < 1.0.11、w-component-vue < 2.5.24、Playwright ≤ 1.62 等）與實例數字集中於 [references/test-e2e-check-history.md](references/test-e2e-check-history.md)；共用套件版本以現行版為準（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30），專案落後現行版者依該檔之舊版分支；references/ 內各檔之日期事件與 < 1.0.11 退路亦已移入該檔（第 39～69 筆），各檔只留「（1.0.11 起）」等最低版本錨點。
+**沿革與版本**：本檔（SKILL.md）只寫現行規則。日期事件、已淘汰之舊版分支（共用層 < 1.0.11、w-component-vue < 2.5.24、Playwright ≤ 1.62 等）與實例數字集中於 [references/test-e2e-check-history.md](references/test-e2e-check-history.md)；共用套件版本以現行版為準（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30），專案落後現行版者依該檔之舊版分支。
 
 ## 依任務找章節與參考檔
 
@@ -26,7 +26,7 @@ description: |
 | 新建或審 e2e-setup、條件式 adapter、寫 helper、`e2eLib.mjs`、啟動後掛路由（`onBrowserCreated`） | §3 | `contract-adapters-and-helpers.md`（契約全文 `e2e-setup-contract.md`） |
 | 文字輸入漏字、cell editor、controlled input | §4.2 | `text-input-patterns.md` |
 | `locator.click` 逾時、自訂圓鈕／樹狀勾選框、`[style*=` 選擇器、鍵盤測試（Tab 後按 Esc／Enter）、從頁首重新 Tab | §4.3 | `selector-pitfalls.md` |
-| `waitForTimeout`、`networkidle`、改偵測、`Execution context was destroyed`、虛擬捲動、過場遮罩 | §4.4 | `waits-and-sync.md` |
+| `waitForTimeout`、`networkidle`、改偵測、`Execution context was destroyed`、虛擬捲動、過場遮罩、以座標（`page.mouse.click`）或依位置挑選點擊目標、以 `if` 包住某步 | §4.4 | `waits-and-sync.md` |
 | `elementFromPoint` 判圓角內外；以幾何常數推算命中範圍（洞、熱區） | §5 | `hit-test-rounded-corners.md` |
 | 紅框之對象與幾何（被蓋住、捲入、壓字、壓鄰項、貼邊、兼任圖）、量測 helper、紅框合成 | §7.1～§7.4、§8.3 | `red-box-rules.md`（完整版 `baseline-as-manual.md`） |
 | 產品缺陷畫面、`createKnownDefect`、pending | §7.5 | `known-defect-protocol.md` |
@@ -34,7 +34,7 @@ description: |
 | 比對失敗、`./testPending/`、`E2E_COLLECT`、`[baseline-headroom]`、重產、`--names`、`--write-mode`、孤兒、改 helper／旗標／假時鐘錨點、改預設外觀 | §7.7、§7.9 | `compare-and-regen.md`（真差異另讀 `pixel-mismatch-diagnosis.md`） |
 | 全量執行、收集趟、重產趟、`reviewPending.mjs` | §7.11 | `full-run-and-instances.md` |
 | 截圖不穩、flake、tooltip／toast 殘留、settle、SMIL、launch 旗標、驗證動畫、`fullPage` | §8.1、§8.4、§8.5、§11.2 | `capture-stability.md` |
-| 觸控長按、`Input.dispatchTouchEvent`、`synthesizeScrollGesture`、觸控捲動、真滑鼠停在頁面上再捲動而斷言無提示／無 hover、以 `hasTouch` 建環境或被測物以媒體查詢區分觸控 | §4.1 | `touch-and-scroll.md` |
+| 觸控長按、`Input.dispatchTouchEvent`、`synthesizeScrollGesture`、觸控捲動、真滑鼠停在頁面上再捲動而斷言無提示／無 hover、以 `hasTouch` 建環境或被測物以媒體查詢區分觸控、真滑鼠連續拖曳選取文字 | §4.1 | `touch-and-scroll.md` |
 | 執行期寫入之時間戳、「最近 N 天」計數、統計圖表、前端 `dayjs()`／`new Date()` | §8.2 | `fake-clock.md` |
 | 產製時間、耗時、即時數值、canvas／WebGL、遮罩、貼圖覆蓋 | §8.2 | `unfixable-values-masking.md` |
 | `reserveE2ePorts`、`cleanup()`、node 不退出、`restartBackend`、逐檔隔離、測試中介資料 | §9.1、§9.2 | `lifecycle-ports-isolation.md` |
@@ -172,7 +172,7 @@ description: |
 
 每步先偵測對象存在 / 就緒才進下一步（`waitUntilExist`；`fn` 跨 process 序列化不能 closure，傳值用 `arg`）。**`page.waitForFunction` 之判斷函數不可為 async**：Playwright 同步呼叫判斷函數，async 回傳之 Promise 為 truthy → 第一次即放行、不重試、逾時無效，條件不成立也照樣通過；判斷內須 await（如頁面內 fetch 後端再判斷）者改用 `waitUntilExist`——套件版偵測到 async 函數即改以逐次 `page.evaluate` 輪詢並 await 結果。audit：以 Grep 工具於 `test/` 搜 `waitForFunction\(async` 與 `waitUntilExist\(.*async`（顯示行號；無 Grep 工具時用 `git grep -nE`），逐處確認走套件版。可單獨用 `waitForTimeout` 的僅：跨頁 redirect 前 buffer（舊頁殘留 DOM 會 false-positive，數值依專案校準）、editor mount 後 type 前 settle、截圖前 final settle（captureStable 已含）。
 
-- 其餘六項（固定等待以非同步來源判、導覽就緒不以 `networkidle` 當閘、偵測條件寫終態、規格時間照留、帶進視野走使用者動作、切頁後先等可互動）（最常犯：以秒數門檻盤點固定等待）。命中即讀 [references/waits-and-sync.md](references/waits-and-sync.md)。
+- 其餘七項（固定等待以非同步來源判、導覽就緒不以 `networkidle` 當閘、偵測條件寫終態、規格時間照留、帶進視野走使用者動作、切頁後先等可互動、點擊目標於點擊當下取且條件式步驟必檢）（最常犯：以秒數門檻盤點固定等待）。命中即讀 [references/waits-and-sync.md](references/waits-and-sync.md)。
 
 ### 4.5 setup 例外
 
@@ -358,7 +358,7 @@ timing flake 自己修，不包裝成「A 或 B」拋給使用者、不拿掉 pi
 - [ ] spec 已依 skill[role-coder-for-spec] §7 勾選（description 為手冊敘述、事實來源、可達性、廢止保留編號）；case 需要而 spec 沒寫或與實機不符之事實已回 spec 補或改，未在測試端各自發明
 - [ ] case 對照表：spec 每 bullet × 語系 → it() → baseline，gap 已分類
 - [ ] 6 步 user path 在每個新 case 註解；抹平步驟標「未走 UI」；按鈕 covered/uncovered 已輸出
-- [ ] act 無 L4–L6；assert 每條對應 spec；動作鏈步數 ≥ spec；彈窗內元素以最上層彈窗為範圍
+- [ ] act 無 L4–L6；assert 每條對應 spec；動作鏈步數 ≥ spec；彈窗內元素以最上層彈窗為範圍；條件式步驟無默默略過
 - [ ] 每 case fresh browser + DB 重置；所有語系皆跑；regen 端與比對端呼叫同一案例函數（runBaselineCase），產製端寫檔前語意斷言與不變式皆過
 - [ ] 每步兩張依 §7.1 粒度（一個操作一步、兼任圖只框下一步之目標、共通進場路徑一案記錄）；spec 以「非決定性」為由不拍者已改以假時鐘／遮罩處理
 - [ ] 核心契約無缺口，條件式 adapter 已標適用/不適用；啟動只在 wrapper 且經 `w-playwright`（無直接引用 `playwright`／`playwright-core`、無 `chromium.launch`）；瀏覽器取得掛在 `before`（時限取下載預算、取不到即失敗），案內 `autoInstall: false`（contract C1）；紅框後合成；cleanup 兩來源；setup 與 runner 在 test/tools/；基準埠 ≥ 8000 且不隨機，經 `reserveE2ePorts` 自動換埠，已實跑占用基準埠；下殺只動本實例
