@@ -23,7 +23,11 @@
 
 ## update-pks 內附腳本(R10)
 
-`skills/update-pks/scripts/`:`snapshot.mjs`(安裝前快照自有套件版本)、`check-imports.mjs`(6a 匯入檢查)、`compare-closure.mjs`(6b 版本閉包比對,含自 lockfile 重建安裝前版本;`--graph-entry`／`--alias`／`--max-files` 自專案進入點展開載入圖,未解析項逐項列出、不靜默略過)、`old-set-hook.mjs`(以 `module.registerHooks` 令驅動腳本載入舊版閉包,首次解析時於 stderr 印版本與 package.json 路徑)、`diff-outputs.mjs`(兩份 JSONL 輸出之兩段式比對:先正規化雜湊、僅對不同鍵逐欄,標出僅浮點雜訊之差)、`_lib.mjs`(共用)、`self-test.mjs`(自驗)。`SKILL.md` 之步驟 2、5、6、6a、6b 指向腳本;6b 之載入圖(`--graph-entry`)全文在 `references/load-graph.md`,6b-g 之 `old-set-hook`、`diff-outputs` 操作細則在 `references/old-set-and-diff.md`,6b-b 至 6b-f 在 `references/post-update-checks.md`,步驟 5、6a、6b 之典型錯誤形狀在 `references/failure-shapes.md`,核心只留觸發、一句原則與指向(`SKILL.md` 約 12,900 code point;6b-g 之其餘判準仍在核心)。自驗:`node skills/update-pks/scripts/self-test.mjs`,末行 `RESULT cases=138 fail=0`(本機無 git 時略過版控案例)。閉包比對(`--old-dir`)併用 `--graph-entry` 時,入口含載入圖內到達之該套件檔,及深層匯入而舊版有、新版已無之檔(列為「移除」);深層匯入而新版仍有檔、`exports` 不匯出該子路徑者,列於「無法對應檔案之深層匯入」。已知缺口:閉包比對只比頂層副本(巢狀副本不併入);`exports` 有匯出而目標檔不存在者只見於載入圖之「未解析」;載入圖尚未處理 `imports`(`#` 子路徑)、打包器之條件別名、`require.context` 之展開,遇之列為未解析。
+`skills/update-pks/scripts/`:`snapshot.mjs`(安裝前快照自有套件版本)、`check-imports.mjs`(6a 匯入檢查)、`compare-closure.mjs`(6b 版本閉包比對,含自 lockfile 重建安裝前版本;`--graph-entry`／`--alias`／`--max-files` 自專案進入點展開載入圖,未解析項逐項列出、不靜默略過)、`old-set-hook.mjs`(以 `module.registerHooks` 令驅動腳本載入舊版閉包,首次解析時於 stderr 印版本與 package.json 路徑)、`diff-outputs.mjs`(兩份 JSONL 輸出之兩段式比對:先正規化雜湊、僅對不同鍵逐欄,標出僅浮點雜訊之差)、`_lib.mjs`(共用)、`self-test.mjs`(自驗)。`SKILL.md` 之步驟 2、5、6、6a、6b 指向腳本;6b 之載入圖(`--graph-entry`)全文在 `references/load-graph.md`,6b-g 之 `old-set-hook`、`diff-outputs` 操作細則在 `references/old-set-and-diff.md`,6b-b 至 6b-f 在 `references/post-update-checks.md`,步驟 5、6a、6b 之典型錯誤形狀在 `references/failure-shapes.md`,核心只留觸發、一句原則與指向(`SKILL.md` 約 13,200 code point;6b-g 之其餘判準仍在核心)。自驗:`node skills/update-pks/scripts/self-test.mjs`,末行 `RESULT cases=138 fail=0`(本機無 git 時略過版控案例)。閉包比對(`--old-dir`)併用 `--graph-entry` 時,入口含載入圖內到達之該套件檔,及深層匯入而舊版有、新版已無之檔(列為「移除」);深層匯入而新版仍有檔、`exports` 不匯出該子路徑者,列於「無法對應檔案之深層匯入」。已知缺口:閉包比對只比頂層副本(巢狀副本不併入);`exports` 有匯出而目標檔不存在者只見於載入圖之「未解析」;載入圖尚未處理 `imports`(`#` 子路徑)、打包器之條件別名、`require.context` 之展開,遇之列為未解析。
+
+## update-pks 步驟 6 之安裝腳本處置(Gitea #361)
+
+全文在 `references/install-scripts.md`,核心步驟 6 只留觸發(`npm warn install-scripts`)、一句原則與指向,步驟 7 有對應回報列。載入前先依 `package.json` 判定進入點:有進入點者實際載入(作法同 6a);無進入點、命令列進入點或進入點即安裝腳本者不載入,只確認檔案存在並判定產物;被重裝而產物未更新者與載入失敗者同列使用端裁示。本步驟沒有內附腳本執行,屬文字流程。步驟 6 之 `npm i` 失敗字樣為 `npm error`(舊版 `npm ERR!`)。
 
 ## 全域設定稿件(R6)
 
@@ -53,8 +57,9 @@
 - validate `references/對拍工具.md` §5 第 11 點(壓縮器重排短名)與 `references/序列化與寫入確認軸.md` 之未確認寫入典型形狀、test 之 CRLF／LF 並存工作樹與「停留置於終止步驟之後致偶發紅」,僅使用端回報,本庫未重現(本機無壓縮器與資料庫)。
 - R12 盤點而未重整(只命中「可以更精簡」):e2e 有 19 份參考檔之檔頭或實測段記有日期(多為「自 SKILL.md 移出」之日),與「日期事件集中於歷程檔」之原則不一;ui §4 觸發段以「第 N 條另於…觸發」逐條累加,第 7～12 條之另加觸發只在 §0 表;ui 第 14、15 條內含實測數字,未移入 references。
 - ui 第 16 條之同步發出只核實 wsemi `domDetect` 之 `sync`(技能根所裝版本之原始碼);以其為底之元件庫尺寸指令是否轉傳此選項,技能根未裝該元件庫,未核(條文要求使用端先讀該元件之原始碼)。e2e touch-and-scroll 第 6 點之「慣性捲動」成因為提出端所述,本機 headless shell 看不到放開後之捲動量。
+- update-pks 依 R12 盤點而未重整(只命中「可以更精簡」):frontmatter `description` 偏長且「所列之」指代在該欄內無清單;首段、注意事項之沿革與日期;6a〈為何不放命令列引數〉之歷史敘述;6a 之判準與腳本印出之用法重複(內容一致);閉包併用載入圖之內容見於核心、`references/load-graph.md` 與腳本用法三處(內容一致);腳本末行格式之省略;`references/load-graph.md` 檔頭之位置式指向「第 2 條」;6b-g 未連到 `diff-outputs.mjs` 之檔;`_lib.mjs` 與 `self-test.mjs` 檔頭註解未列 `diff-outputs.mjs`;`references/old-set-and-diff.md` 長句。
 - command-windows `references/event-log.md` 其餘條目仍是 Windows 10 之實測;轉碼改 node 與 `grep -a`(成因為 `wevtutil` 輸出內含 NUL 位元組,非中文字元)已於 Windows 11 重量並註明。
 
 ## 最近一次驗證
 
-`check-skills` errors=0 warnings=0(42 技能、220 份 .md);`count-core` over=0(refsOver=4,皆為既有之 e2e 大參考檔);`verify-move`(ui、e2e 兩技能,附註記檔)missing=0 stale=0 refs=0;四支工具測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案)皆 fail=0。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。
+`check-skills` errors=0 warnings=0(42 技能、221 份 .md);`count-core` over=0(refsOver=4,皆為既有之 e2e 大參考檔);`verify-move`(update-pks,附註記檔)missing=0 stale=0 refs=0;四支工具測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案)與 update-pks 自驗(138 案)皆 fail=0。ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。
