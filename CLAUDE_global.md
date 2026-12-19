@@ -106,7 +106,7 @@
 |---|---|---|
 | 建立檔案(含 `./tmp/` 暫存腳本) | `cat > f << 'EOF'`,`echo ... > f`,`printf ... > f` | **Write 工具** |
 | 讀取檔案內容 | `cat f`,`head -n f`,`tail -n f`,`sed -n 'a,bp' f` | **Read 工具**(可帶 offset/limit);讀圖前先以 `file <圖檔>` 確認是合法圖片(如 `PNG image data`)——工具之 JSON 包裝、存成 `.png` 之錯誤頁讀進來會使 session 永久壞掉 |
-| 修改檔案局部 | `sed -i`,`awk` 覆寫 | **Edit 工具** |
+| 修改檔案局部 | `sed -i`,`awk` 覆寫,行內 `node -e`/`python -c` 寫檔 | **Edit 工具** |
 | 找檔名 / 搜內容 | `find`,`ls -R`,`grep -r` | **Glob / Grep 工具**(§8.2) |
 
   shell 寫檔多一層引號與跳脫(中文,`$`,反引號,`!`;heredoc 另有 `<<'EOF'` 與 `<<EOF` 之展開差異),錯了是**靜默寫出壞內容**.**例外**:確實需要接管線做流式處理(`node x.mjs | grep -c pattern`,`wc -l < f`)才用 shell;**產出檔案一律 Write**,不因[只是暫存腳本]而放寬.

@@ -2,7 +2,7 @@
 name: role-handler-for-command-windows
 description: |
   Windows 上執行指令、組路徑、管理程序與大量檔案之規範:PowerShell 5.1 雷區與 .bat 之 Big5;路徑與檔案 I/O;取 PID、殺程序與事後回驗;起 Chromium 與 Chrome 孤兒回收;robocopy 刪除與部署、目錄連結先拆再刪、離開碼判讀;以 node 起子行程(windowsHide、啟動失敗、環境變數不繼承);鎖檔之 EPERM／EBUSY;量目錄大小;不用 PowerShell 查事件記錄(wevtutil 之時區與編碼陷阱).
-  觸發條件:查 Windows 事件記錄(當機、藍屏、異常關機、服務或驅動錯誤之原因);Windows 上殺程序、取 PID 或查行程之命令列與父行程;量目錄之總大小或檔案數(數萬檔以上,或 du 逾時);刪除或複製數萬以上檔案、刪除可能含目錄連結之目錄(含清 ./tmp)、以 robocopy 部署或覆蓋目錄、判讀離開碼;以 node 起 Chromium(含一次性之截圖、繪圖、自檢)或清 chrome 殘留;撰寫或修改會以背景方式(detached、nohup、排程、常駐服務)執行且會再起子行程之腳本;node 之 spawn/exec 起外部程式失敗(spawn UNKNOWN、errno -4094);使用者說剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 EPERM／EBUSY;Git Bash 之 tar 報 Cannot connect to C:;寫 .bat;須用 PowerShell(Windows 內建為 5.1);組裝路徑而工作目錄含空格、中文或須在 git-bash 與原生程式之間傳遞;在 Git Bash 以 TZ 指定時區;建乾淨目錄安裝驗證(npm --prefix 之 init);測試中要使系統安裝之 Chrome／Edge 找不到——必先調用本技能,整篇入 context 逐項比對後才動工.
+  觸發條件:查 Windows 事件記錄(當機、藍屏、異常關機、服務或驅動錯誤之原因);Windows 上殺程序、取 PID 或查行程之命令列與父行程;量目錄之總大小或檔案數(數萬檔以上,或 du 逾時);刪除或複製數萬以上檔案、刪除可能含目錄連結之目錄(含清 ./tmp)、以 robocopy 部署或覆蓋目錄、判讀離開碼;以 node 起 Chromium(含一次性之截圖、繪圖、自檢)或清 chrome 殘留;撰寫或修改會以背景方式(detached、nohup、排程、常駐服務)執行且會再起子行程之腳本;node 之 spawn/exec 起外部程式失敗(spawn UNKNOWN、errno -4094);使用者說剛改過環境變數、或外部程式像沒讀到設定;長時間背景計算比預期慢;實作鎖檔或原子寫入而遇 EPERM／EBUSY;Git Bash 之 tar 報 Cannot connect to C:;寫 .bat;須用 PowerShell(Windows 內建為 5.1);組裝路徑而工作目錄含空格、中文或須在 git-bash 與原生程式之間傳遞;想以行內腳本(node -e、python -c)或批次程式改檔;在 Git Bash 以 TZ 指定時區;建乾淨目錄安裝驗證(npm --prefix 之 init);測試中要使系統安裝之 Chrome／Edge 找不到——必先調用本技能,整篇入 context 逐項比對後才動工.
 ---
 
 # role-handler-for-command-windows — Windows 之指令、路徑、程序與大量檔案操作
@@ -19,6 +19,7 @@ description: |
 | 在 Git Bash 以 `TZ` 指定時區跑程式或測試(多時區驗證);以 `cmd /c "set X=…&& …"` 帶環境變數(指令沒執行) | §2.3 |
 | 建乾淨目錄安裝驗證;想用 `npm --prefix <他夾> init` | §2.7 |
 | 測試比對 `readdirSync` 之列舉結果與排序後之期望(次序不同而假紅) | §2.8 |
+| 以 `node -e`、`python -c` 等行內腳本改檔;一次改多處,或依規則批次改檔 | §2(§2.9) |
 | 測試或探測中要使系統安裝之 Chrome／Edge 找不到 | §5 |
 | 實作原子寫入(暫存檔＋改名取代);原子寫入偶發 `EPERM`(`syscall: rename`) | §2.6 |
 | 殺程序、取 PID;查行程之命令列與父行程(判斷是誰起的);以 `nohup … &` 起工作後判斷是否存活;結束 node 起之子行程樹(樹狀收尾及其測試) | §3 |
@@ -91,6 +92,12 @@ Git Bash 下以 `grep` 判 CR 不可靠(2026-11-23 本庫實測,GNU grep 3.0;提
 ### 2.8 `fs.readdirSync` 之次序:NTFS 依不分大小寫之碼位序,不等於 `sort()`
 
 Windows(NTFS)上 `readdirSync`／`readdir` 回傳檔名之次序,等於各檔名 `toUpperCase()` 後之碼位序,不等於建立序,也不等於 `sort()`(本機實測,Node v24.22.1:建 `zeta`、`ADX_`、`ADXslope`、`b10`、`b2`、`Alpha`、`alpha2`、`甲`、`_x`、`a` 各一檔(副檔名皆 `.json`,下列省略),列舉得 `a`、`ADXslope`、`ADX_`、`Alpha`、`alpha2`、`b10`、`b2`、`zeta`、`_x`、`甲`,`sort()` 得 `ADX_`、`ADXslope`、`Alpha`、`_x`、`a`、…);他平台之次序未測、不保證.測試把列舉結果與 `sort()` 排好之期望做 `deepStrictEqual`,於檔名含大寫或底線時假紅.對策:兩側以同一比較函式排序後再比,或以集合比;產品行為若須有固定次序,在程式內明確排序,不靠列舉次序.**典型錯誤形狀**:夾具檔名全為小寫字母時全綠,換入含大寫與底線之檔名即紅,被誤判為產品缺陷.
+
+### 2.9 改檔:不在指令列上以行內腳本寫檔
+
+- **不以 `node -e`、`python -c` 寫檔或改檔**(全域設定 §8.1):要改多處者逐處以 Edit 改(或 `replace_all`);大量或依規則、確實要以程式改者,把腳本以 Write 寫成 `./tmp/` 下之 `.mjs` 再執行(使用者看得到腳本內容),用完刪除.讀取與統計之流式處理(`node x.mjs | grep -c`)照舊可用.
+- **why**:行內腳本之字串須過 shell 與腳本語言兩層引號;bash 雙引號內之 `$` 與反引號先被 shell 展開(本庫實測:`$$` 成行程號、`$1` 與未設之變數成空字串、反引號內容當指令執行),離開碼仍為 0;替換之樣式沒配中也不報錯;改動亦不經 Edit 之差異呈現與檔案狀態追蹤.
+- **典型錯誤形狀**:為一次改多處而以 `node -e "fs.writeFileSync(f, fs.readFileSync(f,'utf8').replace(/…/g,'…'))"` 改專案文件,使用者只看到一行 Bash、看不到差異.
 
 ## 3. Windows / Git Bash 下 `taskkill` 與取 PID
 
@@ -389,6 +396,7 @@ let dirSize = (src, dst = './tmp/__null__') => new Promise((resolve, reject) => 
 - [ ] 長時間背景計算比預期慢者:已依序查該程式之節流紀錄、各邏輯處理器之負載(非整機讀數)、整機負載之來源(§7.4);節流暫停者未動非自己起之行程、未調高資源上限、未以暫停期間之速率外推完成時刻;估時之試跑與長跑同工作者數、同行程形態;是否解除節能排程由專案決定,採用者已記於專案文件
 - [ ] 使用者剛改過環境變數、或外部程式像沒讀到設定時,已比對 `process.env` 與登錄檔(§7.3),並於 `env` 補值且註明理由、或請使用者重開宿主程式,回報中寫明採何者
 - [ ] 交給原生程式或 node 之路徑皆為帶磁碟機代號之形式,寫入前已印絕對路徑(§2)
+- [ ] 改檔未以 `node -e`／`python -c` 等行內腳本寫檔;多處以 Edit 改;須以程式改者,腳本以 Write 落於 `./tmp/` 再執行、用完刪除(§2.9)
 - [ ] Git Bash 之 `tar`:`-f` 之檔名帶磁碟機代號者已加 `--force-local`,或改 POSIX(`/c/…`)／相對路徑;`-C` 之路徑(含 node 以 `path.join` 組出者)為 `/` 分隔或已加 `--no-unquote`(§2.3)
 - [ ] 判斷檔案換行用 `git ls-files --eol`、node 或 `file`,未用 grep 判 CR(§2.5)
 - [ ] 指定時區者:經 node 子行程之 `env.TZ` 傳入並斷言偏移,未靠 Git Bash 之 `TZ=<區>/<城>`(§2.3)
