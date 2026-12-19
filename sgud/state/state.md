@@ -20,11 +20,15 @@
 
 ## update-pks 內附腳本(R10)
 
-`skills/update-pks/scripts/`:`snapshot.mjs`(安裝前快照自有套件版本)、`check-imports.mjs`(6a 匯入檢查)、`compare-closure.mjs`(6b 版本閉包比對,含自 lockfile 重建安裝前版本;`--graph-entry`／`--alias`／`--max-files` 自專案進入點展開載入圖,未解析項逐項列出、不靜默略過)、`old-set-hook.mjs`(以 `module.registerHooks` 令驅動腳本載入舊版閉包,首次解析時於 stderr 印版本與 package.json 路徑)、`diff-outputs.mjs`(兩份 JSONL 輸出之兩段式比對:先正規化雜湊、僅對不同鍵逐欄,標出僅浮點雜訊之差)、`_lib.mjs`(共用)、`self-test.mjs`(自驗)。`SKILL.md` 之步驟 2、5、6、6a、6b 指向腳本;6b 之載入圖(`--graph-entry`)全文在 `references/load-graph.md`,6b-g 之 `old-set-hook`、`diff-outputs` 操作細則在 `references/old-set-and-diff.md`,6b-b 至 6b-f 在 `references/post-update-checks.md`,步驟 5、6a、6b 之典型錯誤形狀在 `references/failure-shapes.md`,核心只留觸發、一句原則與指向(`SKILL.md` 約 12,900 code point;6b-g 之其餘判準仍在核心)。自驗:`node skills/update-pks/scripts/self-test.mjs`,末行 `RESULT cases=128 fail=0`(本機無 git 時略過版控案例)。載入圖尚未處理 `imports`(`#` 子路徑)、打包器之條件別名、`require.context` 之展開,遇之列為未解析。
+`skills/update-pks/scripts/`:`snapshot.mjs`(安裝前快照自有套件版本)、`check-imports.mjs`(6a 匯入檢查)、`compare-closure.mjs`(6b 版本閉包比對,含自 lockfile 重建安裝前版本;`--graph-entry`／`--alias`／`--max-files` 自專案進入點展開載入圖,未解析項逐項列出、不靜默略過)、`old-set-hook.mjs`(以 `module.registerHooks` 令驅動腳本載入舊版閉包,首次解析時於 stderr 印版本與 package.json 路徑)、`diff-outputs.mjs`(兩份 JSONL 輸出之兩段式比對:先正規化雜湊、僅對不同鍵逐欄,標出僅浮點雜訊之差)、`_lib.mjs`(共用)、`self-test.mjs`(自驗)。`SKILL.md` 之步驟 2、5、6、6a、6b 指向腳本;6b 之載入圖(`--graph-entry`)全文在 `references/load-graph.md`,6b-g 之 `old-set-hook`、`diff-outputs` 操作細則在 `references/old-set-and-diff.md`,6b-b 至 6b-f 在 `references/post-update-checks.md`,步驟 5、6a、6b 之典型錯誤形狀在 `references/failure-shapes.md`,核心只留觸發、一句原則與指向(`SKILL.md` 約 12,900 code point;6b-g 之其餘判準仍在核心)。自驗:`node skills/update-pks/scripts/self-test.mjs`,末行 `RESULT cases=138 fail=0`(本機無 git 時略過版控案例)。閉包比對(`--old-dir`)併用 `--graph-entry` 時,入口含載入圖內到達之該套件檔,及深層匯入而舊版有、新版已無之檔(列為「移除」);深層匯入而新版仍有檔、`exports` 不匯出該子路徑者,列於「無法對應檔案之深層匯入」。已知缺口:閉包比對只比頂層副本(巢狀副本不併入);`exports` 有匯出而目標檔不存在者只見於載入圖之「未解析」;載入圖尚未處理 `imports`(`#` 子路徑)、打包器之條件別名、`require.context` 之展開,遇之列為未解析。
 
 ## 全域設定稿件(R6)
 
 `CLAUDE_global.md` 上限 200 行且小於 25,600 位元組;現為 200 行、25,258 位元組。新增項以技能承載,全域設定只可於原行內加字。
+
+## role-handler-for-ai-event 內附腳本
+
+`skills/role-handler-for-ai-event/scripts/`:`watch-gitea-issue.mjs`(盯 Gitea issue 並發事件至本機事件中樞;stdout 於起動時印一行 `START`〔issue、對象、pid、間隔、到期時刻、已通知之留言數〕,因已關閉或到期而結束時印一行 `EXIT`,不含網址與權杖)、`self-test.mjs`(自驗:假 Gitea＋隔離之測試中樞,斷言埠不是正式中樞之預設埠、事件根不在家目錄之 `.w-manage-ai` 下)。自驗:`node skills/role-handler-for-ai-event/scripts/self-test.mjs`,末行 `RESULT cases=12 fail=0`。`SKILL.md` §3 之中樞更新規則:只有中樞之行為或訊息協定有改動才重啟中樞;中樞重啟後,在跑之接收端自行重連收件。
 
 ## 本庫工具(`tools/`)
 
@@ -48,4 +52,4 @@
 
 ## 最近一次驗證
 
-`check-skills` errors=0 warnings=0(41 技能、218 份 .md);`count-core` over=0(refsOver=4,皆為既有之 e2e 大參考檔);五支測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案、update-pks 自驗 128 案)皆 fail=0;test、validate、command-windows、schedule-session、update-pks、sgud 技能對 HEAD 之 `verify-move --refs` 皆 missing=0 stale=0 refs=0(改動之原行皆附註記,依序 16、2、1、1、2、0 行),e2e 無改動。公開庫守門 CLEAN。
+`check-skills` errors=0 warnings=0(42 技能、219 份 .md);`count-core` over=0(refsOver=4,皆為既有之 e2e 大參考檔);六支測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案、update-pks 自驗 138 案、ai-event 監看程式自驗 12 案)皆 fail=0;公開庫守門 CLEAN。

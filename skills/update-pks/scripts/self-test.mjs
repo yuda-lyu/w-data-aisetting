@@ -488,6 +488,87 @@ let main = () => {
     ok('H13 反例: --alias 格式錯誤 -> 離開碼 2', r.status === 2, `${r.status}`)
     r = run('compare-closure.mjs', [...hBase, '--graph-entry', 'src/main.mjs', '--max-files', '0'])
     ok('H14 反例: --max-files 非正整數 -> 離開碼 2', r.status === 2, `${r.status}`)
+    //閉包比對(--old-dir)與載入圖併用: wsemi 之 src/deep.mjs 只經他自有套件(w-mid)之深層匯入到達, 不在 wsemi 進入點、專案深層匯入之內
+    //src/unused.mjs 未被載入, 不得併入; src/deep.mjs 匯入之巢狀 node_modules 內套件(knest)在載入圖內, 亦不得併入
+    //w-gone 深層匯入三者: src/gone.mjs(舊版有、新版無)、src/noext(不帶副檔名; 舊版 src/noext.mjs 另相對匯入 noext-dep.mjs, 兩檔新版皆無)、src/never.mjs(新舊皆無)
+    //w-nest 用自身之巢狀 wsemi, 其深層匯入 src/nest.mjs 只有頂層舊版有
+    wj('h2/package.json', { name: 'h2', type: 'module', dependencies: { 'w-mid': '^1.0.0', 'w-gone': '^1.0.0', 'w-nest': '^1.0.0', wsemi: '^2.0.0' } })
+    pkg('h2', 'wsemi', { name: 'wsemi', version: '2.0.0', type: 'module', main: 'index.mjs' }, {
+        'index.mjs': 'export let fn = 2\n',
+        'src/deep.mjs': "import k from 'knest'\nexport let deep = 2 + k\n",
+        'src/unused.mjs': 'export let u = 2\n',
+    })
+    pkg('h2', 'wsemi/node_modules/knest', { name: 'knest', version: '1.0.0', type: 'module', main: 'index.mjs' }, { 'index.mjs': 'export default 0\n' })
+    pkg('h2', 'w-mid', { name: 'w-mid', version: '1.0.0', type: 'module', main: 'index.mjs', dependencies: { wsemi: '^2.0.0' } }, { 'index.mjs': "import { deep } from 'wsemi/src/deep.mjs'\nexport default deep\n" })
+    pkg('h2', 'w-gone', { name: 'w-gone', version: '1.0.0', type: 'module', main: 'index.mjs', dependencies: { wsemi: '^2.0.0' } }, { 'index.mjs': "import { gone } from 'wsemi/src/gone.mjs'\nimport 'wsemi/src/never.mjs'\nimport 'wsemi/src/noext'\nexport default gone\n" })
+    pkg('h2', 'w-nest', { name: 'w-nest', version: '1.0.0', type: 'module', main: 'index.mjs', dependencies: { wsemi: '^1.0.0' } }, { 'index.mjs': "import 'wsemi/src/nest.mjs'\nexport default 1\n" })
+    pkg('h2', 'w-nest/node_modules/wsemi', { name: 'wsemi', version: '1.5.0', type: 'module', main: 'index.mjs' }, { 'index.mjs': 'export let fn = 1\n' })
+    w('h2/src/nest.mjs', "import n from 'w-nest'\nexport default n\n")
+    w('h2/src/main.mjs', "import m from 'w-mid'\nimport { fn } from 'wsemi'\nexport default [m, fn]\n")
+    w('h2/src/dyn.mjs', "import m from 'w-mid'\nlet n = 'x'\nlet z = await import(n)\nexport default [m, z]\n")
+    w('h2/src/gone.mjs', "import g from 'w-gone'\nexport default g\n")
+    wj('h2old/package/package.json', { name: 'wsemi', version: '1.0.0', type: 'module', main: 'index.mjs' })
+    w('h2old/package/index.mjs', 'export let fn = 2\n')
+    w('h2old/package/src/deep.mjs', 'export let deep = 1\n')
+    w('h2old/package/src/unused.mjs', 'export let u = 1\n')
+    w('h2old/package/src/gone.mjs', 'export let gone = 1\n')
+    w('h2old/package/src/noext.mjs', "import './noext-dep.mjs'\nexport let n = 1\n")
+    w('h2old/package/src/noext-dep.mjs', 'export let d = 1\n')
+    w('h2old/package/src/nest.mjs', 'export let t = 1\n')
+    wj('out/snap-h2.json', { installed: true, ownInstalled: { 'node_modules/wsemi': '1.0.0', 'node_modules/w-mid': '1.0.0', 'node_modules/w-gone': '1.0.0', 'node_modules/w-nest': '1.0.0' }, topLevel: {} })
+    let h2Base = ['--before', P('out/snap-h2.json'), '--root', P('h2'), '--old-dir', P('h2old'), '--pkg', 'wsemi']
+    let closureOut = (name, extra) => {
+        let rr = run('compare-closure.mjs', [...h2Base, ...extra, '--out', P(`out/${name}.json`)])
+        let cd = rr.status === 0 ? rj(`out/${name}.json`).closureDiff : { entries: [], files: {} }
+        return { out: rr.out, cd, keys: Object.keys(cd.files) }
+    }
+    let h15 = closureOut('cmp-h15', [])
+    ok('H15 對照(不給 --graph-entry): 閉包入口只有進入點, 經他套件深層匯入之 src/deep.mjs 不在比對內, 入口列之文字不變',
+        sortedEq(h15.cd.entries, ['index.mjs']) && sortedEq(h15.keys, ['index.mjs']) && /入口 1 個: index\.mjs/.test(h15.out) && !/自載入圖併入/.test(h15.out), h15.out)
+    let h16 = closureOut('cmp-h16', ['--graph-entry', 'src/main.mjs'])
+    ok('H16 偵測到: 給 --graph-entry 時, 載入圖到達之 src/deep.mjs 併入入口並判為有程式改動; 未載入之 src/unused.mjs 與巢狀 node_modules 內之檔不併入',
+        sortedEq(h16.cd.entries, ['index.mjs', 'src/deep.mjs']) && sortedEq(h16.keys, ['index.mjs', 'src/deep.mjs']) && h16.cd.files['src/deep.mjs'].status === 'code-changed'
+        && /CLOSURE-DIFF same=1 comment-only=0 code-changed=1 added=0 removed=0/.test(h16.out), h16.out)
+    let h17 = closureOut('cmp-h17', ['--graph-entry', 'src/dyn.mjs'])
+    ok('H17 入口列寫明自載入圖併入之數; 載入圖有未解析時附「入口可能不全」(且仍併入已到達者), 無未解析者不附',
+        /入口 2 個\(其中自載入圖併入 1 個\): /.test(h16.out) && /入口 2 個\(其中自載入圖併入 1 個,載入圖有未解析或截斷,入口可能不全\): /.test(h17.out) && /code-changed=1 /.test(h17.out), h17.out)
+    let h18 = closureOut('cmp-h18', ['--graph-entry', 'src/main.mjs', '--entry', 'src/deep'])
+    ok('H18 去重依實際檔: 既有入口之寫法不帶副檔名(--entry src/deep)時, 載入圖到達之同一檔不重複併入、不重複計數',
+        sortedEq(h18.cd.entries, ['index.mjs', 'src/deep']) && /入口 2 個\(其中自載入圖併入 0 個\): /.test(h18.out) && /code-changed=1 /.test(h18.out), h18.out)
+    let h19 = closureOut('cmp-h19', ['--graph-entry', 'src/gone.mjs'])
+    let removed = (h, rel) => !!h.cd.files[rel] && h.cd.files[rel].status === 'removed'
+    ok('H19 偵測到: 他套件深層匯入而新版已移除之檔併入入口並列為「移除」, 入口列另計併入數, 仍列於未解析',
+        removed(h19, 'src/gone.mjs') && /入口 3 個\(其中自載入圖併入 0 個、併入新版已無之深層匯入 2 個,載入圖有未解析或截斷,入口可能不全\): /.test(h19.out)
+        && /移除 \(3\):/.test(h19.out) && /removed=3\b/.test(h19.out) && /未解析\[bare\] wsemi\/src\/gone\.mjs/.test(h19.out), h19.out)
+    ok('H20 併入者作入口展開舊版之相對 import: 不帶副檔名之深層匯入以舊版實際檔列入口, 其相依之已移除檔一併列為「移除」',
+        sortedEq(h19.cd.entries, ['index.mjs', 'src/gone.mjs', 'src/noext.mjs']) && removed(h19, 'src/noext.mjs') && removed(h19, 'src/noext-dep.mjs'), h19.out)
+    let h21 = closureOut('cmp-h21', ['--graph-entry', 'src/nest.mjs'])
+    ok('H21 對照: 舊版亦無之深層匯入只列未解析; 指向巢狀副本者不併入(即使頂層舊版有同名檔)',
+        !h19.cd.files['src/never.mjs'] && !h19.cd.entries.includes('src/never.mjs') && /未解析\[bare\] wsemi\/src\/never\.mjs/.test(h19.out)
+        && sortedEq(h21.cd.entries, ['index.mjs']) && sortedEq(h21.keys, ['index.mjs']) && /未解析\[bare\] wsemi\/src\/nest\.mjs/.test(h21.out) && !/併入新版已無/.test(h21.out), h21.out)
+    let h22 = closureOut('cmp-h22', ['--graph-entry', 'src/gone.mjs', '--entry', 'src/gone'])
+    ok('H22 去重: 已由 --entry(不帶副檔名)列入之已移除檔不重複併入、不重複計數',
+        sortedEq(h22.cd.entries, ['index.mjs', 'src/gone', 'src/noext.mjs']) && removed(h22, 'src/gone.mjs') && /併入新版已無之深層匯入 1 個/.test(h22.out), h22.out)
+    //新版加 exports 而不匯出子路徑: 檔已不存在者列「移除」; 檔仍在者非移除, 列「無法對應檔案之深層匯入」
+    //w-use 深層匯入: drop(舊有新無)、kept(新舊皆有)、added(僅新版有)、both(專案亦匯入)、never(新舊皆無)、moved(exports 有匯出而目標檔不存在)
+    wj('h3/package.json', { name: 'h3', type: 'module', dependencies: { 'w-use': '^1.0.0', wsemi: '^2.0.0' } })
+    pkg('h3', 'wsemi', { name: 'wsemi', version: '2.0.0', type: 'module', exports: { '.': './index.mjs', './src/moved.mjs': './dist/moved.mjs' } }, { 'index.mjs': 'export let fn = 2\n', 'src/kept.mjs': 'export let k = 2\n', 'src/added.mjs': 'export let a = 2\n', 'src/both.mjs': 'export let b = 2\n', 'src/moved.mjs': 'export let m = 2\n' })
+    pkg('h3', 'w-use', { name: 'w-use', version: '1.0.0', type: 'module', main: 'index.mjs', dependencies: { wsemi: '^2.0.0' } }, { 'index.mjs': "import 'wsemi/src/drop.mjs'\nimport 'wsemi/src/kept.mjs'\nimport 'wsemi/src/added.mjs'\nimport 'wsemi/src/both.mjs'\nimport 'wsemi/src/never.mjs'\nimport 'wsemi/src/moved.mjs'\nexport default 1\n" })
+    w('h3/src/main.mjs', "import u from 'w-use'\nimport 'wsemi/src/both.mjs'\nexport default u\n")
+    w('h3old/package/src/both.mjs', 'export let b = 1\n')
+    w('h3old/package/src/moved.mjs', 'export let m = 1\n')
+    wj('h3old/package/package.json', { name: 'wsemi', version: '1.0.0', type: 'module', main: 'index.mjs' })
+    w('h3old/package/index.mjs', 'export let fn = 2\n')
+    w('h3old/package/src/drop.mjs', 'export let d = 1\n')
+    w('h3old/package/src/kept.mjs', 'export let k = 1\n')
+    wj('out/snap-h3.json', { installed: true, ownInstalled: { 'node_modules/wsemi': '1.0.0', 'node_modules/w-use': '1.0.0' }, topLevel: {} })
+    let h23r = run('compare-closure.mjs', ['--before', P('out/snap-h3.json'), '--root', P('h3'), '--old-dir', P('h3old'), '--pkg', 'wsemi', '--graph-entry', 'src/main.mjs', '--out', P('out/cmp-h23.json')])
+    let h23 = { out: h23r.out, cd: h23r.status === 0 ? rj('out/cmp-h23.json').closureDiff : { entries: [], files: {} } }
+    ok('H23 新版 exports 不匯出子路徑: 檔已移除者列「移除」, 檔仍在者不列移除(仍列於未解析)',
+        removed(h23, 'src/drop.mjs') && !h23.cd.files['src/kept.mjs'] && /未解析\[bare\] wsemi\/src\/kept\.mjs/.test(h23.out) && /併入新版已無之深層匯入 1 個/.test(h23.out), h23.out)
+    ok('H24 他套件深層匯入之子路徑新版仍有檔而 exports 不匯出者, 列「無法對應檔案之深層匯入」(與專案之同類匯入併列、不重複); 已移除者、新舊皆無者、exports 有匯出而目標檔不存在者不列',
+        sortedEq(h23.cd.unresolvedDeep || [], ['wsemi/src/added.mjs', 'wsemi/src/both.mjs', 'wsemi/src/kept.mjs'])
+        && /無法對應檔案之深層匯入 \[[^\]]*wsemi\/src\/kept\.mjs/.test(h23.out), `${JSON.stringify(h23.cd.unresolvedDeep)} ${h23.out}`)
 
     //---- I. diff-outputs.mjs(新舊兩組輸出之兩階段比對; 以「只換一個套件」之混搭組驗鑑別力) ----
     //驅動腳本在使用端之樹外(其自己之樹有替身); 新版組、舊版組、混搭組皆經 old-set-hook,混搭組 = 只把 kround 換回舊版、kfmt 仍為新版

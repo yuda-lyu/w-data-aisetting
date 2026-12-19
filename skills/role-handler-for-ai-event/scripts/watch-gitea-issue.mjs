@@ -9,6 +9,8 @@
 //  gitea-received 第一則留言(對方已收件); gitea-comment 新留言; gitea-closed 已關閉(本程式結束);
 //  gitea-watch-expired 達 --max-hours 仍未關閉(本程式結束); gitea-watch-error 連續 3 次查詢失敗(之後照常續查)
 //離開碼: 0 已關閉或到期; 1 參數錯、找不到 issue、權杖無效; 中樞不可連時不結束, 記入 stderr 並於下一輪重送
+//stdout: 起動時一行 START(issue、對象、pid、間隔、到期時刻、已通知之留言數), 因已關閉或到期而結束時一行 EXIT(closed、expired); 不含網址與權杖
+//  以 detached 起時把 stdout、stderr 導向日誌檔, 首行之 START 供確認在跑(存亡以其 pid 判定)
 import fs from 'fs'
 import os from 'os'
 import crypto from 'crypto'
@@ -125,6 +127,7 @@ let tick = async () => {
 
 let nErr = 0
 let tEnd = Date.now() + maxHours * 3600 * 1000
+console.log(`${new Date().toISOString()} START issue=#${num} target=${target} pid=${process.pid} every-min=${everyMin} until=${new Date(tEnd).toISOString()} seen=${state.seen.length}`)
 for (;;) {
     let r = null
     try {
@@ -146,12 +149,14 @@ for (;;) {
     }
     if (r && r.closed) {
         if (await send(`gitea-${num}-closed`, 'gitea-closed', `#${num} 已關閉(留言 ${r.count} 則)`, { issue: Number(num), state: 'closed' })) {
+            console.log(`${new Date().toISOString()} EXIT issue=#${num} closed`)
             process.exit(0)
         }
     }
     let wait = everyMin * 60 * 1000
     if (Date.now() + wait >= tEnd) {
         await send(`gitea-${num}-expired-${Date.now()}`, 'gitea-watch-expired', `#${num} 監看 ${maxHours} 小時到期仍未關閉`, { issue: Number(num) })
+        console.log(`${new Date().toISOString()} EXIT issue=#${num} expired`)
         process.exit(0)
     }
     await new Promise((resolve) => setTimeout(resolve, wait))

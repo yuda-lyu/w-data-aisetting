@@ -100,3 +100,4 @@
 | `install-settings.mjs` | 各台同步時執行;預覽 `--dry` | 見其測試 |
 | 各測試 | `node tools/test-<工具>.mjs` | 末行 `RESULT cases=N fail=0` |
 | update-pks 自驗 | `node skills/update-pks/scripts/self-test.mjs` | 末行 `RESULT cases=N fail=0` |
+| ai-event 監看程式自驗 | `node skills/role-handler-for-ai-event/scripts/self-test.mjs` | 末行 `RESULT cases=N fail=0` |

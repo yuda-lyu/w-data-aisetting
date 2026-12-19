@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import {
     DEFAULT_EXCLUDES, parseArgs, usageExit, failExit, readJson, posix, isOwnName, nameOfPath, walkNodeModules, parseLock, lockOwn,
     cmpVer, resolveDepPath, scanProject, classifySpec, tokenize, entryOf, exportsTarget, looksBundled, resolveFileLike, closureOf, lineOf,
-    graphOf,
+    graphOf, nearestPackageDir,
 } from './_lib.mjs'
 
 let USAGE = `用法: node compare-closure.mjs (--before <snapshot.json> | --before-from-git <rev>) [--lock <lockfile 相對路徑,預設 package-lock.json>]
@@ -27,7 +27,8 @@ let USAGE = `用法: node compare-closure.mjs (--before <snapshot.json> | --befo
   輸出: 各變更路徑之 舊版 -> 新版(升版、降版、新增、移除); 進入點(exports 或 main; 路徑含 dist 或 .umd/.min 者標疑為打包檔); 使用端 = 專案原始檔(含套件深層匯入)
     與「依 node 相依解析,舊解析與新解析之版本不同」之其他已安裝套件(含共用其頂層副本者; 自有套件另標其進入點之相對 import 閉包是否匯入該相依,否者疑為內嵌,頂層副本之升版不及於它)。
   --old-dir 與 --pkg 併用時另做閉包比對: 舊版以 npm pack <套件>@<舊版> 取得並解開(本腳本不連網),--old-dir 為解開之資料夾(其下有 package/ 者自動進入);
-    入口 = 該套件之進入點 + 專案對該套件之深層匯入 + --entry; 展開相對 import 之遞移封閉集,各檔分 相同 / 只改註解與空白 / 有程式改動 / 新增 / 移除,並列裸匯入(對外相依)之增減。只逐檔判讀「有程式改動」者。
+    入口 = 該套件之進入點 + 專案對該套件之深層匯入 + --entry(另給 --graph-entry 時,再加載入圖內到達之該套件檔,含經其他套件深層匯入者,及載入圖內解不到、舊版有而新版已無之深層匯入,後者列為「移除」); 展開相對 import 之遞移封閉集,各檔分 相同 / 只改註解與空白 / 有程式改動 / 新增 / 移除,並列裸匯入(對外相依)之增減。只逐檔判讀「有程式改動」者。
+    限制: 只比頂層副本(巢狀副本不併入、不比對); 新版仍有檔而 exports 不匯出該子路徑者不列「移除」,列於「無法對應檔案之深層匯入」(他套件之匯入須給 --graph-entry 才看得到)。
   離開碼: 0 已比對(有無變更皆 0); 1 執行失敗(無法取得安裝前基準、找不到 node_modules 等); 2 參數錯誤(不認得之參數等)。
   不認得之參數(含 --help)只印本用法並以離開碼 2 結束,不做任何動作。`
 
@@ -386,6 +387,44 @@ let main = () => {
         for (let e of a.entry) {
             rels.add(e.replace(/^\.\//, ''))
         }
+        //給 --graph-entry 時, 載入圖內到達之該套件檔(含經其他套件深層匯入者; 不含其巢狀 node_modules)併入入口
+        //去重依實際檔: 既有入口之寫法可能不帶副檔名(main、深層匯入、--entry)
+        let graphAdded = 0
+        if (graph) {
+            let have = new Set([...rels].map((rel) => resolveFileLike(newBase, rel)).filter(Boolean).map(posix))
+            for (let f of graph.filesUnder(newBase)) {
+                let rel = posix(path.relative(newBase, f))
+                if (!rel.split('/').includes('node_modules') && !have.has(posix(f))) {
+                    rels.add(rel)
+                    graphAdded++
+                }
+            }
+        }
+        //他套件以套件名深層匯入而解不到者, 載入圖只記為未解析; 指向本頂層副本者分兩類:
+        //新版仍有檔而 exports 不匯出該子路徑 → 列入「無法對應檔案之深層匯入」(同專案之同類匯入); 舊版有檔而新版已無 → 併入入口, 比對時列為「移除」
+        let goneAdded = 0
+        if (graph) {
+            let have = new Set([...rels].map((rel) => resolveFileLike(oldBase, rel)).filter(Boolean).map(posix))
+            for (let u of graph.g.unresolved) {
+                if (u.kind !== 'bare' || !u.spec.startsWith(`${a.pkg}/`) || nearestPackageDir(path.dirname(u.from), a.pkg) !== newBase) {
+                    continue
+                }
+                let sub = u.spec.slice(a.pkg.length + 1)
+                let t = exportsTarget(oldPkg, sub)
+                let f = t ? resolveFileLike(oldBase, t) : null
+                let rel = f ? posix(path.relative(oldBase, f)) : null
+                if (exportsTarget(top.pkg, sub) === null && resolveFileLike(newBase, rel ?? sub)) {
+                    if (!unresolvedDeep.includes(u.spec)) {
+                        unresolvedDeep.push(u.spec)
+                    }
+                }
+                else if (f && !have.has(posix(f)) && !resolveFileLike(newBase, rel)) {
+                    rels.add(rel)
+                    have.add(posix(f))
+                    goneAdded++
+                }
+            }
+        }
         let collect = (base) => {
             let m = new Map()
             for (let rel of rels) {
@@ -460,7 +499,8 @@ let main = () => {
             cnt[v.status]++
         }
         closureDiff = { pkg: a.pkg, oldVersion: oldPkg.version || null, newVersion: top.pkg.version, entries: [...rels].sort(cmp), files, bareAdded, bareRemoved, unresolvedDeep, counts: cnt }
-        L(`CLOSURE-DIFF 套件 ${a.pkg}: 舊版 ${oldPkg.version || '?'} vs 新版 ${top.pkg.version || '?'}; 入口 ${rels.size} 個: ${[...rels].sort(cmp).join(', ')}`)
+        let graphNote = graph ? `(其中自載入圖併入 ${graphAdded} 個${goneAdded > 0 ? `、併入新版已無之深層匯入 ${goneAdded} 個` : ''}${graph.uncertain ? ',載入圖有未解析或截斷,入口可能不全' : ''})` : ''
+        L(`CLOSURE-DIFF 套件 ${a.pkg}: 舊版 ${oldPkg.version || '?'} vs 新版 ${top.pkg.version || '?'}; 入口 ${rels.size} 個${graphNote}: ${[...rels].sort(cmp).join(', ')}`)
         let list = (st, title) => {
             let rs = Object.entries(files).filter(([, v]) => v.status === st)
             if (rs.length === 0) {
