@@ -40,6 +40,11 @@ description: |
 - 各台各自一個中樞,他台之事件不在此設計內.
 - 重開機後中樞與監看程式皆不在:下一個要用之 session 先 `--ensure` 並重起其監看程式;收件匣在硬碟上,未確認之事件不會遺失.
 - 中樞之權杖檔遺失而中樞仍在執行時,先結束原中樞(`~/.w-manage-ai/event/hub.pid` 所記)再 `--ensure`.
+- **中樞屬本機,不屬任何專案或 session**:同一台之各專案、各 session、各 agent 共用一個中樞(誰先 `--ensure` 誰起,其餘只連線);綁專案的是對象名(§4),不是中樞.重開 Claude Code 不必停中樞.
+- **更新 w-manage-ai 時(各機 `sync.bat`)之中樞處理**:該台中樞正在執行,且這次會更新 w-manage-ai 或其相依(w-pubsub 等)者,**先結束中樞再 `sync.bat`**,完成後由任一 session `--ensure` 以新版重起.理由:①執行中之中樞續用舊版程式,至重起才換新版(新功能如代收、交接不生效);②中樞載入技能根內 LevelDB 之原生模組(classic-level 之 `.node`),Windows 鎖住已載入之 `.node`,npm 須換掉它時會失敗而裝不完整.停中樞不會掉事件:事件根在 `~/.w-manage-ai/event/`,不在技能根.
+  - 結束:讀 `~/.w-manage-ai/event/hub.pid` 之 pid,先以 `tasklist /FI "PID eq <pid>"` 確認是 `node.exe`,再 `taskkill /F /PID <pid>`,回驗已不在(LevelDB 有日誌,強制結束不損資料;2026-12-18 升級 1.0.13 時實施).
+  - 判定是否已用新版:`hub.pid` 之修改時刻晚於技能根 `w-manage-ai/package.json` 之修改時刻,即中樞起於安裝之後.
+  - 該台沒有中樞在跑(未曾用、或重開機後尚無人 `--ensure`)者,直接 `sync.bat` 即可.
 
 ## 4. 對象名
 
@@ -108,7 +113,7 @@ nohup node ~/.claude/skills/role-handler-for-ai-event/scripts/watch-gitea-issue.
 
 - 中樞與 Claude 帳號無關:2026-12-18 手動與工具切換帳號後所發之事件皆即時收到,接收端之鎖心跳正常.
 - session 停在帳號選單而不能接續時(未設 `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1`,見 skill[manage-claude] §0),其 Monitor 之 `eventStream` 續持該對象至其 `--max-minutes`;新 session 之接收端回離開碼 4,至舊接收端結束後才補收(未確認之事件重送)⇒ 延遲而非遺失.1.0.13 起新 session 以 `--handover` 訂閱即可於 10 秒內接手,不必等舊者到期.
-- session 重開(含 /fork、新 session):以同一對象名重新訂閱即收到未確認者;監看程式仍在者不必重起.
+- session 重開(含 /fork、新 session)、重開 Claude Code:中樞與監看程式照常執行,不必停;以同一對象名重新訂閱即收到未確認者;監看程式仍在者不必重起.更新 w-manage-ai 時見 §3.
 - 重開機:見 §3.
 
 ## 11. 子代理與派工之 agent
