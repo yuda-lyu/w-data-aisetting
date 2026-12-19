@@ -9,14 +9,15 @@
 | 技能 | 核心字數上限(code point) | 現值 | 餘額 |
 |---|---|---|---|
 | role-coder-for-test | 14,000 | 13,975 | 25 |
-| role-coder-for-validate | 18,300 | 18,079 | 221 |
-| role-coder-for-test-e2e | 23,700 | 23,491 | 209 |
+| role-coder-for-validate | 18,300 | 18,037 | 263 |
+| role-coder-for-test-e2e | 23,700 | 23,665 | 35 |
 
 - 量測:`node tools/count-core.mjs [--refs]`(第一行 `COUNT-CORE over=0`)。
-- test 核心僅餘 25 字、validate 核心餘 221 字、e2e 核心餘 209 字:下一輪凡核心淨增皆須先搬出等量情境內容(逐字,以 `tools/verify-move.mjs` 驗只搬移);改核心之〈依任務找章節與參考檔〉表以補觸發字眼為主。
+- test 核心僅餘 25 字、validate 核心餘 263 字、e2e 核心餘 35 字:下一輪凡核心淨增皆須先搬出等量情境內容(逐字,以 `tools/verify-move.mjs` 驗只搬移);改核心之〈依任務找章節與參考檔〉表以補觸發字眼為主。
 - 新規則先查全庫是否已有等價者;屬特定情境者寫入該情境之參考檔,並確認 `SKILL.md` 表有一列能以任務書或程式碼內之字眼命中它。
 - 參考檔逾 12,000 code point(`--refs` 標 `REF-OVER`)者目前只在 e2e:`e2e-setup-contract.md`(約 40,500)、`full-run-and-instances.md`(約 26,100)、`baseline-as-manual.md`(約 22,500),另 `test-e2e-check-history.md`(約 12,500,查核沿革)。三個大檔尚未依情境再拆;test 與 validate 之參考檔皆在 12,000 內(最大者 `timer-tests.md` 約 11,900,距上限餘約 100,再增須先拆)。
 - 近期新增之情境參考檔:test 之 `brw-browser-behavior-infra.md`、`gd-fault-injection.md`、`gd-masking-tests.md`;validate 之 `L0a之匯入檢查.md`、`序列化與寫入確認軸.md`;`role-researcher-for-calculation` 之 `references/reference-solution-traps.md`。test 之 `mocha-cli-quirks.md` 另收原核心內之連接埠細則與〈另一種配置再跑一次全套〉。e2e 新增 `touch-and-scroll.md`(觸控長按以 CDP 注入、觸控捲動不用 `synthesizeScrollGesture` 之 touch 型、真滑鼠停著再捲動之補發事件;§0 表一列與 §4.1 表之 L2.5 列命中)。test 新增處:`wiring-tests.md`(同一觸發兩條路徑綁定而去重)、`mutation.md` 第 33 點(`--bail` 驅動器判殺須另 `--grep` 單跑)、`timer-tests.md` §10(負載試驗取整機獨占測試閘);其中本輪三處皆未動核心,命中靠既有 §0 列(接線列、變異驗證列、§8 觸發句)。
+- validate 另兩處:`references/自有套件使用界線.md`〈提擴充「行為」前之同類比對〉(全域設定 §4 第 2 點指向 L0e;命中靠表之 wsemi、w-* 列);`references/失敗回傳方式之改變.md` 之「回呼改等資源關閉完成才呼叫」(須含資源開啟失敗一格;表列已補字眼,Step 6「清理路徑」項之指向改由表列承載)。
 
 ## update-pks 內附腳本(R10)
 
@@ -24,7 +25,7 @@
 
 ## 全域設定稿件(R6)
 
-`CLAUDE_global.md` 上限 200 行且小於 25,600 位元組;現為 200 行、25,258 位元組。新增項以技能承載,全域設定只可於原行內加字。
+`CLAUDE_global.md` 上限 200 行且小於 25,600 位元組;現為 200 行、25,505 位元組(餘 95)。新增項以技能承載,全域設定只可於原行內加字。
 
 ## role-handler-for-ai-event 內附腳本
 
@@ -52,4 +53,4 @@
 
 ## 最近一次驗證
 
-`check-skills` errors=0 warnings=0(42 技能、219 份 .md);`count-core` over=0(refsOver=4,皆為既有之 e2e 大參考檔);六支測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案、update-pks 自驗 138 案、ai-event 監看程式自驗 12 案)皆 fail=0;公開庫守門 CLEAN。
+`check-skills` errors=0 warnings=0(42 技能、219 份 .md);`count-core` over=0(refsOver=4,皆為既有之 e2e 大參考檔);`verify-move`(validate)missing=0 stale=0 refs=0;四支工具測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案)皆 fail=0。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。
