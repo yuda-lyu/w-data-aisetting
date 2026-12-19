@@ -33,7 +33,7 @@ description: |
 | 產製或重產標準圖、重產鏈、無框掃描、逐張目視、交審 | §7.6 | `baseline-production-gate.md`、`red-box-rules.md` |
 | 比對失敗、`./testPending/`、`E2E_COLLECT`、`[baseline-headroom]`、重產、`--names`、`--write-mode`、孤兒、改 helper／旗標／假時鐘錨點、改預設外觀 | §7.7、§7.9 | `compare-and-regen.md`（真差異另讀 `pixel-mismatch-diagnosis.md`） |
 | 全量執行、收集趟、重產趟、`reviewPending.mjs` | §7.11 | `full-run-and-instances.md` |
-| 截圖不穩、flake、tooltip／toast 殘留、settle、SMIL、launch 旗標、驗證動畫、`fullPage` | §8.1、§8.4、§8.5、§11.2 | `capture-stability.md` |
+| 截圖不穩、flake、tooltip／toast 殘留、toast 停留、畫面文字比對、settle、SMIL、launch 旗標、驗證動畫、`fullPage` | §8.1、§8.4、§8.5、§11.2 | `capture-stability.md` |
 | 觸控長按、`Input.dispatchTouchEvent`、`synthesizeScrollGesture`、觸控捲動、真滑鼠停在頁面上再捲動而斷言無提示／無 hover、以 `hasTouch` 建環境或被測物以媒體查詢區分觸控、真滑鼠連續拖曳選取文字 | §4.1 | `touch-and-scroll.md` |
 | 執行期寫入之時間戳、「最近 N 天」計數、統計圖表、前端 `dayjs()`／`new Date()` | §8.2 | `fake-clock.md` |
 | 產製時間、耗時、即時數值、canvas／WebGL、遮罩、貼圖覆蓋 | §8.2 | `unfixable-values-masking.md` |
@@ -320,7 +320,7 @@ regen 與 mocha 的 browser 取得、per-case fresh、DB 重置、假時鐘、`s
 
 ## 10. 場景手冊
 
-**觸發**：rate limit、console 斷言、以 `dist/` 開頁、email、tooltip 殘留、地圖、圖片瀏覽器等（全列見〈依任務找章節與參考檔〉）。
+**觸發**：rate limit、以 `dist/` 開頁、email、地圖、圖片瀏覽器等（全列見〈依任務找章節與參考檔〉）。
 
 逐場景作法（最常犯：`extraHTTPHeaders` 套到 CDN、改 `src/` 不重建 `dist/`）。命中即讀 [references/scenario-playbook.md](references/scenario-playbook.md)。
 

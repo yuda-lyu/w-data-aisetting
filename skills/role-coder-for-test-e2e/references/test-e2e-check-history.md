@@ -512,3 +512,15 @@
 ```text
 **沿革與版本**：本檔（SKILL.md）只寫現行規則。日期事件、已淘汰之舊版分支（共用層 < 1.0.11、w-component-vue < 2.5.24、Playwright ≤ 1.62 等）與實例數字集中於 [references/test-e2e-check-history.md](references/test-e2e-check-history.md)；共用套件版本以現行版為準（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30），專案落後現行版者依該檔之舊版分支；references/ 內各檔之日期事件與 < 1.0.11 退路亦已移入該檔（第 39～69 筆），各檔只留「（1.0.11 起）」等最低版本錨點。
 ```
+
+### 自 references/capture-stability.md 移入(2026-12-20)
+
+#### 71. 〈檔頭、〈確定性渲染：旗標組由單一 wrapper 供給〉〉:移出日與核對日
+
+- 原處現況:檔頭改為「之細則」且不記移出日;旗標段之版本錨點只留「已對 w-package-tools-e2e 1.0.67 核對；增減以套件為準」。
+- 原文(逐字):
+
+```text
+> 本檔為 SKILL.md §8.1、§8.4、§8.5 與 §11.2 之全文（2026-12-15 自 SKILL.md 移出；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
+（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30；增減以套件為準）
+```
