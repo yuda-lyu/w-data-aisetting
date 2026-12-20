@@ -38,7 +38,9 @@
 
 ## 全域設定稿件(R6)
 
-`CLAUDE_global.md` 上限 200 行且小於 25,600 位元組;現為 200 行、25,541 位元組(餘 58)。新增項以技能承載,全域設定只可於原行內加字。§8.1 禁用表之「修改檔案局部」列含行內 `node -e`/`python -c` 寫檔,改用法與 why 在 `role-handler-for-command-windows` §2.9。
+`CLAUDE_global.md` 上限 200 行且小於 25,600 位元組;現為 199 行、25,383 位元組(LF 計;餘 216)。新增項以技能承載,全域設定只可於原行內加字。§8.1 禁用表之「修改檔案局部」列含行內 `node -e`/`python -c` 寫檔,改用法與 why 在 `role-handler-for-command-windows` §2.9。§8.1 `cd`／`cat` 系與 §8.2 `grep -r` 之典型錯誤形狀已下放至該技能 §2.10(全域只留規則與一句短因)。
+
+§12.1〈執行狀態〉條末併有「回覆中提到之檔案」之寫法(Gitea #373):寫成宿主可開之連結、要使用者看畫面之 HTML／圖以預設程式開啟、不宣稱未驗證之點擊或開啟效果、不架本機伺服器;細節(各宿主行為、開啟指令、派工與子代理不開、範例回覆)在 `role-handler-for-command-windows` §10,其 §0 表一列、description 觸發與完成前勾選一項已對應。§10.1 中 VS Code 外掛之行為標「使用端回報」或「未驗證」,本庫未實點;開啟指令依使用端實測,本庫未實跑。
 
 ## role-handler-for-ai-event 內附腳本
 
@@ -72,4 +74,4 @@
 
 ## 最近一次驗證
 
-`check-skills` errors=0 warnings=0(42 技能、224 份 .md);`count-core` over=0;`verify-move`(test-e2e,附註記檔,`--refs`)missing=0 noted=45 stale=0 refs=0;四支工具測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案)皆 fail=0。e2e 之 C2、`createServiceManager`、C7 範例與最小骨架以 w-package-tools-e2e 1.0.94 抽出實跑並對拍修前版(服務之保留後占用、他人服務先占、紅框目標缺漏;C10 表格雙擊)。C6 範例碼改貼靜態影格後之逐像素比對(對 1.0.93 之 `captureStable`,4 情境全相同)為前次結果。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。
+`check-skills` errors=0 warnings=0(42 技能、224 份 .md);`count-core` over=0;`verify-move`(全域稿＋command-windows 技能之改前改後兩夾,附註記檔,`--refs`)missing=0 noted=4 stale=0 refs=0;四支工具測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案)皆 fail=0。test-e2e 之 `verify-move`(missing=0 noted=45)為前次結果,該技能其後未改。e2e 之 C2、`createServiceManager`、C7 範例與最小骨架以 w-package-tools-e2e 1.0.94 抽出實跑並對拍修前版(服務之保留後占用、他人服務先占、紅框目標缺漏;C10 表格雙擊)。C6 範例碼改貼靜態影格後之逐像素比對(對 1.0.93 之 `captureStable`,4 情境全相同)為前次結果。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。

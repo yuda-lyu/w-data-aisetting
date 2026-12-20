@@ -110,14 +110,13 @@
 | 找檔名 / 搜內容 | `find`,`ls -R`,`grep -r` | **Glob / Grep 工具**(§8.2) |
 
   shell 寫檔多一層引號與跳脫(中文,`$`,反引號,`!`;heredoc 另有 `<<'EOF'` 與 `<<EOF` 之展開差異),錯了是**靜默寫出壞內容**.**例外**:確實需要接管線做流式處理(`node x.mjs | grep -c pattern`,`wc -l < f`)才用 shell;**產出檔案一律 Write**,不因[只是暫存腳本]而放寬.
-- **典型錯誤形狀**:為了解壓一個套件 `cd ./tmp/xxx`,其後數條指令全部跳出確認;以 `cat > ./tmp/xxx.mjs << 'EOF'` 寫暫存腳本又跳確認,使用者反問[為何又要我確認].
 
 ### 8.2 搜檔案內容一律用 Grep 工具,禁用 Bash `grep -r`
 
 **觸發**:任何在專案內找字串,找引用,確認[有沒有 X]之操作.
 
-- 搜內容用 **Grep 工具**(ripgrep:預設尊重 `.gitignore`、多執行緒、自動跳過二進位),找檔名用 **Glob 工具**;不用 Bash `grep -rn`、`find`、`ls -R`、`tree`.資料型專案之 `_plot`,`_report`,`_selfStorage`,`_logs`,`_holes` 等目錄動輒數萬至數十萬檔,Bash `grep -r` 不知 `.gitignore` 而硬掃全樹,實測吃滿 120s timeout.
-- **最易踩之誤區**:以為加了 `--include="*.mjs"` 就安全——**不是**.`--include` 只決定讀不讀內容,仍須走遍每個目錄並 stat 每個檔,瓶頸是檔案數量而非內容大小.**典型錯誤形狀**:同一輪連續吃滿 timeout 兩次,兩次都以為加了 `--include` 就沒事.
+- 搜內容用 **Grep 工具**(ripgrep:預設尊重 `.gitignore`、多執行緒、自動跳過二進位),找檔名用 **Glob 工具**;不用 Bash `grep -rn`、`find`、`ls -R`、`tree`(不知 `.gitignore` 而硬掃全樹,大型資料目錄會逾時).
+- **最易踩之誤區**:`grep -r` 只加 `--include="*.mjs"` **仍走遍全樹**,不算安全.
 - 真須在 Bash 內搜(接管線統計)時二選一:`git grep -n "pattern"`(首選,範圍天然與 `.gitignore` 一致);或 `grep -rn "pattern" --include="*.mjs" --exclude-dir={node_modules,_plot,_report,_selfStorage,_logs,tmp} .`.
 
 ### 8.3 Windows 之程序、大量檔案、子行程與殼層
@@ -158,6 +157,7 @@
 - 寫[全盤/完整/所有/全部檢查]之前,回報內必附輸入空間表或其統計(軸、格數、已測/刻意允許/已知不修/未填各幾格;表的作法見 skill[role-coder-for-validate]);沒有表不得用這些詞.只做了部分就寫[部分:做了 X,未做 Y].
 - 回報[完成]須通過完成判準:改程式依 skill[role-coder-for-validate],寫報告或文件依 skill[role-writer-for-validate],把以資料檢定假說之結果寫成結論依 skill[role-researcher-for-hypothesis];缺項要明寫缺哪一項.
 - 自身失敗之歸因先找自己:被指出反覆失敗時,第一段先寫自己流程漏做了哪一步;環境因素(工具,沙箱,context 壓縮,缺文件)只能列為次因,並回答[即使沒有該環境因素,我是否仍會失敗?].
+- **回覆各處提到之檔案**寫成宿主可開之連結(VS Code 外掛:`[檔名](相對工作區根之路徑)`,§12.1 之絕對路徑亦包成連結);要使用者看畫面之 HTML、圖另以系統指令用預設程式開啟(派工與子代理不開),寫明連結與開啟各自之作用,不宣稱未驗證之點擊或開啟效果,不為此架本機伺服器(skill[role-handler-for-command-windows] §10).
 
 ### 12.1 每則回覆末尾固定附[需你決定]與[執行狀態]
 
