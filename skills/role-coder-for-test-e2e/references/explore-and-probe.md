@@ -1,6 +1,6 @@
 # 探索與探測腳本：w-screenctl、Playwright 直跑
 
-> 本檔為 SKILL.md §11.3 與 §11.4 之全文（2026-12-15 自 SKILL.md 移出；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
+> 本檔為 SKILL.md §11.3 與 §11.4 之全文（SKILL.md 該處只留觸發、一句原則與本檔之連結）。
 
 **觸發**：以 w-screenctl 探索頁面（啟動、認證、截圖、evaluate）；寫探測腳本（Playwright 直跑）以取得計畫檔要的事實；「像缺陷」之現象要在真瀏覽器重現。
 

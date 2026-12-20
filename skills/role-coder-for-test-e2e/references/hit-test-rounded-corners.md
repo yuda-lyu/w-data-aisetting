@@ -1,6 +1,6 @@
 # 以 elementFromPoint 判定圓角內外之容差
 
-> 本檔為 SKILL.md §5 之「以 `elementFromPoint` 判定點在圓角邊內／外」一項之全文（2026-12-15 自 SKILL.md 移出；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
+> 本檔為 SKILL.md §5 之「以 `elementFromPoint` 判定點在圓角邊內／外」一項之全文（SKILL.md 該處只留觸發、一句原則與本檔之連結）。
 
 **觸發**：以 `elementFromPoint`（命中測試）斷言「點在圓角邊內／外」、按鈕或圓鈕之可點範圍；被測元素有子元素；以幾何常數推算命中範圍（挖洞、熱區）。
 

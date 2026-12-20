@@ -1,6 +1,6 @@
 # 標準圖之產製流程與交付門
 
-> 本檔為 SKILL.md §7.6 之全文（2026-12-15 自 SKILL.md 移出；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
+> 本檔為 SKILL.md §7.6 之全文（SKILL.md 該處只留觸發、一句原則與本檔之連結）。
 
 **觸發**：產製或重產標準圖（定點）、起重產鏈、無框掃描、逐張目視、交使用者審圖或產審圖報告；全量執行另依 [full-run-and-instances.md](full-run-and-instances.md)。紅框之對象與幾何見 [red-box-rules.md](red-box-rules.md)。
 

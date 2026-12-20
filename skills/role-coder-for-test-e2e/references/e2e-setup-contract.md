@@ -2,7 +2,7 @@
 
 對應 SKILL.md §3。**函式名可依專案慣例改，行為不可少**。以下片段中的 `$vo` / `csLogin` / WDrawer / ag-grid / eng-cht 為姊妹專案（Vue 2 + w-component-vue）**範例**；換框架時只替換「登入就緒條件」「settle 訊號」「表格 editor」三處 adapter。
 
-## 0. 最小可執行骨架（clean-room 驗證過，2026-09-01；改經 `w-playwright` 取得與啟動後於 2026-11-28 重跑；旗標組改取自 `w-package-tools-e2e` 後，已於 2026-11-30 以 w-package-tools-e2e 1.0.67、w-playwright 1.0.8 重跑：產圖 2 張、比對 2 passing、改頁面色後比對轉紅，結束後 18090 無監聽）
+## 0. 最小可執行骨架（clean-room 驗證過，以 w-package-tools-e2e 1.0.67、w-playwright 1.0.8：產圖 2 張、比對 2 passing、改頁面色後比對轉紅，結束後 18090 無監聽）
 
 [minimal-skeleton/](minimal-skeleton/) 內為一個不依賴任何業務專案的完整範例：靜態頁 + 靜態 server + 契約實作 + 一個雙語 case。瀏覽器經自有套件 `w-playwright` 啟動（不直接依賴 `playwright`／`playwright-core`，也不用 `npx playwright install`；理由見 skill[role-handler-for-command-windows] §5〈啟動〉，測試中取得瀏覽器之時機依本檔 C1）。在任何已安裝 `w-playwright`、`w-package-tools-e2e`（只取其 `chromiumLaunchArgs` 旗標組）、`sharp`、`pixelmatch`、`pngjs`、`mocha` 的 Node 專案內：
 
@@ -29,7 +29,7 @@ npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000              #
 
 | 契約 | 套件模組（皆 default export） | 專案組態點 |
 |---|---|---|
-| C1 | `launchBrowser`、`chromiumLaunchArgs`（確定性渲染旗標組，項目以套件原始碼為準：已對 w-package-tools-e2e 1.0.67 核對〔2026-11-30〕為八項，列於 SKILL.md §8.4；經 `w-playwright` 啟動） | 瀏覽器之取得掛 `before`；`launchBrowser` 之 `autoInstall`、`installDeps` 預設皆 `true`，專案 wrapper 固定傳 `false`（C1） |
+| C1 | `launchBrowser`、`chromiumLaunchArgs`（確定性渲染旗標組，項目以套件原始碼為準：已對 w-package-tools-e2e 1.0.67 核對為八項，列於 SKILL.md §8.4；經 `w-playwright` 啟動） | 瀏覽器之取得掛 `before`；`launchBrowser` 之 `autoInstall`、`installDeps` 預設皆 `true`，專案 wrapper 固定傳 `false`（C1） |
 | C2 / C3 | `createServiceManager`（1.0.11 起 `services[].port` 為基準埠，探測、`spawn({ port })`、`killListeners`、`portOf(name)` 皆用 `E2E_PORT_OFFSET` 位移後之實際埠；reuse 政策；`failureMode:'once'｜'sticky'`；`restart` 殺自建後等 port 釋放、殺後仍被佔或無自建而被佔時 `killForeignOnRestart` 才殺監聽者；服務之 `beforeSpawn({phase,hookArg})` 做「spawn 前必須完成」之前置如 build、重建資料庫）、`resolveE2ePort(基準埠)`（1.0.11 起；基準埠＋環境變數 `E2E_PORT_OFFSET`，未設、空或 `0` 原樣；專案組 `baseUrl`、設定檔內之埠與 `killPortListeners` 之對象一律經此）、`registerCleanupHooks`（root after＋exit／訊號備援，可給 `teardown` 與自訂訊號）、`createTempSettings`（`forbiddenKeys`）、`probeHttp`（`accept`、`identify`）、`killPortListeners`／`listenerPids`／`parseListenerPids`（port 政策原語，只可用於映射表登錄之專屬 port）、`killOwnTree`／`isChildAlive`／`waitChildExit`／`pidExists`／`sleepSync`（所有權原語） | 服務清單、探測判準、是否殺外部監聽者；own 政策（只用自建、port 被佔即拋錯、跨行程互斥）未入套件 v1，沿用專案自建 harness |
 | C5 | `openCasePage(browser, { contextOptions, onDialog })` | viewport 等確定性參數 |
 | C6 | `captureStable`（`settle[]`、`beforeShots[]`、`strict`／`strictDefault`、`maskImgSmil`、`imgSmilFill:'static'｜'black'`（`<img>` 內 SVG 動畫區貼去動畫之靜態影格，預設 static；black 僅供等價對照）、`smilRectBasis`、`shotOpts`）、`waitColResizeOverlay`、`waitDrawerReady`、`resetAgGridScroll`、`probeStuckTooltip(page, { rootSel, createError })`（1.0.3 起；`beforeShots` 掛鉤：游標已移開後仍顯示之 hover 型提示框（w-component-vue WTooltip `mode='tooltip'`）即拋錯，SKILL §10〈提示框／hover 殘留〉） | settle 組合、strict 來源、殘留時之錯誤訊息 |
@@ -56,7 +56,7 @@ export async function launchBrowser() { return await wpw.launchChromium({ headle
 
 **瀏覽器之取得集中於 `ensureBrowser()`**（skill[role-coder-for-test] §5.3）：各測試檔於 `before` 先 `this.timeout(BROWSER_HOOK_TIMEOUT_MS)` 再 `await ensureBrowser()`（可能遇首次下載，不沿用 `--timeout`），直跑之產製入口與探查腳本於啟動前呼叫；**案內啟動不自動安裝**：`w-playwright` 之 `autoInstall`、`installDeps` 預設即 `false`；`w-package-tools-e2e` 之 `launchBrowser` 兩者預設皆 `true`，而 `runBaselineCase` 以不帶引數之方式呼叫 `launch`，故專案以自己的 wrapper 固定關閉——`export const launchBrowser = (o) => lib.launchBrowser({ ...o, autoInstall: false, installDeps: false })`（`lib` 為經橋接檔取得之套件函數；Linux 之系統相依於 `before` 以 `ensureChromium` 之 `installDeps` 取得）。瀏覽器尚未安裝時，漏接取得點者即以 `E_BROWSER_MISSING` 失敗；取不到即失敗，不 `skip`。多行程同時首次下載只靠 Playwright 之安裝目錄鎖：後到者最久等約 7.8 分鐘，先到者屆時仍在下載則後到者以 `E_INSTALL` 失敗（依 `w-playwright` README）。
 
-測試端、regen 端、探查腳本全部走 wrapper。旗標組改動＝全量重產，先授權（範圍為全部之定點重產，不是全量執行之全量趟，SKILL §7.9 ①）。啟動一律經 `w-playwright`（`launchChromium`；持久設定檔用 `launchChromiumPersistent`），不直接用 `playwright`／`playwright-core`。**呼叫端未給 `--lang` 時 `w-playwright` 補主機系統語系**（影響 `sans-serif` 等 generic 字族之選字，截圖因而隨主機而變；依該套件 README，本技能未重現）：需跨機器一致者在 wrapper 明給 `lang`（或 `args` 之 `--lang=…`）；w-package-tools-e2e 之 `chromiumLaunchArgs` 已含 `--lang=zh-TW`，本節片段與骨架經其帶入（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30）。既有專案由直接啟動改經 `w-playwright` 會使啟動命令列改變（多了 `--lang` 與守門停用之功能；`playwright-core` 版次亦可能不同），依上列旗標組改動辦理（先授權）。
+測試端、regen 端、探查腳本全部走 wrapper。旗標組改動＝全量重產，先授權（範圍為全部之定點重產，不是全量執行之全量趟，SKILL §7.9 ①）。啟動一律經 `w-playwright`（`launchChromium`；持久設定檔用 `launchChromiumPersistent`），不直接用 `playwright`／`playwright-core`。**呼叫端未給 `--lang` 時 `w-playwright` 補主機系統語系**（影響 `sans-serif` 等 generic 字族之選字，截圖因而隨主機而變；依該套件 README，本技能未重現）：需跨機器一致者在 wrapper 明給 `lang`（或 `args` 之 `--lang=…`）；w-package-tools-e2e 之 `chromiumLaunchArgs` 已含 `--lang=zh-TW`，本節片段與骨架經其帶入（已對 w-package-tools-e2e 1.0.67 核對）。既有專案由直接啟動改經 `w-playwright` 會使啟動命令列改變（多了 `--lang` 與守門停用之功能；`playwright-core` 版次亦可能不同），依上列旗標組改動辦理（先授權）。
 
 **對每個啟動之瀏覽器做同一件事（如掛路由、包裝 `close`）：用 `w-playwright` 之 `onBrowserCreated` 鉤子於共用處掛一次，不在每個 `setBrowserTypeForTest` 替身內各包一層啟動**（依其 README）：替身為**取代式**，替身內 `next()` 繞過其下之替身，各包各的必有一處漏掛；鉤子為疊放式、套在最終回傳之瀏覽器上，與替身正交。處理器須 `return` 其 Promise（否則失敗成為未處理之 rejection、啟動不失敗）；鉤子失敗以固定詞彙 `E_LAUNCH_HOOK` reject、不附原錯誤，wrapper 須經 `funLog('hook-error')` 印出原錯誤；鉤子於替身回傳後才套，替身內不得斷言已掛好，須啟動完成後才斷言。**典型錯誤形狀**：測試自設替身後，啟動之瀏覽器未掛路由而連到真實外網，只在該案才出現。
 
@@ -164,9 +164,11 @@ export async function setLang(page, lang) {
 
 ## C6 captureStable
 
+片段只列契約要點；`<img>` SMIL 動畫區之處理對照 w-package-tools-e2e 1.0.93 之 `captureStable`，套件另有樣式表就緒等待（`waitStyles`）等，完整行為以套件原始碼為準。
+
 ```js
 export async function captureStable(page, opts = {}) {
-    const { maxRetries = 8, intervalMs = 200, initialWaitMs = 1500, strict = false } = opts
+    const { maxRetries = 8, intervalMs = 200, initialWaitMs = 1500, strict = false, imgSmilFill = 'static' } = opts
     const shotOpts = { fullPage: true, animations: 'disabled' }
     await page.mouse.move(0, 0); await page.waitForTimeout(initialWaitMs)
     await waitOverlayOpacity(page)         //【adapter】抽屜拖曳分隔條 opacity=1（≤5s），無此元件可省
@@ -175,10 +177,15 @@ export async function captureStable(page, opts = {}) {
     await page.evaluate(() => document.fonts && document.fonts.ready)
     await page.evaluate(() => { document.querySelectorAll('.ag-body-horizontal-scroll-viewport').forEach((e) => { e.scrollLeft = 0 }) })   //【adapter】表格水平捲軸歸零
     const rects = await detectImgSmilRects(page)
-    let prev = await maskRegions(await page.screenshot(shotOpts), rects)
+    const shot = async () => {   //<img> SMIL 區預設貼靜態影格（不填黑，手冊看得到圖示）；'black' 填黑僅供等價對照
+        const buf = await page.screenshot(shotOpts)
+        if (rects.length === 0) return buf
+        return imgSmilFill === 'black' ? await maskRegions(buf, rects) : await pasteStaticFrames(buf, rects)
+    }
+    let prev = await shot()
     for (let i = 0; i < maxRetries; i++) {
         await page.waitForTimeout(intervalMs)
-        const curr = await maskRegions(await page.screenshot(shotOpts), rects)
+        const curr = await shot()
         if (curr.equals(prev)) return curr //settle 判斷刻意 byte-exact
         prev = curr
     }
@@ -198,18 +205,37 @@ async function waitOverlayOpacity(page) {   //【adapter】WDrawer 拖曳分隔�
 async function waitDrawerReady(page) {
     await page.waitForFunction(() => { const ss = Array.from(document.querySelectorAll('[state]')).map((e) => e.getAttribute('state')).filter((s) => ['hidden','opening','opened','hiding'].includes(s)); return ss.length === 0 || ss.every((s) => s === 'opened' || s === 'hidden') }, null, { timeout: 10000, polling: 100 }).catch(() => {})
 }
-async function detectImgSmilRects(page) {   //頁面座標（視窗座標＋捲動量）＝全頁截圖之座標系；src 可能是 base64 或 URL 編碼兩種
-    return await page.evaluate(() => Array.from(document.querySelectorAll('img')).filter((i) => {
+async function detectImgSmilRects(page) {   //頁面座標（視窗座標＋捲動量）＝全頁截圖之座標系；src 可能是 base64 或 URL 編碼兩種；svg 供貼靜態影格
+    return await page.evaluate(() => Array.from(document.querySelectorAll('img')).flatMap((i) => {
         const src = i.src || ''
-        if (!src.startsWith('data:image/svg+xml')) return false
-        let d = ''
-        try { d = src.startsWith('data:image/svg+xml;base64,') ? atob(src.slice(26)) : decodeURIComponent(src) } catch (e) {}
-        return /<animate/i.test(d)
-    }).map((i) => { const r = i.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } }))
+        if (!src.startsWith('data:image/svg+xml')) return []
+        let svg = ''
+        try { svg = src.startsWith('data:image/svg+xml;base64,') ? atob(src.slice(26)) : decodeURIComponent(src.slice(src.indexOf(',') + 1)) } catch (e) {}
+        if (!/<animate/i.test(svg)) return []
+        const r = i.getBoundingClientRect()
+        return [{ x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, svg }]
+    }))
+}
+function stripSmil(svg) {   //去掉 SMIL 動畫元素（自閉合與成對兩種寫法），留下初始靜態影格
+    return svg.replace(/<(animate|animateTransform|animateMotion|animateColor|set)\b[^>]*\/>/gi, '')
+        .replace(/<(animate|animateTransform|animateMotion|animateColor|set)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+}
+async function pasteStaticFrames(buf, rects) {   //以區外左側像素色填底，再貼「去掉動畫元素之同一 SVG」之靜態影格；超出截圖邊界者退回填黑（maskRegions 見 C8）
+    const { data, info } = await sharp(buf).raw().toBuffer({ resolveWithObject: true })
+    const parts = [], outside = []
+    for (const r of rects) {
+        const left = Math.round(r.x), top = Math.round(r.y), w = Math.round(r.w), h = Math.round(r.h)
+        if (w <= 0 || h <= 0 || left < 0 || top < 0 || left + w > info.width || top + h > info.height) { outside.push(r); continue }
+        const i = (Math.min(info.height - 1, top + Math.floor(h / 2)) * info.width + Math.max(0, left - 2)) * info.channels
+        const frame = await sharp(Buffer.from(stripSmil(r.svg)), { density: 288 }).resize(w, h, { fit: 'fill' }).png().toBuffer()
+        parts.push({ input: { create: { width: w, height: h, channels: 3, background: { r: data[i], g: data[i + 1], b: data[i + 2] } } }, left, top }, { input: frame, left, top })
+    }
+    const base = outside.length ? await maskRegions(buf, outside) : buf
+    return parts.length ? await sharp(base).composite(parts).png().toBuffer() : base
 }
 ```
 
-**`<img>` 動畫區必須用頁面座標**：頁面捲動後以視窗座標遮罩會落在錯的位置，動畫本身露出；且 Chrome 會暫停視窗外 `<img>` 之動畫，連拍因此「穩定」於一個不固定之影格——截圖看似 settle、跨執行卻不同。頁高不超過視窗之頁面兩者等價。套件 `captureStable` 之 `smilRectBasis` 預設 `'page'`（`'viewport'` 只供重現舊行為做等價對照）。
+**`<img>` 動畫區必須用頁面座標**：頁面捲動後以視窗座標遮罩會落在錯的位置，動畫本身露出；且 Chrome 會暫停視窗外 `<img>` 之動畫，連拍因此「穩定」於一個不固定之影格——截圖看似 settle、跨執行卻不同。頁高不超過視窗之頁面兩者等價。套件 `captureStable` 之 `smilRectBasis` 預設 `'auto'`（全頁截圖用 `'page'`、視窗截圖用 `'viewport'`；給 `shotOpts.clip` 時一律再減去 clip 原點）；明給 `'viewport'` 只供重現舊行為做等價對照。
 
 ## C7 captureStableWithBox（紅框後合成）
 
@@ -411,7 +437,7 @@ else { for (let lang of langs) describe(`<flow> [${lang}]`, function() { before(
 
 **篩選語意（`createBaselineGate`）**：`--names` 每項可帶 `<語系>-` 前綴；解析順序①完全等於已宣告之階段圖鍵→只寫該張 ②案例鍵之完全或**邊界**前綴（`E2E-005` 命中 `E2E-005-x`、不命中 `E2E-0051-x`）→該案全部階段 ③階段圖鍵之邊界前綴 ④案例未宣告 stages 時依編號執行、執行後未產出由 `finalize()` 拋錯；命中只比對之案例、不符任何鍵、旗標缺值或值以 `--` 開頭一律拋錯並列出可用鍵；`--langs` 完全比對；`--write-mode all｜missing｜changed`（missing＝追加案例只補缺圖；changed＝只寫差異超過差異上限（預設＝比對容差；設 `E2E_BASELINE_KEEP_SAME=1` 時其判定改由下段之有變更才改寫取代）或尺寸不同者，機械化「不重寫已審過之圖」）；`E2E_BASELINE_OUT_DIR` 只改寫出路徑（等價驗證用），比對端讀取不受影響。自檢：`node test/e2e-<flow>.test.mjs --baseline --names __none__` 須於啟動任何服務之前報錯並列出可用鍵。
 
-**有變更才改寫與差異上限（必備）**：產製端寫檔前，以比對端同一套覆蓋（C8）與同參數 pixelmatch 判定新截圖與現有標準圖之差異，不超過**差異上限**者保留原檔不寫。**≥ 1.0.11 經套件 `writeBaselineIfChanged`（`runBaselineCase` 產製端自動使用）**：設 `E2E_BASELINE_KEEP_SAME=1` 啟用（預設關閉，未啟用即直接寫出、不讀標準圖）；判定依序——標準圖不存在→寫（`missing`）；`transient` 宣告之暫時狀態圖（畫面只停留短暫、截到之影格取決於時序：提示訊息滑入中、載入中轉圈、進度條）且標準圖已存在→不改寫；以 `compareBuf`（比對端覆蓋，兩端共用同一函數；未給即當次截圖）處理後與標準圖比：尺寸不同→寫（`sizeChanged`），RGBA 逐像素相同→保留（`same`），否則依 `E2E_BASELINE_KEEP_MAXDIFF`——未設＝比對端容差（`maxDiffPixels`，預設 100）、`0`＝只保留 RGBA 逐像素相同者（計數 0 而 RGBA 不同者——低於 `threshold` 之均勻色差、被忽略之反鋸齒像素——照寫，原因 `rgbaDiff(diff=0px)`）、`N`＝pixelmatch 計數 ≤ N 保留（`same(diff=Npx≤N)`）、否則寫（`diff=Npx`）；格式非非負整數即於開瀏覽器前拋錯。全量重產趟設 `0`，使計數 > 0 與計數 0 而 RGBA 不同者皆寫出交審（SKILL §7.11；取捨與建議值見 [full-run-and-instances.md](full-run-and-instances.md) §3 第 2B 步）。寫出者為當次截圖本身（非覆蓋後之影像）；啟用時 `--write-mode changed` 之容差判定由此取代（否則 gate 之 100px 會先行保留，使 `KEEP_MAXDIFF=0` 失效）；比對端覆蓋寫在自訂 `match` 內者，判定看不到該覆蓋（會多寫），故覆蓋請給 `runBaselineCase` 之 `compareBuf`，配自訂 `match` 時須明給與之相同之 `maxDiffPixels`（或 `keepMaxDiff`／`KEEP_MAXDIFF`），否則於開瀏覽器前拋錯。缺此能力者重產一趟就改寫全部標準圖，`git diff --stat test/pics` 失去判斷變更範圍之能力（SKILL §7.9），只能靠對本輪副本還原（共用層 < 1.0.11 之退路見 [test-e2e-check-history.md](test-e2e-check-history.md)）。
+**有變更才改寫與差異上限（必備）**：產製端寫檔前，以比對端同一套覆蓋（C8）與同參數 pixelmatch 判定新截圖與現有標準圖之差異，不超過**差異上限**者保留原檔不寫。**≥ 1.0.11 經套件 `writeBaselineIfChanged`（`runBaselineCase` 產製端自動使用）**：設 `E2E_BASELINE_KEEP_SAME=1` 啟用（預設關閉，未啟用即直接寫出、不讀標準圖）；判定依序——標準圖不存在→寫（`missing`）；`transient` 宣告之暫時狀態圖（畫面只停留短暫、截到之影格取決於時序：提示訊息滑入中、載入中轉圈、進度條）且標準圖已存在→不改寫；以 `compareBuf`（比對端覆蓋，兩端共用同一函數；未給即當次截圖）處理後與標準圖比：尺寸不同→寫（`sizeChanged`），RGBA 逐像素相同→保留（`same`），否則依 `E2E_BASELINE_KEEP_MAXDIFF`——未設＝比對端容差（`maxDiffPixels`，預設 100）、`0`＝只保留 RGBA 逐像素相同者（計數 0 而 RGBA 不同者——低於 `threshold` 之均勻色差、被忽略之反鋸齒像素——照寫，原因 `rgbaDiff(diff=0px)`）、`N`＝pixelmatch 計數 ≤ N 保留（`same(diff=Npx≤N)`）、否則寫（`diff=Npx`）；格式非非負整數即於開瀏覽器前拋錯。全量重產趟設 `0`，使計數 > 0 與計數 0 而 RGBA 不同者皆寫出交審（SKILL §7.11；取捨與建議值見 [full-run-and-instances.md](full-run-and-instances.md) §3 第 2B 步）。寫出者為當次截圖本身（非覆蓋後之影像）；啟用時 `--write-mode changed` 之容差判定由此取代（否則 gate 之 100px 會先行保留，使 `KEEP_MAXDIFF=0` 失效）；比對端覆蓋寫在自訂 `match` 內者，判定看不到該覆蓋（會多寫），故覆蓋請給 `runBaselineCase` 之 `compareBuf`，配自訂 `match` 時須明給與之相同之 `maxDiffPixels`（或 `keepMaxDiff`／`KEEP_MAXDIFF`），否則於開瀏覽器前拋錯。缺此能力者重產一趟就改寫全部標準圖，`git diff --stat test/pics` 失去判斷變更範圍之能力（SKILL §7.9），只能靠對本輪副本還原（共用層 < 1.0.11 之退路見 [test-e2e-check-history_202611.md](test-e2e-check-history_202611.md)）。
 
 **逐案例續跑（全量重產趟用，建議）**：上方直跑骨架之迴圈直接 `await runCase`，一案拋錯即中止整個流程，其後案例與 `finalize()` 都不執行。全量重產趟需要每案皆有狀態：產製入口宜逐案例捕捉失敗並續跑其餘案例，結束時列出寫出／保留／失敗／pending／未執行，`finalize()` 照跑，有任一失敗即以非零離開碼結束。逐案例續跑待共用層支援；未支援前依本節之專案層作法：專案之產製入口自行逐案捕捉失敗並續跑，或失敗後以 `--names` 指定其餘案例續跑。
 

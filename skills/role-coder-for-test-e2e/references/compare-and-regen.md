@@ -1,6 +1,6 @@
 # 比對與失敗證據、重產政策
 
-> 本檔為 SKILL.md §7.7 與 §7.9 之全文（2026-12-15 自 SKILL.md 移出；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
+> 本檔為 SKILL.md §7.7 與 §7.9 之全文（SKILL.md 該處只留觸發、一句原則與本檔之連結）。
 
 **觸發**：mocha 比對失敗、`./testPending/` 之證據、收集模式（`E2E_COLLECT`）、`[baseline-headroom]` 告警；任何標準圖差異、要重產、`--names`／`--langs`／`--write-mode`、`createBaselineGate`、`compareOnly`、孤兒標準圖；改了量測 helper、紅框合成、launch 旗標、假時鐘錨點；追加案例到既有流程；改共用層或管線之等價驗證。
 
