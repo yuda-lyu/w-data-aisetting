@@ -264,12 +264,21 @@ v0 通過後，寫完整元件、補齊狀態，最後才加動效。**先在腦
 
 ### 檔案管理
 
+**交給使用者直接開啟的 HTML，雙擊（`file://`）就要能用**：不架本機伺服器（全域設定 §12、skill[role-handler-for-command-windows] §10）。要架伺服器才載得進來的寫法，使用者雙擊只會看到空白頁或缺一塊。
+
+- **預設交付單檔**：CSS、JS、資料、圖片（base64 data URI）、非 CDN 的函式庫與字型都內嵌在同一個 HTML；CDN 照用。內嵌的程式或資料字串含 `</script` 時寫成 `<\/script`（否則區塊提前結束）。檔案大到難以維護（約 >1000 行）才拆。
+- **必須拆檔時，只用 `file://` 載得進來的方式**：一般 `<script src>`（元件掛到 `window`，需全域註冊時 Vue 2 用 `Vue.component`、Vue 3 用 `app.component`；資料寫成 `data.js` 的 `window.DATA = …`）、`<link rel="stylesheet">`、`<img src>`、CSS 的 `background-image` 與 `@font-face`。本機檔的 `<script>`／`<link>` **不加 `crossorigin`**（加了就被擋；CDN 照原寫法）。一般 `<script>` 之間共用頂層作用域，拆出的每個檔用 IIFE 包住、只經 `window` 匯出（同名 `const` 會使後執行的整段不執行）。
+- **`file://` 下不可用**：
+  - `<script type="module" src>`、行內 module 裡的 `import './x.js'`、動態 `import()`、`new Worker('./x.js')`
+  - `fetch`／XHR 讀本機檔（`data.json` 改成 `data.js`）
+  - `<script type="text/babel" src>`、`vue3-sfc-loader` 讀 `.vue` 檔（兩者靠 XHR／`fetch` 取檔，依原理推論、本庫未實測）
+  - SVG `<use href="外部檔.svg#id">`、CSS `mask-image: url(本機檔)`：JS 不拋錯，只是圖示不見、整塊看不見
+  - 讀 `<iframe>` 子頁的 DOM；把本機圖檔畫進 canvas 後匯出（圖改用 data URI）
+- **React**：沒有 build step 時 JSX 拆不到別的檔，留在主檔的行內 `<script type="text/babel">` 區塊（要分段就分成多個區塊）；能拆出去的是資料、樣式與不含 JSX 的一般 `.js`。
+- 行內的 `<script type="text/babel">`／`<script type="module">` 區塊本身照常執行（module 不要匯入本機檔）；區塊裡讀本機檔的寫法仍受上述限制。跨區塊共用宣告另依〈跨框架通用硬規則〉第 2 條。
+- **交付前以 `file://` 開一次**（無頭瀏覽器，收主控台訊息與 `pageerror`，另看截圖）：主控台無錯誤、畫面確實渲染、圖示與圖片都在。
 - 檔名要有描述性：`Landing Page.html`、`Dashboard Prototype.html`
-- 大檔案（>1000 行）拆成多個小檔，在主檔案用 `<script>` 標籤組裝
-  - React：子檔為 `.jsx` 或 `<script type="text/babel" src="...">`
-  - Vue 3：子檔為 `.js` 或 `<script type="module" src="...">`（或走 `vue3-sfc-loader`）
-  - Vue 2：子檔為 `.js`，以 `Vue.component('name', {...})` 全域註冊
-- 工作畫面的資料放在獨立的資料檔（`data.js`／`data.json`），畫面從它渲染
+- 工作畫面的資料與畫面分開、畫面從資料渲染：單檔時是獨立的一個 `<script>window.DATA = …</script>` 區塊，拆檔時是 `data.js`。本技能他處所稱「資料檔」即指這一份
 - 重大修改時，複製+改名為 `v2`／`v3` 保留舊版（`My Design.html` → `My Design v2.html`）
 - 多個變體時，**優先採用「單檔 + Tweaks 切換」**而非分成多個檔案
 - 引用資源前先複製到本地 —— 不要直接 hotlink 使用者提供的素材
@@ -576,6 +585,7 @@ CSS、HTML、JS、SVG 的能力足以做出強烈的效果，但每個效果都�
 完成下列項目後才算交付（全部必須通過；標「頁面」「工作畫面」「有動效時」者只在該情境適用）：
 
 - [ ] 瀏覽器 console **無錯誤、無警告**
+- [ ] 交給使用者直接開啟者：已以 `file://` 開啟一次（不經任何伺服器），畫面已渲染、主控台無錯誤；拆檔只用 `file://` 載得進來的方式（〈檔案管理〉）
 - [ ] 在**目標裝置／viewport** 上顯示正確（RWD 網頁 → 手機／平板／桌面；手機原型 → 目標裝置；固定尺寸的簡報／影片 → 縮放容器自適應不變形）
 - [ ] **截圖評審已做**：1440／768／390 的截圖（工作畫面另加 1920×1080；要放進他系統者再加目標系統之實際視窗寬高）每張都打開看過，評審以 `ROUND n` 格式寫下，前三個問題已修（最多三輪；[critique.md](references/critique.md)）
 - [ ] **互動元件**（按鈕、連結、輸入、卡片等）視情境包含狀態：hover／focus／active／disabled／loading；情境合適時加上 empty／error 狀態

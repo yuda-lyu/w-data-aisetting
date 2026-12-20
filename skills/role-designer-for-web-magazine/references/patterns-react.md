@@ -28,7 +28,7 @@
         crossorigin="anonymous"></script>
 ```
 
-**載入順序**：React → ReactDOM → Babel → 各元件檔案（每個都用 `<script type="text/babel" src="...">`）。
+**載入順序**：React → ReactDOM → Babel → 各元件檔案（每個都用 `<script type="text/babel" src="...">`）。交使用者直接開啟者不可用本句之 `src` 寫法，改依 skill[role-designer-for-web-prototype]〈檔案管理〉。
 
 **掛載範例**：
 

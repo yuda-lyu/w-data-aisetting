@@ -140,7 +140,7 @@
 ```html
 <div id="chart" style="width: 100%; height: 240px;"></div>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-<script src="data.js"></script>   <!-- window.DATA = { revenue: [...], target: ... }；內容由使用者提供，見主檔「缺資料」 -->
+<script src="data.js"></script>   <!-- window.DATA = { revenue: [...], target: ... }；內容由使用者提供，見主檔「缺資料」。單檔交付時改為行內 <script> 內嵌（主檔〈檔案管理〉） -->
 <script>
   const DATA = window.DATA;
 

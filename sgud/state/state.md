@@ -30,6 +30,12 @@
 - ui §4 之各條額外觸發以 §0 表為單一路由(〈觸發〉段只留概括一句);第 14、15 條之實測數字與日期移至 `references/measurements.md` §1、§2,第 15 條之可行解法(拿掉遮罩 `tabindex`、拿掉圈限、加旗標)仍留條文。
 - validate 另兩處:`references/自有套件使用界線.md`〈提擴充「行為」前之同類比對〉(全域設定 §4 第 2 點指向 L0e;命中靠表之 wsemi、w-* 列);`references/失敗回傳方式之改變.md` 之「回呼改等資源關閉完成才呼叫」(須含資源開啟失敗一格;表列已補字眼,Step 6「清理路徑」項之指向改由表列承載)。
 
+## 交給使用者直接開啟之 HTML(`file://`)
+
+- `role-designer-for-web-prototype`〈檔案管理〉為全庫依據:預設交付單檔;拆檔只用 `file://` 載得進來之方式(一般 `<script src>` 包 IIFE、`data.js`、`<link>`、`<img>`);交付前以無頭瀏覽器開 `file://` 並收主控台訊息。`patterns-react.md`、`patterns-vue3.md` 之拆檔範例與 `app-screens.md`、`patterns-advanced.md`、`motion.md` 相關句已同步;magazine、redesign、command-windows §10.2 只加指向。
+- 實測(本庫,headless shell):module `src`、行內 module 匯入本機檔、動態 `import()`、Worker、`fetch`／XHR、SVG 外部 `<use>`、本機 `mask-image`、本機 `crossorigin` 資源被擋;一般 script、link、img、`@font-face`、CSS 背景圖可載。`text/babel src` 與 `vue3-sfc-loader` 僅依原理推論;React、Vue 3 之實際原型離線取不到套件,未實跑。
+- 未改而列回饋:web-spec 之 axe 範例在 `file://` 下靜默不跑;magazine 兩個 patterns 檔之原句仍在;`critique.md` 之安裝版瀏覽器截圖寫法;各 `text/babel` 區塊作用域之敘述未實測。
+
 ## update-pks 內附腳本(R10)
 
 `skills/update-pks/scripts/`:`snapshot.mjs`(安裝前快照自有套件版本)、`check-imports.mjs`(6a 匯入檢查)、`compare-closure.mjs`(6b 版本閉包比對,含自 lockfile 重建安裝前版本;`--graph-entry`／`--alias`／`--max-files` 自專案進入點展開載入圖,未解析項逐項列出、不靜默略過)、`old-set-hook.mjs`(以 `module.registerHooks` 令驅動腳本載入舊版閉包,首次解析時於 stderr 印版本與 package.json 路徑)、`diff-outputs.mjs`(兩份 JSONL 輸出之兩段式比對:先正規化雜湊、僅對不同鍵逐欄,標出僅浮點雜訊之差)、`_lib.mjs`(共用)、`self-test.mjs`(自驗)。`SKILL.md` 之步驟 2、5、6、6a、6b 指向腳本;6b 之載入圖(`--graph-entry`)全文在 `references/load-graph.md`,6b-g 之 `old-set-hook`、`diff-outputs` 操作細則在 `references/old-set-and-diff.md`,6b-b 至 6b-f 在 `references/post-update-checks.md`,步驟 5、6a、6b 之典型錯誤形狀在 `references/failure-shapes.md`,核心只留觸發、一句原則與指向(`SKILL.md` 約 13,200 code point;6b-g 之其餘判準仍在核心)。自驗:`node skills/update-pks/scripts/self-test.mjs`,末行 `RESULT cases=138 fail=0`(本機無 git 時略過版控案例)。閉包比對(`--old-dir`)併用 `--graph-entry` 時,入口含載入圖內到達之該套件檔,及深層匯入而舊版有、新版已無之檔(列為「移除」);深層匯入而新版仍有檔、`exports` 不匯出該子路徑者,列於「無法對應檔案之深層匯入」。已知缺口:閉包比對只比頂層副本(巢狀副本不併入);`exports` 有匯出而目標檔不存在者只見於載入圖之「未解析」;載入圖尚未處理 `imports`(`#` 子路徑)、打包器之條件別名、`require.context` 之展開,遇之列為未解析。
@@ -76,4 +82,4 @@
 
 ## 最近一次驗證
 
-`check-skills` errors=0 warnings=0(42 技能、224 份 .md);`count-core` over=0;`verify-move --base HEAD`(ui、redesign 兩技能,附註記檔,`--refs`)missing=0 noted=3／4 stale=0 refs=0;工具測試 check-skills 94 案、verify-move 50 案 fail=0(install-settings、count-core 為前次結果,其受測檔未改)。全域稿＋command-windows 之 `verify-move` 為前次結果。test-e2e 之 `verify-move`(missing=0 noted=45)為前次結果,該技能其後未改。e2e 之 C2、`createServiceManager`、C7 範例與最小骨架以 w-package-tools-e2e 1.0.94 抽出實跑並對拍修前版(服務之保留後占用、他人服務先占、紅框目標缺漏;C10 表格雙擊)。C6 範例碼改貼靜態影格後之逐像素比對(對 1.0.93 之 `captureStable`,4 情境全相同)為前次結果。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。
+`check-skills` errors=0 warnings=0(42 技能、224 份 .md);`count-core` over=0;`verify-move`(prototype、magazine、redesign、command-windows 四技能,改前副本比對,附註記檔,`--refs`)missing=0 stale=0 refs=0;工具測試 check-skills 94 案、verify-move 50 案 fail=0(install-settings、count-core 為前次結果,其受測檔未改)。全域稿之 `verify-move` 為前次結果。test-e2e 之 `verify-move`(missing=0 noted=45)為前次結果,該技能其後未改。e2e 之 C2、`createServiceManager`、C7 範例與最小骨架以 w-package-tools-e2e 1.0.94 抽出實跑並對拍修前版(服務之保留後占用、他人服務先占、紅框目標缺漏;C10 表格雙擊)。C6 範例碼改貼靜態影格後之逐像素比對(對 1.0.93 之 `captureStable`,4 情境全相同)為前次結果。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。

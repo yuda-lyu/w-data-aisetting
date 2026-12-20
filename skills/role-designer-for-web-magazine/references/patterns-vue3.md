@@ -97,6 +97,8 @@ createApp({
 
 ### 3. 跨 `<script>` 區塊共用元件必須掛到 `window`
 
+> 交使用者直接開啟而拆檔者，作用域與載入方式依 skill[role-designer-for-web-prototype] 之 `references/patterns-vue3.md` 與其〈檔案管理〉，以之為準。
+
 每個 `<script>` 是獨立執行環境，頂層宣告彼此看不到。需要跨檔共用：
 
 ```js

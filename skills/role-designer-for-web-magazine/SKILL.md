@@ -134,6 +134,7 @@ v0 不必包含完整狀態、完整資料或所有細節。它用來驗證方�
 - CDN 版本鎖定，不用 `@latest`。
 - 不用 `styles` 當共用變數名。
 - 引用使用者素材前先複製到本地，不直接 hotlink。
+- 交給使用者直接開啟的 HTML 須能以 `file://` 運作，拆檔與載入方式依 skill[role-designer-for-web-prototype]〈檔案管理〉。
 
 ### Step 7：視覺與互動規則
 

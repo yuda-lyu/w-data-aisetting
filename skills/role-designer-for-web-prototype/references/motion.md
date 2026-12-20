@@ -156,7 +156,7 @@
 @keyframes load-settle { to { transform: none; } }
 ```
 
-時間線：標題各行在 100–990ms 升起，圖在 150–1150ms 打開，說明句與按鈕在 420–980ms 抵達；1.2 秒內全部落定，最多四件事。預載顯示字體（`<link rel="preload" as="font" type="font/woff2" crossorigin>`），讓各行用真正的字體升起；圖加 `fetchpriority="high"` 並給它一個取自圖本身的底色，慢圖才會打開在自己的顏色上而不是空框。
+時間線：標題各行在 100–990ms 升起，圖在 150–1150ms 打開，說明句與按鈕在 420–980ms 抵達；1.2 秒內全部落定，最多四件事。預載顯示字體（`<link rel="preload" as="font" type="font/woff2" crossorigin>`，限 CDN 字型；本機字型檔加 `crossorigin` 在 `file://` 下被擋，見主檔〈檔案管理〉），讓各行用真正的字體升起；圖加 `fetchpriority="high"` 並給它一個取自圖本身的底色，慢圖才會打開在自己的顏色上而不是空框。
 
 ### 遮罩逐行升起
 
