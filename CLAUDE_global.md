@@ -109,7 +109,7 @@
 | 修改檔案局部 | `sed -i`,`awk` 覆寫,行內 `node -e`/`python -c` 寫檔 | **Edit 工具** |
 | 找檔名 / 搜內容 | `find`,`ls -R`,`grep -r` | **Glob / Grep 工具**(§8.2) |
 
-  shell 寫檔多一層引號與跳脫(中文,`$`,反引號,`!`;heredoc 另有 `<<'EOF'` 與 `<<EOF` 之展開差異),錯了是**靜默寫出壞內容**.**例外**:確實需要接管線做流式處理(`node x.mjs | grep -c pattern`,`wc -l < f`)才用 shell;**產出檔案一律 Write**,不因[只是暫存腳本]而放寬.
+  shell 寫檔多一層引號與跳脫(中文,`$`,反引號,`!`;heredoc 另有 `<<'EOF'` 與 `<<EOF` 之展開差異),錯了是**靜默寫出壞內容**(行內程式碼之反引號由 PreToolUse 鉤子擋下).**例外**:確實需要接管線做流式處理(`node x.mjs | grep -c pattern`,`wc -l < f`)才用 shell;**產出檔案一律 Write**,不因[只是暫存腳本]而放寬.
 
 ### 8.2 搜檔案內容一律用 Grep 工具,禁用 Bash `grep -r`
 

@@ -166,5 +166,37 @@ let repo10 = mkRepo('repo10', tplOk, '{ bad json')
 r = run(repo10, home10)
 check('renamed-skills.json 解析失敗時略過清理而不中止', r.code === 0 && /解析失敗/.test(r.out) && fs.existsSync(path.join(sk8(home10, 'old-a'), 'SKILL.md')) && fs.existsSync(path.join(home10, '.claude', 'settings.json')), r.out)
 
+//11. 本庫實際之範本與 hooks/: PreToolUse 鉤子(bash-inline-backtick-guard)之安裝與登錄, 既有登錄不變; 以登錄之指令字串實跑
+{
+    let home11 = path.join(fdT, 'Users', 'hook 使用者')
+    fs.mkdirSync(home11, { recursive: true })
+    let repo11 = mkRepo('repo11', fs.readFileSync(path.join(root, 'settings_global.json'), 'utf8'))
+    for (let f of fs.readdirSync(path.join(root, 'hooks'))) {
+        fs.copyFileSync(path.join(root, 'hooks', f), path.join(repo11, 'hooks', f))
+    }
+    r = run(repo11, home11)
+    let guard = 'bash-inline-backtick-guard.mjs'
+    let fpGuard = path.join(home11, '.claude', 'hooks', guard)
+    let fpGuardSrc = path.join(root, 'hooks', guard)
+    check('新鉤子複製至 ~/.claude/hooks 且內容相同', r.code === 0 && fs.existsSync(fpGuard) && fs.existsSync(fpGuardSrc) && fs.readFileSync(fpGuard).equals(fs.readFileSync(fpGuardSrc)), r.out)
+    let s11 = JSON.parse(fs.readFileSync(path.join(home11, '.claude', 'settings.json'), 'utf8'))
+    let cmdOf = (f) => `node "${home11.replace(/\\/g, '/')}/.claude/hooks/${f}"`
+    let want = [{ matcher: 'Bash', hooks: [{ type: 'command', command: cmdOf(guard), timeout: 10 }] }]
+    check('PreToolUse 登錄:matcher Bash、指令展開 {{HOME}}、timeout 10', JSON.stringify(s11.hooks.PreToolUse) === JSON.stringify(want), JSON.stringify(s11.hooks.PreToolUse))
+    let keep = [{ hooks: [{ type: 'command', command: cmdOf('transcript-size-warn.mjs'), timeout: 10 }] }]
+    check('既有之 UserPromptSubmit、SessionStart 登錄不變', JSON.stringify(s11.hooks.UserPromptSubmit) === JSON.stringify(keep) && JSON.stringify(s11.hooks.SessionStart) === JSON.stringify(keep) && Object.keys(s11.hooks).length === 3, JSON.stringify(s11.hooks))
+    let registered = s11.hooks.PreToolUse?.[0]?.hooks?.[0]?.command || 'node -e "process.exit(9)"'
+    let fire = (command) => spawnSync(registered, { shell: true, input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', timeout: 10000, windowsHide: true })
+    let hit = fire('node -e "`x`"')
+    let decision = ''
+    try {
+        decision = JSON.parse(hit.stdout).hookSpecificOutput.permissionDecision
+    }
+    catch (err) {}
+    check('依登錄之指令實跑:行內程式碼反引號回 deny', hit.status === 0 && decision === 'deny', `status=${hit.status} out=${hit.stdout} err=${hit.stderr}`)
+    let pass = fire('node -e "1"')
+    check('依登錄之指令實跑:一般指令無輸出放行', pass.status === 0 && pass.stdout === '' && pass.stderr === '', `status=${pass.status} out=${pass.stdout} err=${pass.stderr}`)
+}
+
 fs.rmSync(fdT, { recursive: true, force: true })
 console.log(`RESULT cases=${n} fail=${bad}`)

@@ -45,9 +45,16 @@
 
 全文在 `references/install-scripts.md`,核心步驟 6 只留觸發(`npm warn install-scripts`)、一句原則與指向,步驟 7 有對應回報列。載入前先依 `package.json` 判定進入點:有進入點者實際載入(作法同 6a);無進入點、命令列進入點或進入點即安裝腳本者不載入,只確認檔案存在並判定產物;被重裝而產物未更新者與載入失敗者同列使用端裁示。本步驟沒有內附腳本執行,屬文字流程。步驟 6 之 `npm i` 失敗字樣為 `npm error`(舊版 `npm ERR!`)。
 
+## 全域鉤子(`hooks/`,由 `settings_global.json` 登錄、`tools/install-settings.mjs` 安裝)
+
+- `transcript-size-warn.mjs`(UserPromptSubmit、SessionStart):對話紀錄大小提醒。
+- `bash-inline-backtick-guard.mjs`(PreToolUse,matcher `Bash`,時限 10 秒;Gitea #379):指令含行內程式碼旗標(`node`、`python`、`py`、`deno`、`bun` 之 `-e`、`-p`、`-pe`、`-c`、`--eval`、`--print`,python 合寫如 `-Ic`)**且**有 bash 會做指令替換之反引號者,回 `permissionDecision: deny`;其餘與鉤子自身任何例外一律放行。判定依 bash 引號規則(單引號、`$'…'`、註解、heredoc 定界符、`$( )`、`${…}`、算術式)。每次呼叫實測約 60～66 ms(同機空 node 啟動約 53～60 ms,兩趟各 10 次取中位數)。
+- 驗證:`node tools/test-bash-inline-backtick-guard.mjs`(子行程餵 JSON;末段與本機 bash 對照,找不到 bash 印 skip);安裝與登錄在 `tools/test-install-settings.mjs` 第 11 段。**尚未在任何一台實際掛載**(須 `sync.bat` 後),宿主收到 deny 即擋下工具呼叫一節依 PreToolUse 協定與既有守門寫法,未以本鉤子實掛驗證。
+- 現行行為(已知限制):整條指令判定,反引號在同一串之他指令亦擋(`node -e '…' && echo "…"` 一類);`bash -c "…"`、`eval`、腳本檔、由 stdin 餵直譯器、`deno eval` 子命令不擋;`${x-…}` 之預設值於執行期因 `x` 已設而不展開者照擋;`$( )` 之指令替換不在判準內。
+
 ## 全域設定稿件(R6)
 
-`CLAUDE_global.md` 上限 200 行且小於 25,600 位元組;現為 199 行、25,383 位元組(LF 計;餘 216)。新增項以技能承載,全域設定只可於原行內加字。§8.1 禁用表之「修改檔案局部」列含行內 `node -e`/`python -c` 寫檔,改用法與 why 在 `role-handler-for-command-windows` §2.9。§8.1 `cd`／`cat` 系與 §8.2 `grep -r` 之典型錯誤形狀已下放至該技能 §2.10(全域只留規則與一句短因)。
+`CLAUDE_global.md` 上限 200 行且小於 25,600 位元組;現為 200 行、25,472 位元組(LF 計;餘 128)。新增項以技能承載,全域設定只可於原行內加字。§8.1 禁用表之「修改檔案局部」列含行內 `node -e`/`python -c` 寫檔,改用法與 why 在 `role-handler-for-command-windows` §2.9。§8.1 `cd`／`cat` 系與 §8.2 `grep -r` 之典型錯誤形狀已下放至該技能 §2.10(全域只留規則與一句短因)。
 
 §12.1〈執行狀態〉條末併有「回覆中提到之檔案」之寫法(Gitea #373):寫成宿主可開之連結、要使用者看畫面之 HTML／圖以預設程式開啟、不宣稱未驗證之點擊或開啟效果、不架本機伺服器;細節(各宿主行為、開啟指令、派工與子代理不開、範例回覆)在 `role-handler-for-command-windows` §10,其 §0 表一列、description 觸發與完成前勾選一項已對應。§10.1 中 VS Code 外掛之行為標「使用端回報」或「未驗證」,本庫未實點;開啟指令依使用端實測,本庫未實跑。
 
@@ -64,7 +71,7 @@
 | `count-core.mjs` | 三個大型編碼技能之核心字數守門(`--refs` 另列參考檔字數並標逾 12,000 者) | `test-count-core.mjs` |
 | `install-settings.mjs` | 由 `settings_global.json` 產生各台之設定 | `test-install-settings.mjs` |
 
-自檢指令:`node tools/check-skills.mjs`(第一行 `CHECK-SKILLS errors=0 warnings=0`)、`node tools/count-core.mjs`、`node tools/test-check-skills.mjs`、`node tools/test-verify-move.mjs`、`node tools/test-count-core.mjs`、`node tools/test-install-settings.mjs`(末行 `RESULT cases=N fail=0`)。
+自檢指令:`node tools/check-skills.mjs`(第一行 `CHECK-SKILLS errors=0 warnings=0`)、`node tools/count-core.mjs`、`node tools/test-check-skills.mjs`、`node tools/test-verify-move.mjs`、`node tools/test-count-core.mjs`、`node tools/test-install-settings.mjs`、`node tools/test-bash-inline-backtick-guard.mjs`(末行 `RESULT cases=N fail=0`)。
 
 ## 已知缺口與待辦
 
@@ -83,4 +90,4 @@
 
 ## 最近一次驗證
 
-`check-skills` errors=0 warnings=0(42 技能、224 份 .md);`count-core` over=0;`verify-move`(web-spec、magazine、prototype 三技能,`--base HEAD`,附註記檔,`--refs`)missing=0 stale=0 refs=0(redesign、command-windows 為前次結果,其後未改);工具測試 check-skills 94 案、verify-move 50 案 fail=0(install-settings、count-core 為前次結果,其受測檔未改)。web-spec 之 axe 條件以兩檔之條文區塊在無頭 Chromium 實跑(`file://` 改前不跑、改後跑;模擬之正式站名改前後皆不跑)。全域稿之 `verify-move` 為前次結果。test-e2e 之 `verify-move`(missing=0 noted=45)為前次結果,該技能其後未改。e2e 之 C2、`createServiceManager`、C7 範例與最小骨架以 w-package-tools-e2e 1.0.94 抽出實跑並對拍修前版(服務之保留後占用、他人服務先占、紅框目標缺漏;C10 表格雙擊)。C6 範例碼改貼靜態影格後之逐像素比對(對 1.0.93 之 `captureStable`,4 情境全相同)為前次結果。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。
+鉤子新增輪:`check-skills` errors=0 warnings=0、`count-core` over=0、測試 check-skills 94、install-settings 23、verify-move 50、count-core 23、bash-inline-backtick-guard 164 案 fail=0。以下為各技能前次結果:`check-skills` errors=0 warnings=0(42 技能、224 份 .md);`count-core` over=0;`verify-move`(web-spec、magazine、prototype 三技能,`--base HEAD`,附註記檔,`--refs`)missing=0 stale=0 refs=0(redesign、command-windows 為前次結果,其後未改);工具測試 check-skills 94 案、verify-move 50 案 fail=0(install-settings、count-core 為前次結果,其受測檔未改)。web-spec 之 axe 條件以兩檔之條文區塊在無頭 Chromium 實跑(`file://` 改前不跑、改後跑;模擬之正式站名改前後皆不跑)。全域稿之 `verify-move` 為前次結果。test-e2e 之 `verify-move`(missing=0 noted=45)為前次結果,該技能其後未改。e2e 之 C2、`createServiceManager`、C7 範例與最小骨架以 w-package-tools-e2e 1.0.94 抽出實跑並對拍修前版(服務之保留後占用、他人服務先占、紅框目標缺漏;C10 表格雙擊)。C6 範例碼改貼靜態影格後之逐像素比對(對 1.0.93 之 `captureStable`,4 情境全相同)為前次結果。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。

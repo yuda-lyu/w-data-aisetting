@@ -89,7 +89,8 @@
 
 - `tools/` 內每個工具各有 `test-<工具>.mjs`,於 `./tmp/test-<工具>/` 以純 fs 自建夾具、以子行程執行工具;末行 `RESULT cases=N fail=0`;工具之測試須含用法錯誤(離開碼 2、無檢查輸出)、邊界與負例。
 - 新增或修改工具後,對工具本身植入變異(判定符號、計數方式、離開碼、各參數之缺值檢查),逐一以其測試判殺,存活者補案。
-- 盤點:`node tools/test-check-skills.mjs`、`node tools/test-verify-move.mjs`、`node tools/test-install-settings.mjs`、`node tools/test-count-core.mjs`。
+- `hooks/` 內擋工具呼叫之鉤子同樣各有專屬測試(擋放各案、鉤子自身例外放行)。
+- 盤點:`node tools/test-check-skills.mjs`、`node tools/test-verify-move.mjs`、`node tools/test-install-settings.mjs`、`node tools/test-count-core.mjs`、`node tools/test-bash-inline-backtick-guard.mjs`。
 
 ## R12 擴充時先盤點零碎與過時,必要時重整
 
@@ -110,6 +111,7 @@
 | `verify-move.mjs` | `node tools/verify-move.mjs --base HEAD skills/<技能> --refs [--notes <註記檔>]` | `VERIFY-MOVE missing=0 stale=0 refs=0` |
 | `install-settings.mjs` | 各台同步時執行;預覽 `--dry` | 見其測試 |
 | 各測試 | `node tools/test-<工具>.mjs` | 末行 `RESULT cases=N fail=0` |
+| 反引號守門鉤子 | `node tools/test-bash-inline-backtick-guard.mjs` | 末行 `RESULT cases=N fail=0` |
 | 擴充前盤點(R12) | 報告之盤點表;`node tools/verify-move.mjs --base HEAD skills/<技能> --refs --notes <註記檔>` | `missing=0 stale=0 refs=0`;盤點表無空格 |
 | update-pks 自驗 | `node skills/update-pks/scripts/self-test.mjs` | 末行 `RESULT cases=N fail=0` |
 | ai-event 監看程式自驗 | `node skills/role-handler-for-ai-event/scripts/self-test.mjs` | 末行 `RESULT cases=N fail=0` |
