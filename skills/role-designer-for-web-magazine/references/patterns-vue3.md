@@ -93,17 +93,20 @@ createApp({
 
 > **元件名避免相鄰大寫字母**：Vue 的 PascalCase→kebab-case 轉換規則是在「每個大寫字母前」插連字號（`/\B([A-Z])/g`），所以 `IPhoneFrame` 會變成 `<i-phone-frame>`（而非 `<iphone-frame>`），易踩雷；命名時避開相鄰大寫（用 `PhoneFrame` 而非 `IPhoneFrame`），kebab 標籤才直觀。
 
-> 如果走 `.vue` SFC（`vue3-sfc-loader`），則可以用 PascalCase —— 但 SFC 非本文件主軸。
+> 如果走 `.vue` SFC（`vue3-sfc-loader`），則可以用 PascalCase —— 但 SFC 非本文件主軸；交使用者直接開啟者不用（依推論以 `file://` 開啟時 `.vue` 檔載不進來，見 skill[role-designer-for-web-prototype]〈檔案管理〉）。
 
 ### 3. 跨 `<script>` 區塊共用元件必須掛到 `window`
 
 > 交使用者直接開啟而拆檔者，作用域與載入方式依 skill[role-designer-for-web-prototype] 之 `references/patterns-vue3.md` 與其〈檔案管理〉，以之為準。
 
-每個 `<script>` 是獨立執行環境，頂層宣告彼此看不到。需要跨檔共用：
+行內 `<script type="module">` 區塊各自獨立，頂層宣告彼此看不到。一般 `<script>`（行內或 `src`）之間則共用同一個全域詞法範圍：兩處頂層同名的 `const`／`let`（含 `const { ref } = Vue` 這類解構）會使後執行的整段不執行（`Identifier … has already been declared`），故拆出的每個檔用 IIFE 包住。子檔以一般 `<script src="phone-frame.js"></script>` 載入（不要加 `type="module"`：加了以 `file://` 開啟時載不進來，見 skill[role-designer-for-web-prototype]〈檔案管理〉）。兩種情形跨檔共用都掛到 `window`：
 
 ```js
-// 在 phone-frame.js 結尾
-window.PhoneFrame = PhoneFrame;
+// phone-frame.js：整檔包在 IIFE，結尾匯出
+(function () {
+  const PhoneFrame = { /* ... */ };
+  window.PhoneFrame = PhoneFrame;
+})();
 
 // 在主檔
 createApp({

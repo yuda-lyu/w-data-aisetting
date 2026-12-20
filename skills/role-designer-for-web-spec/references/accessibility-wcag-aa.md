@@ -188,7 +188,7 @@ Chrome DevTools → Lighthouse → Accessibility。**目標分數 ≥ 95**。
 ```html
 <script src="https://cdn.jsdelivr.net/npm/axe-core@4.10.2/axe.min.js"></script>
 <script>
-  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:') {
     axe.run().then(results => {
       if (results.violations.length > 0) {
         console.warn('A11y violations:', results.violations);

@@ -28,7 +28,7 @@
         crossorigin="anonymous"></script>
 ```
 
-**載入順序**：React → ReactDOM → Babel → 各元件檔案（每個都用 `<script type="text/babel" src="...">`）。交使用者直接開啟者不可用本句之 `src` 寫法，改依 skill[role-designer-for-web-prototype]〈檔案管理〉。
+**載入順序**：React → ReactDOM → Babel → 各元件的行內 `<script type="text/babel">` 區塊（依相依順序）。元件不以 `src` 拆到外部檔——依推論以 `file://` 開啟時載不進來（skill[role-designer-for-web-prototype]〈檔案管理〉）。
 
 **掛載範例**：
 
@@ -63,7 +63,7 @@ const styles = { container: { ... } };  // 跨檔名稱衝突
 
 ### 2. 獨立的 `<script type="text/babel">` 區塊不共享 scope
 
-每個 Babel script 都是獨立編譯的。要讓元件跨檔可用，檔尾必須明確掛到 `window` 上：
+每個 Babel script 都是獨立編譯的。要讓元件跨區塊可用，區塊尾必須明確掛到 `window` 上：
 
 ```jsx
 function Terminal() { /* ... */ }
@@ -72,7 +72,7 @@ function Line() { /* ... */ }
 Object.assign(window, { Terminal, Line });
 ```
 
-其他檔案才能以 `<Terminal />`、`<Line />` 直接使用。
+其他區塊才能以 `<Terminal />`、`<Line />` 直接使用。
 
 ### 3. 不要使用 `scrollIntoView`
 

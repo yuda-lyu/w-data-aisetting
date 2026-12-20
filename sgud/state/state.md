@@ -32,9 +32,10 @@
 
 ## 交給使用者直接開啟之 HTML(`file://`)
 
-- `role-designer-for-web-prototype`〈檔案管理〉為全庫依據:預設交付單檔;拆檔只用 `file://` 載得進來之方式(一般 `<script src>` 包 IIFE、`data.js`、`<link>`、`<img>`);交付前以無頭瀏覽器開 `file://` 並收主控台訊息。`patterns-react.md`、`patterns-vue3.md` 之拆檔範例與 `app-screens.md`、`patterns-advanced.md`、`motion.md` 相關句已同步;magazine、redesign、command-windows §10.2 只加指向。
+- `role-designer-for-web-prototype`〈檔案管理〉為全庫依據:預設交付單檔;拆檔只用 `file://` 載得進來之方式(一般 `<script src>` 包 IIFE、`data.js`、`<link>`、`<img>`);交付前以無頭瀏覽器開 `file://` 並收主控台訊息。`patterns-react.md`、`patterns-vue3.md` 之拆檔範例與 `app-screens.md`、`patterns-advanced.md`、`motion.md` 相關句已同步;magazine 之 `patterns-react.md`、`patterns-vue3.md` 拆檔與載入句亦同步(vue2 未改);redesign、command-windows §10.2 只加指向。
+- web-spec 之 axe 開發期範例(`SKILL.md`、`references/accessibility-wcag-aa.md`)於 localhost、127.0.0.1 與 `file://` 執行;prototype `references/critique.md` 之截圖經 `w-playwright` 之 headless shell(不起安裝版瀏覽器)。
 - 實測(本庫,headless shell):module `src`、行內 module 匯入本機檔、動態 `import()`、Worker、`fetch`／XHR、SVG 外部 `<use>`、本機 `mask-image`、本機 `crossorigin` 資源被擋;一般 script、link、img、`@font-face`、CSS 背景圖可載。`text/babel src` 與 `vue3-sfc-loader` 僅依原理推論;React、Vue 3 之實際原型離線取不到套件,未實跑。
-- 未改而列回饋:web-spec 之 axe 範例在 `file://` 下靜默不跑;magazine 兩個 patterns 檔之原句仍在;`critique.md` 之安裝版瀏覽器截圖寫法;各 `text/babel` 區塊作用域之敘述未實測。
+- 未改而列回饋:各 `text/babel` 區塊作用域之敘述未實測;magazine `patterns-vue2.md` 之跨 `<script>` 範例未用 IIFE;prototype 參考檔「`file://` 下載不進來」之措辭與 React 參考檔「多個元件檔案」之稱法。
 
 ## update-pks 內附腳本(R10)
 
@@ -82,4 +83,4 @@
 
 ## 最近一次驗證
 
-`check-skills` errors=0 warnings=0(42 技能、224 份 .md);`count-core` over=0;`verify-move`(prototype、magazine、redesign、command-windows 四技能,改前副本比對,附註記檔,`--refs`)missing=0 stale=0 refs=0;工具測試 check-skills 94 案、verify-move 50 案 fail=0(install-settings、count-core 為前次結果,其受測檔未改)。全域稿之 `verify-move` 為前次結果。test-e2e 之 `verify-move`(missing=0 noted=45)為前次結果,該技能其後未改。e2e 之 C2、`createServiceManager`、C7 範例與最小骨架以 w-package-tools-e2e 1.0.94 抽出實跑並對拍修前版(服務之保留後占用、他人服務先占、紅框目標缺漏;C10 表格雙擊)。C6 範例碼改貼靜態影格後之逐像素比對(對 1.0.93 之 `captureStable`,4 情境全相同)為前次結果。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。
+`check-skills` errors=0 warnings=0(42 技能、224 份 .md);`count-core` over=0;`verify-move`(web-spec、magazine、prototype 三技能,`--base HEAD`,附註記檔,`--refs`)missing=0 stale=0 refs=0(redesign、command-windows 為前次結果,其後未改);工具測試 check-skills 94 案、verify-move 50 案 fail=0(install-settings、count-core 為前次結果,其受測檔未改)。web-spec 之 axe 條件以兩檔之條文區塊在無頭 Chromium 實跑(`file://` 改前不跑、改後跑;模擬之正式站名改前後皆不跑)。全域稿之 `verify-move` 為前次結果。test-e2e 之 `verify-move`(missing=0 noted=45)為前次結果,該技能其後未改。e2e 之 C2、`createServiceManager`、C7 範例與最小骨架以 w-package-tools-e2e 1.0.94 抽出實跑並對拍修前版(服務之保留後占用、他人服務先占、紅框目標缺漏;C10 表格雙擊)。C6 範例碼改貼靜態影格後之逐像素比對(對 1.0.93 之 `captureStable`,4 情境全相同)為前次結果。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。

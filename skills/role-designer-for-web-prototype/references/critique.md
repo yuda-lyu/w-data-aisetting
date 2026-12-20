@@ -21,7 +21,7 @@
 
 - **三個寬度**：1440、768、390。每個寬度都截首屏與整頁（整頁太長時分段截）。
 - **工作畫面另加兩個尺寸**：1920×1080；以及目標系統之實際視窗（只在畫面要放進他系統時有，寬高於動工前確認，見 [app-screens.md](app-screens.md) §3）。首屏與整頁照樣各截；每個尺寸都量 `document.documentElement.scrollWidth` 不大於視窗寬；嵌入他系統之整頁者另確認主區之寬度與高度皆填滿視窗（左右無置中留白）。
-- **工具**：用手邊可用的瀏覽器工具——專案或技能根已有 Playwright 時用 `page.screenshot({ fullPage: true })`；否則用 Chrome／Edge 無頭模式（`--headless=new --screenshot=<檔> --window-size=1440,900 <網址或 file:///絕對路徑>`，此法只截視窗大小，整頁要靠調高視窗高度或分段捲動）。沒有任何截圖工具時，在回報中直說評審未能執行，不要假裝看過。
+- **工具**：以 `w-playwright` 啟動受管之 headless shell：`wpw.launchChromium()` → `browser.newPage({ viewport })` → `page.goto(網址或 file:///絕對路徑)` → `page.screenshot({ path, fullPage: true })`（首屏不加 `fullPage`）→ `browser.close()`；專案未裝者，一次性之截圖腳本可自技能根載入，缺瀏覽器以 `wpw.ensureChromium()` 取得（寫法見 skill[role-handler-for-command-windows] §5）。不起安裝版 Chrome／Edge、不直接用 `playwright`／`playwright-core`。沒有任何截圖工具時，在回報中直說評審未能執行，不要假裝看過。
 - **落點**：截圖一律存在 `./tmp/<案名>/shots/`，檔名帶寬度與輪次（`r1-1440-fold.png`、`r1-390-page-2.png`）。
 - **先等字體與圖載入**：截到後備字體的截圖，判斷的一切都不是真的——先修字體載入。
 - **有動效時**：動效做完後再截一輪，逐張找沒出現的內容（沒觸發的揭示會留下空白帶）；需做無障礙時（主檔〈受眾分級〉），另截一輪 `prefers-reduced-motion: reduce` 的畫面，確認內容完整。

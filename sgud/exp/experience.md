@@ -20,6 +20,7 @@
 
 - **以本機伺服器模擬 CDN,不用 `route.fulfill`**:`route.fulfill` 回應不受 CORS 檢查,沒有 `Access-Control-Allow-Origin` 之案例照樣通過,看不出差別;起兩個本機 HTTP 伺服器(不同埠即不同來源)分別回有與無該標頭者才有鑑別力。`context.route('**/*')` 也會攔到 `file://` 之請求,把開頁本身中止。
 - **每一種載入方式配一個 http 對照組**:同一夾具經 http 能載、經 `file://` 不能,才算是 `file://` 之限制;只看 `file://` 一邊分不出夾具寫壞。部分失敗只有主控台訊息或像素變化(SVG 外部 `<use>`、`mask-image`),不拋 `pageerror`,判定要收主控台並量像素。
+- **驗條文內之範例碼,自檔案抽出該區塊跑,改前版取 `git show HEAD:<檔>`**,不手抄;需要「正式站名」當反向對照時,以啟動參數 `--host-resolver-rules` 把假站名指到本機迴路(其餘名稱一律解析失敗),不連網即有 `hostname` 不是 localhost 之一格。
 
 ## 回饋所述之平台行為先實測再寫(R4)
 

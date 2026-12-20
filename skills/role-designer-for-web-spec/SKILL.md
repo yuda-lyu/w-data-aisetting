@@ -170,7 +170,7 @@ L1 設計準則全數適用，另強制包含：
 <!-- axe-core：開發時期自動無障礙檢查 -->
 <script src="https://cdn.jsdelivr.net/npm/axe-core@4.10.2/axe.min.js"></script>
 <script>
-  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:') {
     axe.run().then(results => {
       if (results.violations.length > 0) {
         console.warn('A11y violations:', results.violations);
