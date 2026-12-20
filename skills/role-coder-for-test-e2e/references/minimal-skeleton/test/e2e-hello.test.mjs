@@ -3,7 +3,7 @@
 //  test : npx mocha tmp/e2e-dryrun/test/e2e-hello.test.mjs
 import assert from 'assert'
 import path from 'path'
-import { ensureBrowser, BROWSER_HOOK_TIMEOUT_MS, startServersOnce, launchBrowser, openApp, setLang, typeIntoInput, waitUntilExist, captureStableWithBox, assertBaselineMatch, testDir } from './tools/e2e-setup.mjs'   //輔助工具在 test/tools/
+import { REGEN, ensureBrowser, BROWSER_HOOK_TIMEOUT_MS, startServersOnce, launchBrowser, openApp, setLang, typeIntoInput, waitUntilExist, captureStableWithBox, writeBaseline, assertBaselineMatch, testDir } from './tools/e2e-setup.mjs'   //輔助工具在 test/tools/
 
 const LANGS = ['eng', 'cht']
 const KP = { eng: { btn: 'Submit', hello: 'Hello, ' }, cht: { btn: '送出', hello: '你好, ' } }
@@ -44,7 +44,8 @@ for (const lang of LANGS) {
                 await setLang(page, lang)
                 const buf = await c.run(page, lang)
                 await c.semantic(page, lang)                                       //語意斷言先於寫檔/比對
-                assertBaselineMatch(buf, picPath(lang, c.name), `hello-${lang}-${c.name}`)
+                if (REGEN) writeBaseline(buf, picPath(lang, c.name))               //比對函式不兼寫檔(SKILL §7.10)
+                else assertBaselineMatch(buf, picPath(lang, c.name), `hello-${lang}-${c.name}`)
             })
         }
     })

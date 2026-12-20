@@ -1,6 +1,6 @@
 # 偵測 driven 步驟之等待與同步
 
-> 本檔為 SKILL.md §4.4 第一段之後各項之全文（前六項 2026-12-15 自 SKILL.md 移出，第七項〈點擊之目標與座標於點擊當下取〉其後新增；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
+> 本檔為 SKILL.md §4.4 第一段之後各項之全文（前六項自 SKILL.md 移出，第七項〈點擊之目標與座標於點擊當下取〉其後新增；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
 
 **觸發**：盤點或改寫 `waitForTimeout`、固定秒數等待；`goto` 之 `networkidle`；改成偵測後落在轉址途中（`Execution context was destroyed`）或截到未消失之浮窗；spec 規定之等待；虛擬捲動之樹或清單找目標；切換頁面或系統後點擊被吃掉；以座標點擊（`page.mouse.click`）或依位置挑選目標（「在某區左側」「第一個可見者」）；以 `if` 包住某步、條件不成立即略過；失敗之步每次不同而被測畫面會移動、縮放或重新排版。總則（`waitUntilExist`、`waitForFunction` 不可為 async）在 SKILL.md §4.4 第一段。
 

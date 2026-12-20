@@ -1,6 +1,6 @@
 # 文字輸入 Pattern
 
-> 本檔為 SKILL.md §4.2 之全文（2026-12-15 自 SKILL.md 移出；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
+> 本檔為 SKILL.md §4.2 之全文（SKILL.md 該處只留觸發、一句原則與本檔之連結）。
 
 **觸發**：act 階段要輸入文字（常駐 input、表格 cell editor、搜尋框、Vue v-model／React controlled input）；輸入漏字或焦點跑掉；選擇輸入方式。
 

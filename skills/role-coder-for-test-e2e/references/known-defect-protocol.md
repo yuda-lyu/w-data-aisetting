@@ -1,6 +1,6 @@
 # 壞掉的畫面不得凍結為標準圖（已知缺陷協定）
 
-> 本檔為 SKILL.md §7.5 之全文（2026-12-15 自 SKILL.md 移出；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
+> 本檔為 SKILL.md §7.5 之全文（SKILL.md 該處只留觸發、一句原則與本檔之連結）。
 
 **觸發**：結果畫面出現產品缺陷（未捕捉例外、空白表格、開發伺服器錯誤覆蓋層）；案例走到缺陷徵狀；`createKnownDefect`、`runBaselineCase` 之分流、pending、`defectStages`；缺陷修好後補產。
 

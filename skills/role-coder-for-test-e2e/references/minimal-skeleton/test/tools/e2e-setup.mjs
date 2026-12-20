@@ -9,15 +9,19 @@ import sharp from 'sharp'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import wpw from 'w-playwright'
-import chromiumLaunchArgs from 'w-package-tools-e2e/src/chromiumLaunchArgs.mjs'   //確定性渲染旗標組取自套件, 不手寫(項目與增減以套件為準, 見技能 SKILL.md §8.4); 骨架無橋接檔 e2eLib.mjs 故直接匯入, 正式專案經橋接檔轉出
+import reserveE2ePorts from 'w-package-tools-e2e/src/reserveE2ePorts.mjs'
+import resolveE2ePort from 'w-package-tools-e2e/src/resolveE2ePort.mjs'
+import chromiumLaunchArgs from 'w-package-tools-e2e/src/chromiumLaunchArgs.mjs'   //確定性渲染旗標組取自套件, 不手寫(項目與增減以套件為準, 見技能 references/capture-stability.md〈確定性渲染〉); 骨架無橋接檔 e2eLib.mjs 故直接匯入, 正式專案經橋接檔轉出
 
 const __dir = path.dirname(fileURLToPath(import.meta.url))   //test/tools
 export const projRoot = path.join(__dir, '..', '..')           //專案根: 本模組位於 test/tools/, 上兩層
 export const testDir = path.join(projRoot, 'test')             //test/pics, test/_tmp 由此衍生, 不用 __dir
 const isWin = process.platform === 'win32'
 
-//C14 端點
-const PORT = 18090
+//C14 端點: 基準埠寫死; 保留後取實際埠(被占用時整組移位, 技能 SKILL.md §9.1)
+const BASE_PORT = 18090
+const reservation = reserveE2ePorts([BASE_PORT])
+const PORT = resolveE2ePort(BASE_PORT)
 export const baseUrl = `http://127.0.0.1:${PORT}`
 
 //C13 regen 旗標 (mocha 模式)
@@ -40,7 +44,7 @@ export async function launchBrowser() {
 
 //C2 server lifecycle
 let spawned = []
-let startedBackend = false
+let backendReady = null   //一次性狀態存 Promise: 首次失敗之後同樣失敗, 不默默略過
 function httpOk(url, timeoutMs = 2500) {
     return new Promise((resolve) => {
         const req = http.get(url, (res) => {
@@ -67,13 +71,17 @@ function spawnSrv(name, cmd, args, opts = {}) {
     spawned.push({ name, child })
     return child
 }
-export async function startServersOnce() {
-    if (startedBackend) return
-    startedBackend = true
-    if (!(await httpOk(`${baseUrl}/health`))) {
-        spawnSrv('backend', 'node', ['srv.mjs', String(PORT)])
-        await waitPort(`${baseUrl}/health`, 'dryrun backend')
+async function ensureBackend() {
+    if (await httpOk(`${baseUrl}/health`)) {   //保留後已有回應而非本行程啟動 = 他人占走: 不沿用(手動指定位移者沿用)
+        if (reservation.source === 'auto') throw new Error(`port ${PORT} 於保留後被他人占用, 不沿用; 重跑即重選埠`)
+        return
     }
+    spawnSrv('backend', 'node', ['srv.mjs', String(PORT)])
+    await waitPort(`${baseUrl}/health`, 'dryrun backend')
+}
+export function startServersOnce() {
+    backendReady = backendReady || ensureBackend()
+    return backendReady
 }
 export function cleanup() {
     //同步殺 (exit handler 內非同步 spawn 不會被等待)
@@ -182,6 +190,7 @@ export async function captureStableWithBox(page, target, opts = {}) {
     const items = Array.isArray(target) ? target : [target]
     await page.mouse.move(0, 0)
     const rects = await resolveRects(page, items)
+    if (!opts.allowNoBox && !rects.some((r) => r.width > 0 && r.height > 0)) throw new Error(`captureStableWithBox: 紅框目標皆找不到或尺寸為 0 (${items.map(String).join(' | ')})`)   //不回無框圖(技能 §7.3-7)
     const env = await page.evaluate(() => ({ vw: innerWidth, vh: innerHeight, sx: scrollX, sy: scrollY }))
     let buf = await captureStable(page, opts)
     if (opts.mask) {
@@ -194,6 +203,7 @@ export async function captureStableWithBox(page, target, opts = {}) {
         const right = Math.max(...rects.map((r) => r.x + r.width)) + env.sx, bottom = Math.max(...rects.map((r) => r.y + r.height)) + env.sy
         const bl = Math.max(env.sx + M, left - 6), bt = Math.max(env.sy + M, top - 6)
         const br = Math.min(env.sx + env.vw - M, right + 6), bb = Math.min(env.sy + env.vh - M, bottom + 6)
+        if (br - bl <= 5 || bb - bt <= 5) { if (!opts.allowNoBox) throw new Error(`captureStableWithBox: 框夾邊後過小, 目標可能在畫面外`); return buf }
         const meta = await sharp(buf).metadata()
         const svg = `<svg width="${meta.width}" height="${meta.height}" xmlns="http://www.w3.org/2000/svg"><rect x="${bl + 2.5}" y="${bt + 2.5}" width="${br - bl - 5}" height="${bb - bt - 5}" fill="none" stroke="#f26" stroke-width="5" rx="4" ry="4"/></svg>`
         buf = await sharp(buf).composite([{ input: Buffer.from(svg), top: 0, left: 0 }]).png().toBuffer()
@@ -201,15 +211,15 @@ export async function captureStableWithBox(page, target, opts = {}) {
     return buf
 }
 
-//C9 比對 (REGEN 時寫檔)
+//C13 產製寫檔(只由案例於全部斷言通過後呼叫)
+export function writeBaseline(buf, baselinePath) {
+    fs.mkdirSync(path.dirname(baselinePath), { recursive: true })
+    fs.writeFileSync(baselinePath, buf)
+    console.log('wrote', baselinePath, buf.length, 'bytes')
+}
+//C9 比對(只比對, 不寫檔)
 export function assertBaselineMatch(buf, baselinePath, label, opts = {}) {
     const { maxDiffPixels = 100, threshold = 0.1 } = opts
-    if (REGEN) {
-        fs.mkdirSync(path.dirname(baselinePath), { recursive: true })
-        fs.writeFileSync(baselinePath, buf)
-        console.log('wrote', baselinePath, buf.length, 'bytes')
-        return
-    }
     if (!fs.existsSync(baselinePath)) throw new Error(`標準圖不存在: ${baselinePath} (請先執行對應 e2e --baseline 產製)`)
     const baselineBuf = fs.readFileSync(baselinePath)
     const cap = PNG.sync.read(buf), base = PNG.sync.read(baselineBuf)

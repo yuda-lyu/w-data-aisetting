@@ -2,9 +2,9 @@
 
 對應 SKILL.md §3。**函式名可依專案慣例改，行為不可少**。以下片段中的 `$vo` / `csLogin` / WDrawer / ag-grid / eng-cht 為姊妹專案（Vue 2 + w-component-vue）**範例**；換框架時只替換「登入就緒條件」「settle 訊號」「表格 editor」三處 adapter。
 
-## 0. 最小可執行骨架（clean-room 驗證過，以 w-package-tools-e2e 1.0.67、w-playwright 1.0.8：產圖 2 張、比對 2 passing、改頁面色後比對轉紅，結束後 18090 無監聽）
+## 0. 最小可執行骨架（clean-room 驗證過，以 w-package-tools-e2e 1.0.94、w-playwright 1.0.16：產圖 2 張、比對 2 passing、改頁面色後比對轉紅，結束後 18090 無監聽）
 
-[minimal-skeleton/](minimal-skeleton/) 內為一個不依賴任何業務專案的完整範例：靜態頁 + 靜態 server + 契約實作 + 一個雙語 case。瀏覽器經自有套件 `w-playwright` 啟動（不直接依賴 `playwright`／`playwright-core`，也不用 `npx playwright install`；理由見 skill[role-handler-for-command-windows] §5〈啟動〉，測試中取得瀏覽器之時機依本檔 C1）。在任何已安裝 `w-playwright`、`w-package-tools-e2e`（只取其 `chromiumLaunchArgs` 旗標組）、`sharp`、`pixelmatch`、`pngjs`、`mocha` 的 Node 專案內：
+[minimal-skeleton/](minimal-skeleton/) 內為一個不依賴任何業務專案的完整範例：靜態頁 + 靜態 server + 契約實作 + 一個雙語 case。瀏覽器經自有套件 `w-playwright` 啟動（不直接依賴 `playwright`／`playwright-core`，也不用 `npx playwright install`；理由見 skill[role-handler-for-command-windows] §5〈啟動〉，測試中取得瀏覽器之時機依本檔 C1）。在任何已安裝 `w-playwright`、`w-package-tools-e2e`（只取其 `chromiumLaunchArgs` 旗標組與 `reserveE2ePorts`、`resolveE2ePort`）、`sharp`、`pixelmatch`、`pngjs`、`mocha` 的 Node 專案內：
 
 ```
 minimal-skeleton/
@@ -29,11 +29,11 @@ npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000              #
 
 | 契約 | 套件模組（皆 default export） | 專案組態點 |
 |---|---|---|
-| C1 | `launchBrowser`、`chromiumLaunchArgs`（確定性渲染旗標組，項目以套件原始碼為準：已對 w-package-tools-e2e 1.0.67 核對為八項，列於 SKILL.md §8.4；經 `w-playwright` 啟動） | 瀏覽器之取得掛 `before`；`launchBrowser` 之 `autoInstall`、`installDeps` 預設皆 `true`，專案 wrapper 固定傳 `false`（C1） |
-| C2 / C3 | `createServiceManager`（1.0.11 起 `services[].port` 為基準埠，探測、`spawn({ port })`、`killListeners`、`portOf(name)` 皆用 `E2E_PORT_OFFSET` 位移後之實際埠；reuse 政策；`failureMode:'once'｜'sticky'`；`restart` 殺自建後等 port 釋放、殺後仍被佔或無自建而被佔時 `killForeignOnRestart` 才殺監聽者；服務之 `beforeSpawn({phase,hookArg})` 做「spawn 前必須完成」之前置如 build、重建資料庫）、`resolveE2ePort(基準埠)`（1.0.11 起；基準埠＋環境變數 `E2E_PORT_OFFSET`，未設、空或 `0` 原樣；專案組 `baseUrl`、設定檔內之埠與 `killPortListeners` 之對象一律經此）、`registerCleanupHooks`（root after＋exit／訊號備援，可給 `teardown` 與自訂訊號）、`createTempSettings`（`forbiddenKeys`）、`probeHttp`（`accept`、`identify`）、`killPortListeners`／`listenerPids`／`parseListenerPids`（port 政策原語，只可用於映射表登錄之專屬 port）、`killOwnTree`／`isChildAlive`／`waitChildExit`／`pidExists`／`sleepSync`（所有權原語） | 服務清單、探測判準、是否殺外部監聽者；own 政策（只用自建、port 被佔即拋錯、跨行程互斥）未入套件 v1，沿用專案自建 harness |
+| C1 | `launchBrowser`、`chromiumLaunchArgs`（確定性渲染旗標組，項目以套件原始碼為準：已對 w-package-tools-e2e 1.0.94 核對為八項，列於 capture-stability.md〈確定性渲染〉；經 `w-playwright` 啟動） | 瀏覽器之取得掛 `before`；`launchBrowser` 之 `autoInstall`、`installDeps` 預設皆 `true`，專案 wrapper 固定傳 `false`（C1） |
+| C2 / C3 | `createServiceManager`（1.0.11 起 `services[].port` 為基準埠，探測、`spawn({ port })`、`killListeners`、`portOf(name)` 皆用 `E2E_PORT_OFFSET` 位移後之實際埠；reuse 政策（已導入 `reserveE2ePorts` 時，保留後被占用不沿用，手動指定位移者除外）；`failureMode:'once'｜'sticky'`；`restart` 殺自建後等 port 釋放、殺後仍被佔或無自建而被佔時 `killForeignOnRestart` 才殺監聽者（已導入 `reserveE2ePorts` 時只殺身分確認屬本實例者 `reservation.killOwnListeners`，其餘拋錯；未導入者開此選項即依埠下殺，SKILL §9.2 禁用）；服務之 `beforeSpawn({phase,hookArg})` 做「spawn 前必須完成」之前置如 build、重建資料庫）、`resolveE2ePort(基準埠)`（1.0.11 起；基準埠＋環境變數 `E2E_PORT_OFFSET`，未設、空或 `0` 原樣；專案組 `baseUrl`、設定檔內之埠與 `killPortListeners` 之對象一律經此）、`registerCleanupHooks`（root after＋exit／訊號備援，可給 `teardown` 與自訂訊號）、`createTempSettings`（`forbiddenKeys`）、`probeHttp`（`accept`、`identify`）、`killPortListeners`／`listenerPids`／`parseListenerPids`（埠查詢與下殺原語；依埠下殺只可用於映射表登錄之專屬 port，啟動與 restart 一律不依埠下殺，SKILL §9.2）、`killOwnTree`／`isChildAlive`／`waitChildExit`／`pidExists`／`sleepSync`（所有權原語） | 服務清單、探測判準、是否開 `killForeignOnRestart`（須已導入 `reserveE2ePorts`）；own 政策（只用自建、port 被佔即拋錯、跨行程互斥）未入套件 v1，沿用專案自建 harness |
 | C5 | `openCasePage(browser, { contextOptions, onDialog })` | viewport 等確定性參數 |
 | C6 | `captureStable`（`settle[]`、`beforeShots[]`、`strict`／`strictDefault`、`maskImgSmil`、`imgSmilFill:'static'｜'black'`（`<img>` 內 SVG 動畫區貼去動畫之靜態影格，預設 static；black 僅供等價對照）、`smilRectBasis`、`shotOpts`）、`waitColResizeOverlay`、`waitDrawerReady`、`resetAgGridScroll`、`probeStuckTooltip(page, { rootSel, createError })`（1.0.3 起；`beforeShots` 掛鉤：游標已移開後仍顯示之 hover 型提示框（w-component-vue WTooltip `mode='tooltip'`）即拋錯，SKILL §10〈提示框／hover 殘留〉） | settle 組合、strict 來源、殘留時之錯誤訊息 |
-| C7 | `captureStableWithBox`（`clampTo:'buffer'｜'viewport'`、`guardSmall`、`mask`、`capture` 注入；目標找不到／尺寸 0／夾邊後過小即**拋錯**，`allowNoBox:true` 才容許無框；**被蓋住檢查** `coverCheck:'throw'｜'warn'｜'off'`（預設讀 `E2E_COVER_CHECK`，未設為 throw）；target 另接受**量測型目標** `{ scroll, measure(page), label, probe }`，`probe` 供被蓋住檢查）、`gridContentBox(表格外框, { noRowsSel, noRowsPad })`（標頭∪可見資料列，空表為標頭∪「無資料」訊息；訊息為無邊界文字，1.0.3 起其矩形外擴 `noRowsPad`＝`INK_PAD` 後取聯集）、`itemsUnionBox(項目選擇器或 Locator, { within, scroll, fit, inkPad })`（可見項目聯集；fit 依元素有無可見邊界：有者量元素本身，無者量可見內容（有邊界之子元素與文字）並整體外擴 inkPad＝4（恰為單一有邊界元素者視同框該元素），免紅框壓字，SKILL §7.3-8；fit 另使框線不蓋框外內容——框線置於與相鄰項目**可見範圍**之間隙正中（鄰項有邊界者取元素框，否則取子元素與文字之聯集；空白間隔不算鄰項；四向各取最近一層）；position:fixed 浮層外之內容以命中測試找，框線置於浮層內容與浮層外內容之間隙正中（四周空白照常外擴），SKILL §7.3-9）、`inkRect(矩形, { pad, neighbors })`／`INK_PAD`（canvas 等無 DOM 之緊貼墨跡矩形外擴；neighbors 為鄰項之可見矩形，框線不越過間隙正中）、`canvasInkRects(page, 矩形陣列, { canvas, alpha, bg, trimY })`（讀 canvas 像素把圖表庫回報之寬鬆矩形收斂到實際墨跡，無墨跡回 null；交 inkRect 前用）、`composeBox` 匯出 `BOX_PAD`／`BOX_STROKE`（框幾何常數，量測端據以置中框線）、`composeBox`（`onSkip` 回呼）、`rowBoxSel(i, { order, scope })`、`stepShots`（每步兩張之單步：框目標 → 操作 → 等反應 → 框反應；`before:null`＝兼任） | 夾邊方式（映射表登錄偏離）、整列容器順序 |
+| C7 | `captureStableWithBox`（`clampTo:'buffer'｜'viewport'`、`guardSmall`、`mask`、`capture` 注入；目標找不到／尺寸 0／夾邊後過小即**拋錯**，`allowNoBox:true` 才容許無框；**被蓋住檢查** `coverCheck:'throw'｜'warn'｜'off'`（預設讀 `E2E_COVER_CHECK`，未設為 throw；查目標中心點與上緣往下 6px 兩點，高於可視區之目標只查中心）；target 另接受**量測型目標** `{ scroll, measure(page), label, probe }`，`probe` 供被蓋住檢查）、`gridContentBox(表格外框, { noRowsSel, noRowsPad })`（標頭∪可見資料列，空表為標頭∪「無資料」訊息；訊息為無邊界文字，1.0.3 起其矩形外擴 `noRowsPad`＝`INK_PAD` 後取聯集）、`itemsUnionBox(項目選擇器或 Locator, { within, scroll, fit, inkPad })`（可見項目聯集；fit 依元素有無可見邊界（按鈕、輸入欄、下拉、多行欄與一般元素同依計算後樣式判定）：有者量元素本身，無者量可見內容（有邊界之子元素與文字）並整體外擴 inkPad＝4（恰為單一有邊界元素者視同框該元素），免紅框壓字，SKILL §7.3-8；fit 另使框線不蓋框外內容——框線置於與相鄰項目**可見範圍**之間隙正中（鄰項有邊界者取元素框，否則取子元素與文字之聯集；空白間隔不算鄰項；四向各取最近一層）；position:fixed 浮層外之內容以命中測試找，框線置於浮層內容與浮層外內容之間隙正中（四周空白照常外擴），SKILL §7.3-9）、`inkRect(矩形, { pad, neighbors })`／`INK_PAD`（canvas 等無 DOM 之緊貼墨跡矩形外擴；neighbors 為鄰項之可見矩形，框線不越過間隙正中）、`canvasInkRects(page, 矩形陣列, { canvas, alpha, bg, trimY })`（讀 canvas 像素把圖表庫回報之寬鬆矩形收斂到實際墨跡，無墨跡回 null；交 inkRect 前用）、`composeBox` 匯出 `BOX_PAD`／`BOX_STROKE`（框幾何常數，量測端據以置中框線）、`composeBox`（`onSkip` 回呼）、`rowBoxSel(i, { order, scope })`、`stepShots`（每步兩張之單步：框目標 → 操作 → 等反應 → 框反應；`before:null`＝兼任） | 夾邊方式（映射表登錄偏離）、整列容器順序 |
 | C8 | `maskRegions`、`overlayRegions`、`overlayImageAt`、`cropRegion` | 不可固定之值（產製時間、耗時等）之矩形量測與比對端覆蓋函式（下方 C8 之 `coverUnfixableForCompare`，放專案共用層一處） |
 | C9 | `assertBaselineMatch`（只比對不寫檔：傳入 `regen` 即拋錯；計數逾上限 `headroomRatio`（0.5）印 `[baseline-headroom]`；`opt.collect`：收集器啟用時不符照存證據不拋錯，缺標準圖亦收集）、`createBaselineCollector({ caseKey, enabled })`（1.0.11 起；以案例為單位之收集器，`run(fn)` 以 AsyncLocalStorage 界定範圍，正常結束時有不符即拋固定格式之彙整錯誤；`enabled` 預設依 `E2E_COLLECT==='1'`；`runBaselineCase` 比對端自動使用，見 C9〈收集模式〉） | 不經 `runBaselineCase` 者以 `run` 包住案例本體 |
 | C10 / C11 | `typeIntoInput`、`typeIntoNthInput`、`waitUntilExist` | 預設逾時 |
@@ -48,7 +48,7 @@ npx mocha test/e2e-hello.test.mjs --reporter list --timeout 60000              #
 
 ```js
 import wpw from 'w-playwright'
-import chromiumLaunchArgs from 'w-package-tools-e2e/src/chromiumLaunchArgs.mjs'   //旗標組取自套件，不手寫（項目與增減以套件為準，見 SKILL.md §8.4）；正式專案經 test/tools/e2eLib.mjs 橋接匯入，此處為說明而直接匯入
+import chromiumLaunchArgs from 'w-package-tools-e2e/src/chromiumLaunchArgs.mjs'   //旗標組取自套件，不手寫（項目與增減以套件為準，見 capture-stability.md〈確定性渲染〉）；正式專案經 test/tools/e2eLib.mjs 橋接匯入，此處為說明而直接匯入
 export const BROWSER_HOOK_TIMEOUT_MS = wpw.LAUNCH_HOOK_TIMEOUT_MS
 export async function ensureBrowser() { await wpw.ensureChromium() }   //測試檔之 before 呼叫
 export async function launchBrowser() { return await wpw.launchChromium({ headless: true, autoInstall: false, args: [...chromiumLaunchArgs] }) }
@@ -56,14 +56,19 @@ export async function launchBrowser() { return await wpw.launchChromium({ headle
 
 **瀏覽器之取得集中於 `ensureBrowser()`**（skill[role-coder-for-test] §5.3）：各測試檔於 `before` 先 `this.timeout(BROWSER_HOOK_TIMEOUT_MS)` 再 `await ensureBrowser()`（可能遇首次下載，不沿用 `--timeout`），直跑之產製入口與探查腳本於啟動前呼叫；**案內啟動不自動安裝**：`w-playwright` 之 `autoInstall`、`installDeps` 預設即 `false`；`w-package-tools-e2e` 之 `launchBrowser` 兩者預設皆 `true`，而 `runBaselineCase` 以不帶引數之方式呼叫 `launch`，故專案以自己的 wrapper 固定關閉——`export const launchBrowser = (o) => lib.launchBrowser({ ...o, autoInstall: false, installDeps: false })`（`lib` 為經橋接檔取得之套件函數；Linux 之系統相依於 `before` 以 `ensureChromium` 之 `installDeps` 取得）。瀏覽器尚未安裝時，漏接取得點者即以 `E_BROWSER_MISSING` 失敗；取不到即失敗，不 `skip`。多行程同時首次下載只靠 Playwright 之安裝目錄鎖：後到者最久等約 7.8 分鐘，先到者屆時仍在下載則後到者以 `E_INSTALL` 失敗（依 `w-playwright` README）。
 
-測試端、regen 端、探查腳本全部走 wrapper。旗標組改動＝全量重產，先授權（範圍為全部之定點重產，不是全量執行之全量趟，SKILL §7.9 ①）。啟動一律經 `w-playwright`（`launchChromium`；持久設定檔用 `launchChromiumPersistent`），不直接用 `playwright`／`playwright-core`。**呼叫端未給 `--lang` 時 `w-playwright` 補主機系統語系**（影響 `sans-serif` 等 generic 字族之選字，截圖因而隨主機而變；依該套件 README，本技能未重現）：需跨機器一致者在 wrapper 明給 `lang`（或 `args` 之 `--lang=…`）；w-package-tools-e2e 之 `chromiumLaunchArgs` 已含 `--lang=zh-TW`，本節片段與骨架經其帶入（已對 w-package-tools-e2e 1.0.67 核對）。既有專案由直接啟動改經 `w-playwright` 會使啟動命令列改變（多了 `--lang` 與守門停用之功能；`playwright-core` 版次亦可能不同），依上列旗標組改動辦理（先授權）。
+測試端、regen 端、探查腳本全部走 wrapper。旗標組改動＝全量重產，先授權（範圍為全部之定點重產，不是全量執行之全量趟，SKILL §7.9 ①）。啟動一律經 `w-playwright`（`launchChromium`；持久設定檔用 `launchChromiumPersistent`），不直接用 `playwright`／`playwright-core`。**呼叫端未給 `--lang` 時 `w-playwright` 補主機系統語系**（影響 `sans-serif` 等 generic 字族之選字，截圖因而隨主機而變；依該套件 README，本技能未重現）：需跨機器一致者在 wrapper 明給 `lang`（或 `args` 之 `--lang=…`）；w-package-tools-e2e 之 `chromiumLaunchArgs` 已含 `--lang=zh-TW`，本節片段與骨架經其帶入（已對 w-package-tools-e2e 1.0.94 核對）。既有專案由直接啟動改經 `w-playwright` 會使啟動命令列改變（多了 `--lang` 與守門停用之功能；`playwright-core` 版次亦可能不同），依上列旗標組改動辦理（先授權）。
 
 **對每個啟動之瀏覽器做同一件事（如掛路由、包裝 `close`）：用 `w-playwright` 之 `onBrowserCreated` 鉤子於共用處掛一次，不在每個 `setBrowserTypeForTest` 替身內各包一層啟動**（依其 README）：替身為**取代式**，替身內 `next()` 繞過其下之替身，各包各的必有一處漏掛；鉤子為疊放式、套在最終回傳之瀏覽器上，與替身正交。處理器須 `return` 其 Promise（否則失敗成為未處理之 rejection、啟動不失敗）；鉤子失敗以固定詞彙 `E_LAUNCH_HOOK` reject、不附原錯誤，wrapper 須經 `funLog('hook-error')` 印出原錯誤；鉤子於替身回傳後才套，替身內不得斷言已掛好，須啟動完成後才斷言。**典型錯誤形狀**：測試自設替身後，啟動之瀏覽器未掛路由而連到真實外網，只在該案才出現。
 
 ## C2 startServersOnce / cleanup
 
 ```js
-let spawned = [], startedBackend = false, startedFrontend = false
+import reserveE2ePorts from 'w-package-tools-e2e/src/reserveE2ePorts.mjs'   //正式專案經 test/tools/e2eLib.mjs 橋接匯入
+import resolveE2ePort from 'w-package-tools-e2e/src/resolveE2ePort.mjs'
+const BACKEND_PORT = 11006, FRONTEND_PORT = 8090                          //基準埠(映射表載明)
+const reservation = reserveE2ePorts([BACKEND_PORT, FRONTEND_PORT])        //最上層、早於任何 resolveE2ePort／createServiceManager; 被占用時整組移位(SKILL §9.1)
+const apiBaseUrl = `http://127.0.0.1:${resolveE2ePort(BACKEND_PORT)}`, baseUrl = `http://127.0.0.1:${resolveE2ePort(FRONTEND_PORT)}`
+let spawned = [], backendReady = null, frontendReady = null                //一次性狀態存 Promise: 首次失敗之後同樣失敗, 不默默略過
 function httpOk(url, timeoutMs = 2500) {            //health 應回專案識別（如 { project:'w-web-xxx' }），reuse 才不會認錯服務；認不出 → 不 reuse，另選 port 或 fail-fast
     return new Promise((resolve) => {
         const req = http.get(url, (res) => { let s = ''; res.on('data', (d) => { s += d }); res.on('end', () => resolve(res.statusCode === 200 && s.includes(PROJECT_ID))) })
@@ -72,10 +77,19 @@ function httpOk(url, timeoutMs = 2500) {            //health 應回專案識別�
 }
 async function waitPort(url, label, timeoutMs) { const t0 = Date.now(); while (Date.now() - t0 < timeoutMs) { if (await httpOk(url)) return; await new Promise((r) => setTimeout(r, 500)) } throw new Error(`等待 ${label} 逾時`) }
 function spawnSrv(name, cmd, args, opts = {}) { const child = spawn(cmd, args, { cwd: projRoot, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, ...opts }); child.stdout.on('data', () => {}); child.stderr.on('data', () => {}); spawned.push({ name, child }); return child }
+async function ensureSrv(label, url, timeoutMs, spawnIt) {
+    if (await httpOk(url)) {   //保留後已有回應而非本實例啟動 = 他人占走: 不沿用、不下殺(開發中要沿用既有服務者手動設 E2E_PORT_OFFSET)
+        if (reservation.source === 'auto') throw new Error(`${label} 之埠於保留後被他人占用, 不沿用; 重跑即重選埠`)
+        return
+    }
+    await spawnIt(); await waitPort(url, label, timeoutMs)
+}
 export async function startServersOnce({ backendOnly = false } = {}) {
-    if (!startedBackend) { startedBackend = true; if (!(await httpOk(`${apiBaseUrl}/health`))) { await seedDb(); spawnSrv('backend', 'node', ['srv.mjs']); await waitPort(`${apiBaseUrl}/health`, 'backend', 60000) } }
+    backendReady = backendReady || ensureSrv('backend', `${apiBaseUrl}/health`, 60000, async () => { await seedDb(); spawnSrv('backend', 'node', ['srv.mjs', '--port', String(resolveE2ePort(BACKEND_PORT))]) })
+    await backendReady
     if (backendOnly) return                                                     //單一 started 旗標會讓前端永遠沒被 spawn
-    if (!startedFrontend) { startedFrontend = true; if (!(await httpOk(baseUrl))) { spawnSrv('frontend', 'npm', ['run', 'serve', '--', '--port', String(FRONTEND_PORT)], { shell: isWin }); await waitPort(baseUrl, 'frontend', 180000) } }
+    frontendReady = frontendReady || ensureSrv('frontend', baseUrl, 180000, () => spawnSrv('frontend', 'npm', ['run', 'serve', '--', '--port', String(resolveE2ePort(FRONTEND_PORT))], { shell: isWin }))
+    await frontendReady
 }
 export function cleanup() {                          //同步殺：exit handler 內非同步 spawn 不會被等待
     for (const { child } of spawned) { try { isWin ? execSync(`taskkill /F /T /PID ${child.pid}`, { stdio: 'ignore', windowsHide: true }) : child.kill('SIGKILL') } catch (e) {} }
@@ -91,7 +105,8 @@ process.on('exit', cleanup); process.on('SIGINT', () => { cleanup(); process.exi
 
 ```js
 //經 test/tools/e2eLib.mjs 橋接；services[].port 寫基準埠，服務以 spawn 收到之 port（實際埠）啟動，不可在服務端寫死
-let sm = createServiceManager({ services: [
+reserveE2ePorts([11006, 8090])   //最上層先保留(SKILL §9.1); 之後保留後被占用不沿用、restart 只殺身分確認屬本實例者
+let sm = createServiceManager({ failureMode: 'sticky', services: [   //首次失敗之後同樣失敗(預設 'once' 之後續呼叫不重試也不拋錯, 保留後被占用時第二次呼叫會打到他人服務)
     { name: 'backend', port: 11006, spawn: ({ args, env, port }) => spawn('node', ['srv.mjs', '--port', String(port), ...args], { stdio: 'ignore', env, windowsHide: true }) },
     { name: 'frontend', port: 8090, spawn: ({ port }) => spawn('npx', ['vue-cli-service', 'serve', '--port', String(port)], { stdio: 'ignore', shell: true, windowsHide: true }) },
     //自訂探測網址：給函數 (port) => 網址；給字串者其埠須等於基準埠（位移時改為實際埠，不等即拋錯）
@@ -114,8 +129,9 @@ function cleanupTempSettings() {                            //由 cleanup() 呼�
     try { const d = join(testDir, '_tmp'); if (fs.existsSync(d) && fs.readdirSync(d).length === 0) fs.rmdirSync(d) } catch (e) {}
 }
 export async function restartBackend(pathSettings = './settings.json', envOverride = null) {
-    //1. 殺自己 spawn 的 backend  2. port 仍被佔（reuse 或手動啟動之同專案後端）→ OS 層 netstat/taskkill（posix lsof/kill）——明文例外，前提：該 port 專屬本專案
-    //3. 等 port 真釋放（≤5s）  4. spawn 帶 settings 路徑，env 淺合併 envOverride（讓 .env 同名鍵失效）  5. waitPort
+    //1. 殺自己 spawn 的 backend，等 port 真釋放（≤5s）
+    //2. 仍被佔：只殺身分確認屬本實例之監聽者 reservation.killOwnListeners(埠)；回傳 skipped 非空（占用者非本實例）或查詢失敗即報錯，不依埠下殺（lifecycle-ports-isolation.md）
+    //3. spawn 帶 settings 路徑與實際埠，env 淺合併 envOverride（讓 .env 同名鍵失效）  4. waitPort
 }
 ```
 
@@ -164,7 +180,7 @@ export async function setLang(page, lang) {
 
 ## C6 captureStable
 
-片段只列契約要點；`<img>` SMIL 動畫區之處理對照 w-package-tools-e2e 1.0.93 之 `captureStable`，套件另有樣式表就緒等待（`waitStyles`）等，完整行為以套件原始碼為準。
+片段只列契約要點；`<img>` SMIL 動畫區之處理對照 w-package-tools-e2e 1.0.94 之 `captureStable`，套件另有樣式表就緒等待（`waitStyles`）等，完整行為以套件原始碼為準。
 
 ```js
 export async function captureStable(page, opts = {}) {
@@ -235,7 +251,7 @@ async function pasteStaticFrames(buf, rects) {   //以區外左側像素色填�
 }
 ```
 
-**`<img>` 動畫區必須用頁面座標**：頁面捲動後以視窗座標遮罩會落在錯的位置，動畫本身露出；且 Chrome 會暫停視窗外 `<img>` 之動畫，連拍因此「穩定」於一個不固定之影格——截圖看似 settle、跨執行卻不同。頁高不超過視窗之頁面兩者等價。套件 `captureStable` 之 `smilRectBasis` 預設 `'auto'`（全頁截圖用 `'page'`、視窗截圖用 `'viewport'`；給 `shotOpts.clip` 時一律再減去 clip 原點）；明給 `'viewport'` 只供重現舊行為做等價對照。
+**`<img>` 動畫區之座標須與截圖同座標系，全頁截圖必須用頁面座標**：全頁截圖時頁面捲動後以視窗座標遮罩會落在錯的位置，動畫本身露出；且 Chrome 會暫停視窗外 `<img>` 之動畫，連拍因此「穩定」於一個不固定之影格——截圖看似 settle、跨執行卻不同。頁高不超過視窗之頁面兩者等價。套件 `captureStable` 之 `smilRectBasis` 預設 `'auto'`（全頁截圖用 `'page'`、視窗截圖用 `'viewport'`；給 `shotOpts.clip` 時一律再減去 clip 原點）；明給 `'viewport'` 只供重現舊行為做等價對照。
 
 ## C7 captureStableWithBox（紅框後合成）
 
@@ -254,6 +270,8 @@ export async function captureStableWithBox(page, target, opts = {}) {
     await page.waitForTimeout(300); await page.mouse.move(0, 0)
     //目標、遮罩、捲動量「皆在截圖之前」量（同一時點，截圖後再量會量到截圖期間之變動）
     const rects = await resolveRects(page, items)
+    //找不到目標或尺寸為 0 就拋錯, 不回無框圖(SKILL §7.3-7); 確屬設計者顯式傳 allowNoBox:true
+    if (!opts.allowNoBox && !rects.some((r) => r.width > 0 && r.height > 0)) throw new Error(`captureStableWithBox: 紅框目標皆找不到或尺寸為 0 (${items.map(String).join(' | ')})`)
     const env = await page.evaluate(() => ({ vw: innerWidth, vh: innerHeight, sx: scrollX, sy: scrollY }))
     const maskRects = opts.mask ? await resolveMaskRects(page, opts.mask, env) : []   //sel 或 { sel, fixedWidth }
     let buf = await captureStable(page, opts)
@@ -264,6 +282,7 @@ export async function captureStableWithBox(page, target, opts = {}) {
         const right = Math.max(...rects.map((r) => r.x + r.width)) + env.sx, bottom = Math.max(...rects.map((r) => r.y + r.height)) + env.sy
         //夾邊：技能 §8.3 規定夾在截圖當下之視窗內（clampTo:'viewport'）；夾在整張 buffer 內（clampTo:'buffer'）為合法偏離，須登錄映射表（頁高 ≤ 視窗時兩者等價）
         const bl = Math.max(env.sx + M, left - 6), bt = Math.max(env.sy + M, top - 6), br = Math.min(env.sx + env.vw - M, right + 6), bb = Math.min(env.sy + env.vh - M, bottom + 6)
+        if (br - bl <= 5 || bb - bt <= 5) { if (!opts.allowNoBox) throw new Error(`captureStableWithBox: 框夾邊後過小(${Math.round(br - bl)}x${Math.round(bb - bt)}), 目標可能在畫面外`); return buf }
         const meta = await sharp(buf).metadata()
         const svg = `<svg width="${meta.width}" height="${meta.height}" xmlns="http://www.w3.org/2000/svg"><rect x="${bl + 2.5}" y="${bt + 2.5}" width="${br - bl - 5}" height="${bb - bt - 5}" fill="none" stroke="#f26" stroke-width="5" rx="4" ry="4"/></svg>`
         buf = await sharp(buf).composite([{ input: Buffer.from(svg), top: 0, left: 0 }]).png().toBuffer()   //疊圖在遮罩之後
@@ -360,7 +379,9 @@ export async function typeIntoInput(page, locator, value) {
 }
 export async function typeIntoCell(page, rowIndex, colId, value) {   //【adapter】ag-grid
     const cell = page.locator(`.ag-row[row-index="${rowIndex}"] .ag-cell[col-id="${colId}"]`).first()
-    await cell.scrollIntoViewIfNeeded(); await cell.dblclick()
+    await cell.scrollIntoViewIfNeeded()
+    const box = await cell.boundingBox()
+    await cell.dblclick({ position: { x: box.width / 2, y: Math.min(6, box.height / 4) } })   //雙擊取上緣(下緣常被隱形捲軸層蓋住, text-input-patterns.md Pattern B)
     const inp = page.locator('.ag-cell-editor input, .ag-cell-edit-wrapper input').first(); await inp.waitFor({ state: 'visible' }); await page.waitForTimeout(800)
     await typeIntoInput(page, inp, value); await page.keyboard.press('Enter'); await page.waitForTimeout(500)
 }

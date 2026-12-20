@@ -1,6 +1,6 @@
 # 場景手冊
 
-> 本檔為 SKILL.md §10 之全文（2026-12-15 自 SKILL.md 移出；SKILL.md 該處只留觸發、一句原則與本檔之連結）。
+> 本檔為 SKILL.md §10 之全文（SKILL.md 該處只留觸發、一句原則與本檔之連結）。
 
 **觸發**：下表任一場景（高頻 API、模擬 client IP、in-memory 計數清除、瀏覽器 console 之斷言、以後端 serve 之 `dist/` 開頁、server 注入語系、email round-trip、統計／依時間漂移、成功訊息、按鈕視覺鎖、雙擊／並發防護、提示框／hover 殘留、build hash／產製日期、檔案上傳、另開分頁、拖曳調整寬度、地圖／三維畫布之圖徵、全畫面圖片瀏覽器、編輯器內鍵盤觸發之提示區、彈窗內多分頁、示範頁沒有某功能之用法）。
 
@@ -10,7 +10,7 @@
 | 模擬不同 client IP | `ctx.route('**/*')` 僅本機 URL 加 `X-Forwarded-For`（`newContext({extraHTTPHeaders})` 會套到 CDN → icon 缺圖）；絕不封 127.0.0.1；後端不信任 XFF 的專案改 fixture log |
 | in-memory 計數清除 | 僅本機 + token 放行的清除 API，`beforeEach` 打；fail-closed 情境依 skill[role-coder-for-test] §3 下沉 |
 | 瀏覽器 console 之斷言（純語意 e2e：只收 console、無標準圖） | `page.on('console')` 收集；判定以 `msg.args()[i].jsonValue()` 之結構化內容為準——`msg.text()` 對物件引數之表示隨 Playwright 版本而異（提案端：舊版為 `JSHandle@object`，較新版為預覽字串如 `{errType: string}`），只認其一之斷言換版即紅；字串引數已在 `msg.text()` 內，把 `text` 與各引數之 `jsonValue()` 串成一段時同一文字出現兩次，斷言之正規式須容許；等待以輪詢「某則 console 出現」為條件（§4.4），不用固定秒數。**「console 不含某資料」之否定斷言須另有正向證據**：被測路徑之那則 console（如 catch 內之摘要）確實出現，否則路徑沒執行時照綠。要走失敗路徑時**只讓目標請求失敗**：`page.route` 依請求本體判別目標函數（如 `postDataBuffer()` 含函數名）才 `abort`；全部中止共用之 API 端點會使連線閘後之同步不完成，目標函數根本不被呼叫（提案端：用戶端只印重試訊息） |
-| 以後端 serve 之建置產物（`dist/`）開頁之案例 | 被測物是已建置之 `dist/`，不是 `src/`：改 `src/` 後不重建即驗不到（提案端：只改 `src/` 之變異存活；全套因當時 `dist/` 為舊建置而綠，重建後才紅）。改前端後先重建；不動正式 `dist/` 者建至暫存夾、暫時覆蓋後跑並還原——覆蓋前備份逐檔 sha256 清單，還原後逐檔回驗**且無多餘檔**（後端啟動時可能改寫被 gitignore 之入口檔），專案特有之建置後處理（入口檔之路徑轉換等）照做。變異驗證亦同：變異改 `src/` 後須重建才進到被測物。覆蓋／還原用共用套件 `w-package-tools-e2e` 之 `createDistGuard`（備份、`useBuild`、還原與逐檔回驗、崩潰後自癒），起後端前以其 `warnDistStale` 告警 `dist/` 舊於 `src/`，不各自手寫（已對 w-package-tools-e2e 1.0.67 核對，2026-11-30） |
+| 以後端 serve 之建置產物（`dist/`）開頁之案例 | 被測物是已建置之 `dist/`，不是 `src/`：改 `src/` 後不重建即驗不到（提案端：只改 `src/` 之變異存活；全套因當時 `dist/` 為舊建置而綠，重建後才紅）。改前端後先重建；不動正式 `dist/` 者建至暫存夾、暫時覆蓋後跑並還原——覆蓋前備份逐檔 sha256 清單，還原後逐檔回驗**且無多餘檔**（後端啟動時可能改寫被 gitignore 之入口檔），專案特有之建置後處理（入口檔之路徑轉換等）照做。變異驗證亦同：變異改 `src/` 後須重建才進到被測物。覆蓋／還原用共用套件 `w-package-tools-e2e` 之 `createDistGuard`（備份、`useBuild`、還原與逐檔回驗、崩潰後自癒），起後端前以其 `warnDistStale` 告警 `dist/` 舊於 `src/`，不各自手寫（已對 w-package-tools-e2e 1.0.94 核對） |
 | server 注入語系之初始畫面 | 打後端 serve 的 build 非 dev server；保留不可變模板或冪等還原佔位符；URL 不帶 `?lang=`；**最低覆蓋**：連線中畫面（`page.route` 攔截不回應使懸置；abort 會變斷線畫面）＋ 登入 / 主畫面；其他連線狀態以前端狀態 API 強制切換（setup 例外） |
 | email round-trip（重設密碼、變更通知、註冊驗證信） | 先三步探測（建收件匣→產品寄信→API 讀全文）再擴案例；一收信者一個 API 可讀之收件匣，收件匣不足時多帳號＋「收件匣→金鑰」對應；涉信案例才用真實 SMTP，其餘指向拒絕埠；假時鐘會讓 Date 標頭落在過去而送不到，後端殼補 `date: Date.now()`；輪詢取信（案例起始減 1 分鐘、同主旨多封以識別碼排除）；憑證缺 fail-fast 不 skip；信件標準圖用固定版式檢視器頁（無時間、密碼／識別碼黑條），不截儀表板；先盤點產品全部寄信點（grep 寄信呼叫與設定之信件鍵），每個寄信點至少一個收信案例，不只做最先想到的那種信；斷言以逐行純文字對 spec〈信件對照〉；模板或文案改版（版式、點名所屬系統、結果頁文案）時模板檔、spec〈信件對照〉、測試之期望文字三處同步並 grep 舊主旨，只重產含信件與結果頁之圖；只能由套件改的文案先寫建議檔、升版後再改三處。全文：[mail-roundtrip-verification.md](mail-roundtrip-verification.md) |
 | 統計 / 依時間漂移 | 後端確定性優先：假時鐘（§8.2）、mock 資料集（settings 開關）、fixture log（非 ISO 檔名繞過輪替清理）、合成 log 目錄 + `restartBackend`；仍漂移先查為何漂移（§8.2〈盤點寫入時鐘與讀取時鐘〉），查明不可固定才貼圖覆蓋 |

@@ -11,7 +11,7 @@
 |---|---|
 | 後端 | `node srv.mjs`（port NNNNN，≥ 8000、與他專案錯開、寫死不隨機） |
 | 前端 | (a) `npm run serve`（port NNNN，≥ 8000 且與他專案錯開）/ (b) 先 `npm run build`，由後端 serve `dist` |
-| w-screenctl | `SCREENCTL_TOKEN_FILE=./tmp/screenctl.token CHROME_USER_DATA=./tmp/screenctl-user-data node node_modules/w-screenctl/g.mjs --evaluate --no-system`（port 7000，被佔用以 `PORT` 另選；1.0.27 起除 `/health` 外須帶 `Authorization: Bearer <token>`，見 SKILL.md §11.3） |
+| w-screenctl | `SCREENCTL_TOKEN_FILE=./tmp/screenctl.token SCREENCTL_AUDIT_LOG_FILE=./tmp/screenctl-audit.jsonl CHROME_USER_DATA=./tmp/screenctl-user-data node node_modules/w-screenctl/g.mjs --evaluate --no-system`（port 7000，被佔用以 `PORT` 另選；1.0.27 起除 `/health` 外須帶 `Authorization: Bearer <token>`，見 SKILL.md §11.3） |
 | seed 腳本 | `g_initialTestData.mjs`（hermetic：e2e 進場先刪 DB 目錄再跑；偵測 stdout `finish.`） |
 | e2e 執行 | 單獨跑某檔：`npx mocha test/e2e-<flow>.test.mjs --reporter list --timeout NNNNNN` / 逐檔隔離（獨立程序）：`node test/tools/run-e2e-isolated.mjs` |
 | 共用實作 | `test/tools/e2eLib.mjs` 單一橋接 → `w-package-tools-e2e/src/`（devDependency，寫明版號）；`e2e-setup.mjs` 只留組態與專案專屬原語 |
@@ -34,7 +34,7 @@
 
 | 契約 | 本專案實名 / 模式（括號內為套件模組與選項） | 偏離與依據 |
 |---|---|---|
-| C1 launch wrapper | `launchBrowser()`；旗標組：取自 w-package-tools-e2e 之 `chromiumLaunchArgs`（項目數以套件為準，SKILL.md §8.4）/ 專案自訂（列出與套件之差異） | 例：專案另加 `--font-render-hinting=none`，依據＝本專案 2026-xx 字形重畫症狀；尚未改用套件現行旗標組因需全量重產 |
+| C1 launch wrapper | `launchBrowser()`；旗標組：取自 w-package-tools-e2e 之 `chromiumLaunchArgs`（項目數以套件為準，見 capture-stability.md〈確定性渲染〉）/ 專案自訂（列出與套件之差異） | 例：專案另加 `--font-render-hinting=none`，依據＝本專案 2026-xx 字形重畫症狀；尚未改用套件現行旗標組因需全量重產 |
 | C2 server lifecycle | `startServersOnce({ backendOnly })` / `cleanup()`；root `after` + 直跑顯式 cleanup | |
 | C3 換設定重啟 | `restartBackend(path, envOverride)` / `genTempSettings(overrides)` → `test/_tmp/settings-e2e-*.json`（cleanup 刪除；絕不放 `./tmp/`） | |
 | C4 DB 重置 | `resetToBaseSeed()`（直接 DB）/ `resetDb(browser, seed)`（throwaway page）/ 快照複製（快照位置；快照不含之實體檔清單見〈全量執行與臨時實例〉） | |
@@ -42,7 +42,7 @@
 | C6 截圖 | `captureStable(page, { initialWaitMs: 1500 })`；截圖範圍：全頁 / 視窗（含重排原因，見技能 §8.5） | 例：某流程改視窗截圖，依據＝全頁截圖觸發 resize 使抽屜翻面／圖片瀏覽器重排（探測 log 路徑） |
 | C7 紅框 | `captureStableWithBox`：sharp 合成 / **DOM 注入（缺口，待遷移）** | |
 | C8 遮罩 | `maskRegions` / `overlayRegions`（`_staref-*` 自舉）/ `{ sel, fixedWidth }`；非決定性畫布：比對端「標準圖覆蓋＋DOM 貼回」（函式名、貼回目標清單、命中數自測腳本）；跨流程共有動態區（主頁即時數值）之共用覆蓋函式；**不可固定之值清單**（每列：值／出現之流程與畫面／覆蓋函式／語意斷言，見 unfixable-values-masking §2） | 例：地圖／三維畫布不填黑，依據＝手冊須見畫面；產製時間、耗時採比對端覆蓋而不填黑，依據＝手冊須見版本行；半透明貼回層之殘餘風險列觀察項 |
-| C9 比對 | `assertBaselineMatch(buf, path, label, opts)` / `assertOrRegenBaseline(assert, flow, file, buf, opts)`；pixelmatch `includeAA:false, threshold 0.1, maxDiffPixels 100`；fail-dump `./testPending/` | |
+| C9 比對 | `assertBaselineMatch(buf, path, label, opts)`（只比對不寫檔；寫檔只在 C13 產製入口、全部斷言通過後為之，套件 `runBaselineCase`）；pixelmatch `includeAA:false, threshold 0.1, maxDiffPixels 100`；fail-dump `./testPending/` | |
 | C10 輸入 | `typeIntoInput(page, locator, value)`；表格 `typeIntoCell` / `fillAgGridCell` | |
 | C11 偵測等待 | `waitUntilExist(page, label, fn, { timeout, arg })` | |
 | C12 settle 訊號 | `waitDrawerReady`（`[state]`）/ `waitMutationSettled`（簽章） | |
@@ -63,7 +63,7 @@
 - 例：統計頁確定性資料：`settings.staEventMock=true`（mock 資料集）/ fixture log `logs/e2e-*-fixture.log` / 合成 log 目錄 + `restartBackend(genTempSettings({ logFd }))`
 - 例：in-memory 計數清除 API：`/api/cleanKpIpCallApi?token=…`
 - 例：端到端不變式 helper：`getResolvedActiveTargets(page, userId)`
-- 例：`e2e-doubleclick` 為 API-level（後端 mutex 契約：兩次皆成功 / 一成功一 reject）
+- 例：`api-doubleclick`（直呼後端 API 驗 mutex 契約：兩次皆成功 / 一成功一 reject；act 不經真 UI 者不以 `e2e-` 命名，SKILL §4.1）
 - 例：api 測試層 root `after` 強制 `process.exit()`（第三方 client 內部 `setInterval` 無法 close）
 
 ### 已知缺口 / 待辦（對照技能 audit 指令）

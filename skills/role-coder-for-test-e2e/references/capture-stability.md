@@ -12,7 +12,7 @@
 
 負面斷言（已驗證無效）：warmup dummy screenshot、`fonts.ready` 單獨用、拉長固定 sleep、雙重 rAF（表格載入／重排改用「列內容＋容器／標頭／列幾何＋捲動量」簽章連續穩定，套件 `waitGridIdle`）。
 
-`<img>` 內 SMIL 動態區一律以**頁面座標**（視窗座標＋捲動量，與全頁截圖同座標系）量測後遮蔽。用視窗座標則：頁面捲動後遮罩落在錯的位置、動畫露出，且 Chrome 暫停視窗外之 `<img>` 動畫，連拍因而「穩定」於一個不固定之影格——看似 settle、跨執行卻不同；頁高不超過視窗者兩者等價，故不易被觀察到。
+`<img>` 內 SMIL 動態區之量測座標須與截圖同一座標系：全頁截圖用**頁面座標**（視窗座標＋捲動量），視窗截圖（`fullPage:false`）用視窗座標（套件 `captureStable` 之 `smilRectBasis` 預設 `'auto'` 依此切換，給 `shotOpts.clip` 時再減 clip 原點）。全頁截圖卻用視窗座標則：頁面捲動後遮罩落在錯的位置、動畫露出，且 Chrome 暫停視窗外之 `<img>` 動畫，連拍因而「穩定」於一個不固定之影格——看似 settle、跨執行卻不同；頁高不超過視窗者兩者等價，故不易被觀察到。
 
 **點擊後 capture 前必 park mouse** 並等 hover-leave + chain animation（1500ms 級）。tooltip：park 觸發 mouseleave 即消失；全屏遮罩（dialog）出現時，瀏覽器於版面變動後不需移動游標即重新命中，並對遮罩下之觸發區派發 mouseleave——遮罩不會擋住 mouseleave（實測）。park 後 tooltip 仍在就不是可接受狀態，依 §10〈提示框／hover 殘留〉判別成因，不凍結為標準圖，也不可用合成事件強清。
 
@@ -22,7 +22,7 @@
 
 ## 確定性渲染：旗標組由單一 wrapper 供給（原 §8.4）
 
-headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶發散落差異，CJK 較穩故常只 eng 中招）。旗標組由共用套件 `w-package-tools-e2e` 之 `chromiumLaunchArgs` 供給，不各自手寫：共 8 項——光柵化 6 項 `--disable-gpu` `--force-color-profile=srgb` `--disable-lcd-text` `--disable-font-subpixel-positioning` `--disable-skia-runtime-opts` `--disable-partial-raster`，加語系 `--lang=zh-TW`（Chromium 159 起不再繼承主機語系，generic 字族隨之改變）與 `--disable-smooth-scrolling`（捲動即時到位，免動畫相位造成時序競賽；使用端回報 Chromium 159 之預設已非平滑，旗標仍保留以免日後預設改回）（已對 w-package-tools-e2e 1.0.67 核對；增減以套件為準）。須另加旗標者經 `launchBrowser` 之 `opt.args` 附加；各專案之偏離在映射表寫依據；`--font-render-hinting=none` ≠ `--disable-font-subpixel-positioning`；不假設旗標有效，用 CDP `SystemInfo.getInfo` 印 `featureStatus`。與 per-case fresh browser 綁定使用。
+headless Chromium 預設 GPU 光柵化 + subpixel AA 非決定性（拉丁字偶發散落差異，CJK 較穩故常只 eng 中招）。旗標組由共用套件 `w-package-tools-e2e` 之 `chromiumLaunchArgs` 供給，不各自手寫：共 8 項——光柵化 6 項 `--disable-gpu` `--force-color-profile=srgb` `--disable-lcd-text` `--disable-font-subpixel-positioning` `--disable-skia-runtime-opts` `--disable-partial-raster`，加語系 `--lang=zh-TW`（Chromium 159 起不再繼承主機語系，generic 字族隨之改變）與 `--disable-smooth-scrolling`（捲動即時到位，免動畫相位造成時序競賽；使用端回報 Chromium 159 之預設已非平滑，旗標仍保留以免日後預設改回）（已對 w-package-tools-e2e 1.0.94 核對；增減以套件為準）。須另加旗標者經 `launchBrowser` 之 `opt.args` 附加；各專案之偏離在映射表寫依據；`--font-render-hinting=none` ≠ `--disable-font-subpixel-positioning`；不假設旗標有效，用 CDP `SystemInfo.getInfo` 印 `featureStatus`。與 per-case fresh browser 綁定使用。
 
 共用設定為截圖穩定而關閉動畫（context 設 `reducedMotion: 'reduce'`、注入 `animation: none !important`、`transition: none !important`）時，**不可沿用該設定判斷動畫有無**：要驗證動畫在不在動，另開 `reducedMotion: 'no-preference'` 且不注入該樣式之 context；使用者回報動畫消失之診斷步驟見 skill[role-coder-for-ui] §6。
 
