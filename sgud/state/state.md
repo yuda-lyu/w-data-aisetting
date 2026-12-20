@@ -22,6 +22,7 @@
 - ui(無核心上限,`SKILL.md` 約 15,800 code point):§4 第 16 條(容器於過場中逐幀改變尺寸而子元件依其尺寸繪製者須同幀跟上;尺寸偵測改同步發出、逐幀量測於後建之 ResizeObserver 回呼內讀),§0 表、§7 勾選與 frontmatter 各有對應;第 14 條與第 16 條互指;`references/transition-resize-measurements.md`(第 16 條之本庫實測與使用端回報、量測腳本要點)。第 15 條 ④ 補連續拖曳前清除選取之指向。
 - ui §4 第 17 條(投影表示面板浮起;與鄰區並排、同一層之面板不加投影;驗收為 `box-shadow` 與面板外緣像素,點狀網格背景取逐欄中位數),§0 表末列、§7 勾選、frontmatter 有對應;實測(本庫夾具與使用端回報)在 `references/measurements.md` §3。
 - ui §4 第 18 條(多段資訊併成一行之文字,各語意片段 `white-space: nowrap`、分隔號在前一片段之末、只在片段之間換行;行數增加者交使用者裁示;驗收為各片段 `getClientRects().length` 皆為 1 並以拿掉 nowrap 之版本為負對照),§0 表、§7 勾選、觸發條件有對應(2026-12-20 主控直改,#366);frontmatter description 約 1,011／1,024 字元,已近上限,下次增條時先精簡摘要句。
+- update-pks `references/post-update-checks.md` b 點增「自有 UI 套件之互動行為改變時」(以行為關鍵字 Grep 使用端規格與測試中描述舊行為之字樣、依實測改寫;內部屬性 `tabindex`／`role` 改動時另查以之為錨之定位),〈檢核〉一勾;e2e `references/selector-pitfalls.md`〈可點層不等於可見層〉補「寫進測試之定位器不以元件內部焦點屬性為錨」與一勾(2026-12-20 主控直改,#367)。
 - ui §4 之各條額外觸發以 §0 表為單一路由(〈觸發〉段只留概括一句);第 14、15 條之實測數字與日期移至 `references/measurements.md` §1、§2,第 15 條之可行解法(拿掉遮罩 `tabindex`、拿掉圈限、加旗標)仍留條文。
 - validate 另兩處:`references/自有套件使用界線.md`〈提擴充「行為」前之同類比對〉(全域設定 §4 第 2 點指向 L0e;命中靠表之 wsemi、w-* 列);`references/失敗回傳方式之改變.md` 之「回呼改等資源關閉完成才呼叫」(須含資源開啟失敗一格;表列已補字眼,Step 6「清理路徑」項之指向改由表列承載)。
 
