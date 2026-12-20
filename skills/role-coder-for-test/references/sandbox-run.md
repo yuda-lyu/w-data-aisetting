@@ -33,8 +33,10 @@ import { registerHooks } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
-let root = path.resolve(process.env.SANDBOX_ROOT || process.cwd()).toLowerCase() + path.sep
-let inside = (p) => (path.resolve(p).toLowerCase() + path.sep).startsWith(root)
+let norm = (p) => path.resolve(p).toLowerCase() + path.sep
+let allow = String(process.env.SANDBOX_ALLOW || '').split(path.delimiter).filter((s) => s.trim() !== '')
+let roots = [process.env.SANDBOX_ROOT || process.cwd(), ...allow].map(norm)
+let inside = (p) => roots.some((r) => norm(p).startsWith(r))
 
 registerHooks({
     resolve(specifier, context, nextResolve) {
@@ -54,7 +56,11 @@ registerHooks({
 
 ```bash
 NODE_OPTIONS="--import=file:///<守門模組絕對路徑>" SANDBOX_ROOT=<沙箱根絕對路徑> node <沙箱根>/node_modules/mocha/bin/mocha.js <與 scripts.test 相同之參數>
+#受測物或測試會起 npm／npx 者,另放行 Node 安裝目錄與 npm 全域目錄(Windows 之 path.delimiter 為 ;)
+SANDBOX_ALLOW="$(dirname "$(node -p process.execPath)");$(npm prefix -g)" NODE_OPTIONS=… SANDBOX_ROOT=… node …
 ```
+
+以 node 起者,`SANDBOX_ALLOW` 以 `[path.dirname(process.execPath), <npm prefix -g 之輸出>].join(path.delimiter)` 組成;未給時守門行為同只有沙箱根.
 
 **不要用 `npm --prefix <沙箱根> test` 帶守門**:`NODE_OPTIONS` 會傳給 `npm`／`npx` 自身(其 `npm-prefix.js`、`npx-cli.js` 在沙箱外),守門把 npm 自己之模組解析攔下,測試根本沒跑(使用端實測).以工作目錄為沙箱根、直接以 node 起沙箱內之 mocha;`scripts.test` 之參數照抄.
 
@@ -65,12 +71,15 @@ NODE_OPTIONS="--import=file:///<守門模組絕對路徑>" SANDBOX_ROOT=<沙箱�
 | 無守門,沙箱內匯入 `outerpkg`(ESM／CJS) | 解析到上層目錄之副本,離開碼 0(兩者皆是) |
 | 有守門,沙箱內匯入 `outerpkg`(ESM／CJS) | 拋 `[sandbox-guard] 解析到沙箱之外`,離開碼 1(兩者皆是) |
 | 有守門,沙箱內匯入沙箱自建之 `innerpkg` 與 `node:fs`(ESM／CJS) | 正常,離開碼 0 |
+| 有守門,於沙箱內起 `npm.cmd --version`:未給 `SANDBOX_ALLOW`、或只放行 Node 安裝目錄 | 被擋,離開碼 1(npm 經全域自升者,實際執行之 `npm-cli.js` 在 `npm prefix -g`) |
+| 有守門,`SANDBOX_ALLOW` 放行 Node 安裝目錄與 npm 全域目錄 | `npm.cmd --version` 正常;沙箱內匯入 `outerpkg` 仍被擋、`innerpkg` 正常 |
 
 要點與限制:
 - 守門只擋**模組解析**;以 `fs` 讀設定檔(如依 `process.cwd()` 找設定)不被擋,故仍須以複本之根為工作目錄(§5.1 第 2 點).
 - 路徑比對在 Windows 不分大小寫;Node 解析時預設還原符號連結／目錄連結為真實路徑,故以目錄連結接回上層專案之 `node_modules` 者,守門會視為沙箱之外而擋下——這也是沙箱不建目錄連結之理由.
 - `--import` 之值須為 file URL(Windows 之磁碟機代號路徑不可直接給).
 - **沙箱以 `--omit=dev` 安裝時,沙箱內沒有 mocha**:入口檔(上層專案之 mocha)位於沙箱之外,守門連它一併擋下,測試根本沒跑(裸 node 實測:入口檔在沙箱之外時守門拋 `[sandbox-guard]`、離開碼 1;入口在沙箱內則正常).須先於沙箱內安裝與上層同版之 mocha(`npm --prefix <沙箱根> install --no-save --omit=dev mocha@<上層同版>`,新版冷卻期之 `ETARGET` 見 §3 第 5 點),並以沙箱內之 mocha 起測(安裝指令為使用端回報,未於本庫實跑).**守門自檢**:另以一次匯入「只存在於上層 devDependency 之套件」之探測,須被擋;只見測試全綠不證明守門生效.
+- **受測物或測試所起之子行程同樣繼承 `NODE_OPTIONS`**:其中起 `npm`／`npx` 等位於沙箱外之工具者(典型:測試以 `npm.cmd --version` 驗證批次檔可執行,或受測函數經 PATH 起 npm),工具解析自身之模組即被守門擋下,該案修前修後皆紅.處置:以 `SANDBOX_ALLOW` 另放行 Node 安裝目錄與 npm 全域目錄,兩者皆須給;未放行時,修前修後皆紅之案以不掛守門單跑該檔判讀,並於報告列出.放行這兩處不減損防向上解析:沙箱內之裸名匯入只往沙箱之上層目錄找,不會落到這兩處(Windows、Node v24.22.1、npm 12.1.0 實測,見上表).
 - `mocha --parallel` 之 worker 繼承 `NODE_OPTIONS`,守門於 worker 內亦觸發(使用端實測:於發布包解開之目錄之 worker 內匯入只在上層專案才有之套件即拋 `[sandbox-guard]`);仍建議每次以一個「故意解析到沙箱外」之探測案確認守門生效.僅於 Node v24.22.1 實測,其他版本之 `registerHooks` 可用性未測.
 
 ## 3. 沙箱配置
