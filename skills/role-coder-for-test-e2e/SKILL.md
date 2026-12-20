@@ -34,7 +34,7 @@ description: |
 | 比對失敗、`./testPending/`、`E2E_COLLECT`、`[baseline-headroom]`、重產、`--names`、`--write-mode`、孤兒、改 helper／旗標／假時鐘錨點、改預設外觀 | §7.7、§7.9 | `compare-and-regen.md`（真差異另讀 `pixel-mismatch-diagnosis.md`） |
 | 全量執行、收集趟、重產趟、`reviewPending.mjs` | §7.11 | `full-run-and-instances.md` |
 | 截圖不穩、flake、tooltip／toast 殘留、toast 停留、畫面文字比對、settle、SMIL、launch 旗標、驗證動畫、`fullPage` | §8.1、§8.4、§8.5、§11.2 | `capture-stability.md` |
-| 觸控長按、`Input.dispatchTouchEvent`、`synthesizeScrollGesture`、觸控捲動、真滑鼠停在頁面上再捲動而斷言無提示／無 hover、以 `hasTouch` 建環境或被測物以媒體查詢區分觸控、真滑鼠連續拖曳選取文字 | §4.1 | `touch-and-scroll.md` |
+| 觸控長按、`Input.dispatchTouchEvent`、`synthesizeScrollGesture`、觸控捲動、真滑鼠停在頁面上再捲動而斷言無提示／無 hover、以 `hasTouch` 建環境或被測物以媒體查詢區分觸控、真滑鼠連續拖曳選取文字、量原生捲軸寬高（`--hide-scrollbars`）、拖曳捲軸拇指 | §4.1 | `touch-and-scroll.md` |
 | 執行期寫入之時間戳、「最近 N 天」計數、統計圖表、前端 `dayjs()`／`new Date()` | §8.2 | `fake-clock.md` |
 | 產製時間、耗時、即時數值、canvas／WebGL、遮罩、貼圖覆蓋 | §8.2 | `unfixable-values-masking.md` |
 | `reserveE2ePorts`、`cleanup()`、node 不退出、`restartBackend`、逐檔隔離、測試中介資料 | §9.1、§9.2 | `lifecycle-ports-isolation.md` |
