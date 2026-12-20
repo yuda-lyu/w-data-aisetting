@@ -24,6 +24,8 @@
 - ui(無核心上限,`SKILL.md` 約 15,800 code point):§4 第 16 條(容器於過場中逐幀改變尺寸而子元件依其尺寸繪製者須同幀跟上;尺寸偵測改同步發出、逐幀量測於後建之 ResizeObserver 回呼內讀),§0 表、§7 勾選與 frontmatter 各有對應;第 14 條與第 16 條互指;`references/transition-resize-measurements.md`(第 16 條之本庫實測與使用端回報、量測腳本要點)。第 15 條 ④ 補連續拖曳前清除選取之指向。
 - ui §4 第 17 條(投影表示面板浮起;與鄰區並排、同一層之面板不加投影;驗收為 `box-shadow` 與面板外緣像素,點狀網格背景取逐欄中位數),§0 表末列、§7 勾選、frontmatter 有對應;實測(本庫夾具與使用端回報)在 `references/measurements.md` §3。
 - ui §4 第 18 條(多段資訊併成一行之文字,各語意片段 `white-space: nowrap`、分隔號在前一片段之末、只在片段之間換行;行數增加者交使用者裁示;驗收為各片段 `getClientRects().length` 皆為 1 並以拿掉 nowrap 之版本為負對照),§0 表、§7 勾選、觸發條件有對應(2026-12-20 主控直改,#366);frontmatter description 約 1,011／1,024 字元,已近上限,下次增條時先精簡摘要句。
+- ui §4 第 19 條(圖示、標籤與文字併排之垂直對齊:墨跡中心只取字形本體、版面位移四個小數位置量、差平均不超過 0.5px、±1px 內;Gitea #377),§0 表末列、§7 勾選有對應;量法與本庫實測(1 倍、模擬 4 倍、啟動參數 1.5／2／4 倍)在 `references/measurements.md` §4。回饋所述「svg 與底色不取整」未重現(三者皆取整,差值跳動來自兩者小數部分不同)。未加 description 觸發字(既有「調整定位」與 redesign 之「對齊」已命中)。引號、全形括號、底線字之墨跡範圍未量(只量方括號);實體高倍螢幕未驗。
+- redesign 第 7 條:清單改以真瀏覽器逐一操作取得(含嵌入子元件、資料實際樣態、「現行行為→處置」表),流程表 A 列、第 21、22 條有對應;「視覺校正」指向 ui §4 第 19 條(Gitea #376)。
 - update-pks `references/post-update-checks.md` b 點增「自有 UI 套件之互動行為改變時」(以行為關鍵字 Grep 使用端規格與測試中描述舊行為之字樣、依實測改寫;內部屬性 `tabindex`／`role` 改動時另查以之為錨之定位),〈檢核〉一勾;e2e `references/selector-pitfalls.md`〈可點層不等於可見層〉補「寫進測試之定位器不以元件內部焦點屬性為錨」與一勾(2026-12-20 主控直改,#367)。
 - ui §4 之各條額外觸發以 §0 表為單一路由(〈觸發〉段只留概括一句);第 14、15 條之實測數字與日期移至 `references/measurements.md` §1、§2,第 15 條之可行解法(拿掉遮罩 `tabindex`、拿掉圈限、加旗標)仍留條文。
 - validate 另兩處:`references/自有套件使用界線.md`〈提擴充「行為」前之同類比對〉(全域設定 §4 第 2 點指向 L0e;命中靠表之 wsemi、w-* 列);`references/失敗回傳方式之改變.md` 之「回呼改等資源關閉完成才呼叫」(須含資源開啟失敗一格;表列已補字眼,Step 6「清理路徑」項之指向改由表列承載)。
@@ -74,4 +76,4 @@
 
 ## 最近一次驗證
 
-`check-skills` errors=0 warnings=0(42 技能、224 份 .md);`count-core` over=0;`verify-move`(全域稿＋command-windows 技能之改前改後兩夾,附註記檔,`--refs`)missing=0 noted=4 stale=0 refs=0;四支工具測試(check-skills 94 案、verify-move 50 案、install-settings 18 案、count-core 23 案)皆 fail=0。test-e2e 之 `verify-move`(missing=0 noted=45)為前次結果,該技能其後未改。e2e 之 C2、`createServiceManager`、C7 範例與最小骨架以 w-package-tools-e2e 1.0.94 抽出實跑並對拍修前版(服務之保留後占用、他人服務先占、紅框目標缺漏;C10 表格雙擊)。C6 範例碼改貼靜態影格後之逐像素比對(對 1.0.93 之 `captureStable`,4 情境全相同)為前次結果。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。
+`check-skills` errors=0 warnings=0(42 技能、224 份 .md);`count-core` over=0;`verify-move --base HEAD`(ui、redesign 兩技能,附註記檔,`--refs`)missing=0 noted=3／4 stale=0 refs=0;工具測試 check-skills 94 案、verify-move 50 案 fail=0(install-settings、count-core 為前次結果,其受測檔未改)。全域稿＋command-windows 之 `verify-move` 為前次結果。test-e2e 之 `verify-move`(missing=0 noted=45)為前次結果,該技能其後未改。e2e 之 C2、`createServiceManager`、C7 範例與最小骨架以 w-package-tools-e2e 1.0.94 抽出實跑並對拍修前版(服務之保留後占用、他人服務先占、紅框目標缺漏;C10 表格雙擊)。C6 範例碼改貼靜態影格後之逐像素比對(對 1.0.93 之 `captureStable`,4 情境全相同)為前次結果。update-pks 自驗(138 案)與 ai-event 監看程式自驗(12 案)為前次結果,其受測檔其後未改。
