@@ -1,5 +1,5 @@
 //對話紀錄(transcript)大小提醒 hook(主控 agent, 2026-10-28; 使用者指示: 對話紀錄過大會使 VS Code 開不了該 session, 超過門檻就提醒)
-//掛在 UserPromptSubmit 與 SessionStart; 由 install-hooks.mjs 複製到 ~/.claude/hooks/ 並寫入 ~/.claude/settings.json
+//掛在 UserPromptSubmit 與 SessionStart; 由 tools/install-settings.mjs 複製到 ~/.claude/hooks/ 並寫入 ~/.claude/settings.json
 //行為:
 //  未達提醒門檻(預設 800 MB): 不輸出
 //  達提醒門檻、未達警告門檻(預設 1500 MB): SessionStart 每次提醒; UserPromptSubmit 每個 session 只提醒一次(記於狀態檔)

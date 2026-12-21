@@ -44,7 +44,7 @@ description: |
 | 產製測試/樣本/示範數據,欄位含 URL、參考文獻、報告編號 | §6.1 | `test-data-references.md` |
 | 自產合成資料測依索引或鍵搬移、過濾、重新編號、合併、取欄或每筆多值之欄的功能;以重算核對計數、p 值等統計量;測輸出文字內之數量;以截斷重算驗只用當下以前之資料;並列取法、含等號之門檻 | §6.2 | `synthetic-data.md` |
 | 以已撤銷之 Proxy(`Proxy.revocable`)等讀取即拋錯之值為輸入;選配選項之未給、界線類或無效選項(即拋錯、拒絕輸入);不可信 `length`;主鍵、id 等身分欄位;刪除／清空／覆寫函數之保護案(磁碟根、`.`、`..`) | §6.3 | `hostile-input-options-identity.md` |
-| 製造系統呼叫失敗(`EXDEV`、`ENOSPC`)而暫時改寫 `fs` 方法注入故障 | §1 第 6 點 | `gd-fault-injection.md` |
+| 暫時改寫 `fs` 等內建模組之方法(注入 `EXDEV`、`ENOSPC` 等故障;驗預設路徑) | §1 第 6 點 | `gd-fault-injection.md` |
 | 測遮蔽金鑰、權杖、帳密之修正(redact) | §1 | `gd-masking-tests.md` |
 | 測輪詢、偵測、重試、節流、防抖、排程、逾時、等待、關閉／清理類函數;測試內 `sleep(N)`／`setTimeout(resolve, N)` 後即斷言;`onTrace`、`mock.timers`;扣住回應之夾具 | §8 | `timer-tests.md` |
 | 測隨機搜尋、最佳化、取樣、洗牌類函數;測鎖、互斥檔、單例資源(`EEXIST`、`EPERM`、`EBUSY`、心跳、殘留鎖、占埠);模擬他行程競爭、強制終止後還原;一案內並行起多個被測物(`Promise.all`) | §9.1,§9.2 | `randomness-locks-concurrency.md` |

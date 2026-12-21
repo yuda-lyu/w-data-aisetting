@@ -96,7 +96,7 @@
 
 ## 11. 先驗證 harness 假設
 
-「負載下怎麼錯」是推導,實作前宜以實驗證實(例:Node 於呼叫 `close()` 當下即把 `fd` 設 null,原判「fd 關閉慢於 300ms」不成立).
+「負載下怎麼錯」是推導,實作前宜以實驗證實(例:Node 於呼叫 `close()` 當下即把 `fd` 設 null,原判「fd 關閉慢於 300ms」不成立).輪詢輔助(`waitUntil(fn)`)須 `await fn()`,見 positive-evidence-assertions.md.
 
 ## 12. 不在本章範圍:效能時限類
 

@@ -9,12 +9,14 @@
 
 ## 其他斷言之盲點(負向與形狀類)
 
-**觸發**:寫「不發生」類斷言(不警告、不呼叫、零次渲染、不寫檔、未建立資源);斷言物件內不含某文字;斷言輸出之鍵與次序不變;把測試庫之 `assert` 整批改為 `assert/strict`.
+**觸發**:寫「不發生」類斷言(不警告、不呼叫、零次渲染、不寫檔、未建立資源);斷言物件內不含某文字;斷言輸出之鍵與次序不變;把測試庫之 `assert` 整批改為 `assert/strict`;寫或改測試內之輪詢輔助(`waitUntil`).
 
 - **「不發生」類斷言須附對照**:同一組輸入餵給「不受前置檢查攔截」之路徑時,該事確會發生;否則表列之輸入若實為合法值,斷言恆綠而不證明任何事.**典型錯誤形狀**:表列之「無效 format」用了合法之非空字串,把該檢測改為晚於選項讀取之變異仍存活(由變異而非讀碼發現);補「每列之無效選項餵有效呼叫須至少警告一次」之對照後,日後同形即現形.同形:「無效選項即拋錯」之案須驗未建立資源、「拒絕輸入」之案須斷言違規計數,見 [hostile-input-options-identity.md](hostile-input-options-identity.md) 第 12、13 點.
 - **斷言「物件內任何位置皆不含某文字」(不外洩金鑰、內部訊息)不用 `JSON.stringify(x).includes(文字)`**:`JSON.stringify(new Error('x'))` 得 `{}`,`Map`、`Set` 亦得 `{}`,對含 `Error` 之物恆為「不含」.改用 `util.inspect(x, { depth: null, maxArrayLength: null, maxStringLength: null, showHidden: true })`(實測 Node v24.22.1:預設只展開數層、陣列取前 100 項、字串取前 10000 字,其後之文字照樣看不到;`cause` 亦會展開),並附正向對照:同一偵測方式對「確實帶該文字之同形物」須判為含有;再以「讓該文字外流」之變異驗其轉紅.**典型錯誤形狀**:以 `JSON.stringify` 斷言事件不帶原始錯誤,把遮蔽開關強制打開之變異仍全綠.
 - **斷言「輸出之鍵與次序不變」須以 `Object.keys` 逐物件路徑釘死**:`deepStrictEqual` 不比鍵序(實測 `{ a: 1, b: 2 }` 與 `{ b: 2, a: 1 }` 視為相等),`JSON.stringify` 之輸出則隨鍵序而異;並以「只移鍵不改值」之變異驗鑑別力.擬變異先確認確實改變行為:物件字面值之重複鍵保留**首次位置**、只更新值(實測 `{ a: 1, b: 2, a: 3 }` 之鍵序為 `a, b`),故於後方重複寫一次該鍵不移動它,屬等價變異;須真的搬移(刪原位置、寫於新位置).
 - **整庫由 `assert` 改為 `assert/strict` 者**:①以匯入列一處切換(各檔 `import … from 'node:assert'` 改為 `'node:assert/strict'`),不逐斷言改寫;②**負向斷言(`notEqual`、`notDeepEqual`)不是看「是否轉紅」,而是看兩運算元之型別組**——嚴格版只會更易通過(實測 Node v24.22.1:寬鬆之 `notEqual(undefined, null)`、`notEqual(1, '1')`、`notDeepEqual({ a: 1 }, { a: '1' })` 皆拋錯,嚴格版皆通過),轉換後全綠不證明斷言未變弱.動態盤點(包裝 assert 記錄各呼叫之運算元型別)除「寬鬆過而嚴格不過」者外,另記型別組與是否含 `null`／`undefined`:同型者寬嚴等價,含 `null`／`undefined` 或型別不同者改寫為明確斷言(如 `assert.ok(x !== null && x !== undefined)`);③守門不只盤「仍用寬鬆模組之檔」,另盤「對寬鬆模組之任何匯入」(換名匯入、`import * as`、`require` 皆可繞過)與「前兩引數含 `null`／`undefined` 之負向斷言」;④**`-0` 與 `+0`**:嚴格版 `equal(-0, 0)`、`deepEqual([-0], [0])` 皆拋(實測),判定該不該算差異看可觀察之輸出——`JSON.stringify`、模板字串、`String`、`toFixed(2)` 皆得 `0`／`0.00`(無差),`toLocaleString`、`Intl.NumberFormat`、`util.inspect` 得 `-0`(有差):輸出只經前者者,比對前正規化(如 `x + 0`),不為通過而改產品;輸出經後者者,為產品缺陷或規格待裁,不以 `Object.is` 之結果直接下判斷.
+
+- **等待輔助本身要有鑑別力**:測試內之輪詢輔助(`waitUntil(fn)`、`waitFor(fn)`)若以 `if (fn())` 判定,傳入 `async` 判定式時回傳之 Promise 恆為 truthy,第一次即「成立」,等待形同不存在.輔助一律 `await fn()` 後判定(或遇 thenable 即拋錯),並附一案:判定式為恆不成立之 `async` 函式時,輔助須逾時.**典型錯誤形狀**:輔助只接同步判定式,呼叫端傳 `async () => (await query()).length > 0` 而全數立即通過;修前 1/3 偶發紅,改 `await` 後 4/4 綠(2026-12-20 使用端實例).
 
 ## 檢核
 
