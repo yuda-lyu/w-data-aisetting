@@ -3,7 +3,9 @@
 //      repo 根目錄由本檔位置推得(tools/ 之上一層),不依賴工作目錄; --quiet 只印錯誤
 //檢查:
 //  [技能] skills/<名>/SKILL.md 存在; frontmatter 有 name 與 description; name 與資料夾名相同且為小寫連字號(≤64 字);
-//         description 非空, 超過 1024 字元提示(Agent Skills 規格上限; 過長可能於技能清單被截斷)
+//         description 非空且不逾 200 字(DESC_LIMIT, code point): Claude Code 之技能清單總預算為 context 之 1%, 超出時從最少用之技能起把說明截掉,
+//         說明一長, 不常用之技能就只剩名稱而不再自動觸發
+//  [全域] CLAUDE_global.md 不逾 GLOBAL_LINES 行與 GLOBAL_BYTES 位元組(每個 session 與子代理都整份載入); 〈情境與技能〉表右欄之技能名須為既有技能
 //  [連結] 技能內 markdown 相對連結之目標檔存在(含 references/ 等子檔; 略過 http、mailto、純錨點)
 //  [引用] CLAUDE_global.md 與技能內 skill[名] 之名稱須為 skills/ 下既有技能
 //  [同步] sync.bat 須純 ASCII 且全為 CRLF(cmd.exe 對 LF 批次檔之 goto 標籤不可靠)
@@ -16,7 +18,7 @@
 //  [工具] 技能內指令(圍欄程式碼區塊或行內程式碼之指令位置)用到本機沒有之工具(MISSING_TOOLS: jq、rg、pwsh、wmic)則提示; 同段已寫「若有／本機未必有／
 //         已移除／須另裝／未內建」、同行寫「改用／替代」、或路徑列於 MISSING_TOOL_ALLOW(如 dispatch-codex 之 rg)者不報
 //  [節號] 技能內「§N.M」自我引用須對得到本技能內某份 .md 之編號標題(找不到即提示); 前綴指向他技能(skill[名]、技能名)、全域設定、他份文件
-//         (含 .md 檔名者改查該檔)或文獻引用(年份)者為跨文件引用,不在此限; 範例表之示意章節號列於 SECTION_REF_SKIP
+//         (含 .md 檔名者改查該檔)或文獻引用(年份)者為跨文件引用,不在此限
 //  [連結] 另: 行內程式碼內之 ](…) 字樣不算連結(說明文件常以行內程式碼寫出正規式或範例)
 //  [命名] 技能名(資料夾名)須為 role-<角色,英文 er 或 or 結尾>-for-<用途>(使用者 2026-12-05 定, 同日裁示放寬 or; README〈技能命名規則〉);
 //         dispatch-*、fetch-*、manage-*(使用者 2026-12-13 指名 manage-claude)、update-pks 除外
@@ -59,10 +61,10 @@ const NAMING_EXEMPT = [/^dispatch-[a-z0-9]+(-[a-z0-9]+)*$/, /^fetch-[a-z0-9]+(-[
 //[中立] 代使用端取捨之字樣(dispatch-* 技能之現行敘述不得出現): 標示模型之資料政策即可,是否使用由使用端依其專案自行決定
 const NEUTRAL_BANNED = ['勿走', '勿送', '殿後', '只送無害']
 
-//[節號]例外: 整份檔之「§N.M」不是自我引用(依路徑)
-const SECTION_REF_SKIP = [
-    { re: /^skills\/role-writer-for-validate\/references\/產物範本\.md$/, why: '範本之範例列以示意章節號演示欄位(假想文件之章節),非本技能之引用' },
-]
+//技能說明與全域設定之大小上限
+const DESC_LIMIT = 200
+const GLOBAL_LINES = 160
+const GLOBAL_BYTES = 13000
 
 let quiet = process.argv.includes('--quiet')
 let root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -255,9 +257,36 @@ for (let d of dirs) {
     if (!fm.description) {
         err(`${where}/SKILL.md`, 'frontmatter 缺 description 或為空')
     }
-    else if (fm.description.length > 1024) {
-        warn(`${where}/SKILL.md`, `description ${fm.description.length} 字元,超過 1024(Agent Skills 規格上限;技能清單可能截斷或不顯示)`)
+    else if (Array.from(fm.description).length > DESC_LIMIT) {
+        err(`${where}/SKILL.md`, `description ${Array.from(fm.description).length} 字,逾 ${DESC_LIMIT}(技能清單有總預算,說明過長會使其他技能之說明被截掉;只留何時用與做什麼,細節寫進內文)`)
     }
+}
+
+//[全域] CLAUDE_global.md 之大小與〈情境與技能〉表
+let txtGlobal = fs.readFileSync(path.join(root, 'CLAUDE_global.md'), 'utf8')
+let nGlobalLines = txtGlobal.replace(/\r?\n$/, '').split(/\r?\n/).length
+let nGlobalBytes = Buffer.byteLength(txtGlobal, 'utf8')
+if (nGlobalLines > GLOBAL_LINES || nGlobalBytes > GLOBAL_BYTES) {
+    err('CLAUDE_global.md', `${nGlobalLines} 行、${nGlobalBytes} 位元組,逾上限 ${GLOBAL_LINES} 行或 ${GLOBAL_BYTES} 位元組(細節寫進技能,本檔只留不寫就會做錯之事)`)
+}
+{
+    //表之範圍: 標題含「情境與技能」之節,至下一個標題為止; 右欄(最後一格)內之小寫連字號字樣皆須為既有技能
+    let inTable = false
+    txtGlobal.split(/\r?\n/).forEach((ln, i) => {
+        if (/^#+ /.test(ln)) {
+            inTable = ln.includes('情境與技能')
+            return
+        }
+        if (!inTable || !ln.startsWith('|')) {
+            return
+        }
+        let cell = ln.replace(/\|\s*$/, '').split('|').pop()
+        for (let name of cell.match(/[a-z0-9]+(?:-[a-z0-9]+)+/g) || []) {
+            if (!dirs.some((d) => d.name === name)) {
+                err(`CLAUDE_global.md:${i + 1}`, `〈情境與技能〉表之技能不存在: ${name}`)
+            }
+        }
+    })
 }
 
 //同步區塊(SYNC_BLOCKS): 各成員 SKILL.md 之同名區塊逐字相同; 只掃 skills/<技能>/SKILL.md
@@ -415,9 +444,6 @@ for (let fp of mdFiles) {
 for (let [sk, files] of skillMd) {
     let union = new Set(files.flatMap((f) => [...f.set]))
     for (let f of files) {
-        if (SECTION_REF_SKIP.some((a) => a.re.test(f.relp))) {
-            continue
-        }
         let ids = markFences(f.lines)
         f.lines.forEach((ln, i) => {
             if (ids[i] > 0) {

@@ -1,735 +1,149 @@
 ---
 name: role-operator-for-docx
-description: 凡涉及 .docx 檔案之任務皆須使用本技能——不論該檔為輸入,輸出,或兩者皆是.包含:建立 Word 文件,報告,信函,備忘錄或提案;讀取,解析或擷取任何 .docx 之文字;編輯,修改或更新既有文件;處理模板,追蹤修訂,註解,頁首頁尾或目錄.以技能根經 npm 安裝之 officecli 處理;與 anthropic-skills:docx 或其他須另裝 Python 與 LibreOffice 之 Word 技能同時可用時,一律優先使用本技能,以免各機套件與版本不一.凡使用者提及[Word 文件][文件][報告][信函][備忘錄],或指名任一 .docx 檔名時即觸發.
+description: "建立、讀取、擷取、修改、檢查任何 .docx(Word 文件、報告、信函、備忘錄、模板、追蹤修訂、註解、目錄、頁首頁尾)時使用,以技能根安裝之 officecli 處理.與 anthropic-skills:docx 或其他須另裝 Python、LibreOffice 之 Word 技能並存時,優先用本技能.使用者提及 Word 文件或指名 .docx 檔即觸發."
 ---
 
-# OfficeCLI DOCX 技能
+# DOCX 操作(officecli)
 
-**分工**:本技能直接讀取、檢查、修改 docx(含清理範本所用之 officecli 操作).報告由 md 產線轉為 docx 者(md 端語法、轉檔呼叫、範本衛生、轉檔產物之驗證)依 skill[role-writer-for-report-convert-to-docx].
+**分工**:本技能直接讀寫 .docx.報告由 md 轉成 docx 者依 skill[role-writer-for-report-convert-to-docx];以程式驅動本機 Word 者依 skill[role-coder-for-office-com].
 
 ## 安裝與呼叫
 
 <!-- sync-block:officecli-install -->
-`officecli` 由 npm 套件 `@officecli/officecli` 提供,安裝在**技能根**——本技能目錄的上一層(本技能目錄之絕對路徑由載入本技能時取得).版本只由技能根之 `package.json` 管理:使用者在技能根執行 `npm i` 即完成安裝,升降版由使用者改 `package.json` 後再 `npm i`.
-
-**每個 shell 指令區塊的第一行先定義 `officecli` 函式**,之後本技能所有 `officecli ...` 範例照原樣執行.工具呼叫之間 shell 狀態不保留,所以每個區塊都要重新定義.`<技能根>` 換成實際絕對路徑,Windows 寫成 `C:/Users/...` 之正斜線形式.
+`officecli` 裝在技能根(本技能目錄之上一層)之 `node_modules`,版本由技能根之 `package.json` 釘選.工具呼叫之間 shell 狀態不保留,故**每個 shell 區塊之第一行先定義函式**(`<技能根>` 換成絕對路徑,用正斜線):
 
 ```bash
 officecli() { OFFICECLI_SKIP_UPDATE=1 OFFICECLI_NO_AUTO_INSTALL=1 node "<技能根>/node_modules/@officecli/officecli/officecli.js" "$@"; }
 ```
 
-只能用 PowerShell 時改用下式(本技能之範例皆為 bash 語法,有 bash 就用 bash):
-
-```powershell
-function officecli { $env:OFFICECLI_SKIP_UPDATE = '1'; $env:OFFICECLI_NO_AUTO_INSTALL = '1'; node "<技能根>/node_modules/@officecli/officecli/officecli.js" @args }
-```
-
-函式裡的兩個旗標不可省略,省略即失去版本鎖定:
-
-- `OFFICECLI_SKIP_UPDATE=1`:關閉自動升版.officecli 每次執行都會在背景檢查新版,並把**正在執行的那個執行檔**就地換成最新版——npm 安裝的這份也會被換,實際版本便悄悄脫離 `package.json`.
-- `OFFICECLI_NO_AUTO_INSTALL=1`:關閉自我安裝.不帶任何參數執行 `officecli` 時,它會把自己複製成全域版,寫入 PATH,並把官方技能裝進 `~/.claude/skills` 等各 agent 之技能目錄.
-
-兩者之依據見 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md) 之〈版本鎖定〉.
-
-**不要做的事:**
-
-- 不要在未定義函式時打裸指令 `officecli`:它走 PATH,可能命中另行安裝的全域版(版本不同,且每天自動升版),或根本找不到.
-- 不要用官方安裝腳本(`install.sh` / `install.ps1`)或 `officecli install` 安裝,升級或修復:那會多出第二個版本來源.
-- 找不到 `<技能根>/node_modules/@officecli/officecli/officecli.js` 時,回報使用者到技能根執行 `npm i`,不要自己另找地方安裝.
-- 背景起 `watch`(含 Bash 工具之背景執行),或以 `timeout` 等外層指令包住 officecli 時,一樣要經函式,不得以 `node <技能根>/node_modules/@officecli/officecli/officecli.js …` 直呼繞過函式:直呼不帶兩個旗標,即觸發自動升版檢查.背景執行之指令內第一行照樣先定義函式;`timeout` 是外部程式、呼叫不到 shell 函式,改包 `bash -c` 並在其中定義函式:`timeout 120 bash -c 'officecli() { OFFICECLI_SKIP_UPDATE=1 OFFICECLI_NO_AUTO_INSTALL=1 node "<技能根>/node_modules/@officecli/officecli/officecli.js" "$@"; }; officecli view "$1" outline' _ "$FILE"`.
-
-**每個工作階段第一次使用前驗證一次:**
+- 一律經此函式,兩個旗標不可省:少了前者,officecli 會在背景把自己換成最新版;少了後者,不帶參數執行時會把自己裝成全域版,並寫入各 agent 之技能目錄.背景執行(`watch`)亦同;以 `timeout` 包住時寫 `timeout 120 bash -c '<函式定義>; officecli …'`;由程式 spawn 時以 `env` 帶兩個旗標.
+- 不打未定義函式之裸 `officecli`(會命中 PATH 上之他版),不執行 `officecli install` 或官方安裝腳本.找不到 `officecli.js` 時,請使用者到技能根執行 `npm i`,不另找地方安裝.
+- 每個工作階段首次使用前,確認下列三個版本相同(執行檔、npm 套件、釘選):
 
 ```bash
-officecli() { OFFICECLI_SKIP_UPDATE=1 OFFICECLI_NO_AUTO_INSTALL=1 node "<技能根>/node_modules/@officecli/officecli/officecli.js" "$@"; }
-officecli --version
-node -p "require('<技能根>/node_modules/@officecli/officecli/package.json').version"
+officecli --version; node -p "const r='<技能根>/';[require(r+'node_modules/@officecli/officecli/package.json').version,require(r+'package.json').dependencies['@officecli/officecli']].join(' ')"
 ```
 
-兩行輸出之版本號須相同.首次執行會自動下載與套件版本相符的執行檔(數十 MB,需網路,自動比對 SHA256),之後離線可用;技能根 `npm i` 時出現 `install scripts blocked`(allowScripts)屬正常,不影響.版本號不同表示執行檔曾被未帶旗標的呼叫自動升版:停止並回報使用者兩個版本號;修復方式(經使用者同意後執行)是刪除 `<技能根>/node_modules/@officecli/officecli/vendor/` 再執行一次 `officecli --version`,即重新下載鎖定的版本.
+執行檔與 npm 套件不同,表示執行檔曾被自動升版:停下回報,經使用者同意後刪除 `<技能根>/node_modules/@officecli/officecli/vendor/`,再執行一次 `officecli --version` 即重新下載(需網路).npm 套件與釘選不同,表示尚未安裝新版:請使用者執行 `npm i`.首次執行會下載數十 MB 之執行檔,`npm i` 時出現 `install scripts blocked` 屬正常.
 <!-- /sync-block:officecli-install -->
 
-## ⚠️ Help 優先鐵則
+## 工作順序
 
-**本技能教的是[好的 docx 長什麼樣],不是每一個指令旗標.凡屬性名,列舉值或別名不確定時,一律先查 help,不可用猜的.**
+1. **先看現況**:`view "$FILE" outline`(標題樹、頁首頁尾;不顯示節與修訂,有無修訂用 `query "$FILE" revision`),再以 `view … text --start N --end M` 或 `query` 定位;大檔不要整份倒出.既有文件之樣式與慣例優先於本技能之預設值.
+2. **新檔**:`officecli create "$FILE" --locale zh-TW`,接著設字型(下節第 1 條).
+3. **建置**:樣式與編號 → 內文、表格、圖 → 頁首頁尾 → 目錄.成批內容用 `batch`.
+4. **檢查**:依〈交付前檢查〉,有問題一次修完再重查.
+5. **交付**:`officecli close "$FILE"`.
 
-```bash
-officecli help docx                         # 列出所有 docx 元素
-officecli help docx <element>               # 完整元素綱要(如 paragraph, field, numbering, watermark, toc)
-officecli help docx <verb> <element>        # 依動詞篩選(如 add field, set section)
-officecli help docx <element> --json        # 機器可讀綱要
-```
+## 會靜默出錯之處(先讀)
 
-help 內容與已安裝之 CLI 版本綁定.**本技能與 help 衝突時, 以 help 為準**.
+以下各項離開碼皆為 0;除第 3 條外,`validate` 也回報通過,或只在 Word 內才看得出.
 
-## 心智模型
+1. **中文字型要設在文件層.** 內建標題樣式帶有佈景主題字型屬性(`w:eastAsiaTheme`),依規格優先於同處之 `w:eastAsia`,所以只對 `/styles/Heading1` 設 `font.ea`,在 Word 內不生效(officecli 之 `effective.font` 仍顯示已生效).新檔一次設齊:
 
-`.docx` 是一包 XML 部件的 ZIP(`document.xml`, `styles.xml`, `numbering.xml`, `header*.xml`, `footer*.xml`, `comments.xml` …).使用者看到的一切——標題, 表格, 頁碼, 目錄, 追蹤修訂——都是該 ZIP 內的 XML.`officecli` 於其上提供語意路徑 API(`/body/p[1]/r[2]`), 故幾乎不必碰原始 XML;非碰不可時才用 `raw-set`(見 XML 附錄).
+   ```bash
+   officecli set "$FILE" / --prop docDefaults.font=Calibri --prop docDefaults.font.eastAsia="Microsoft JhengHei" --prop theme.font.major.latin=Calibri --prop theme.font.major.eastAsia="Microsoft JhengHei" --prop theme.font.minor.eastAsia="Microsoft JhengHei"
+   ```
 
-## Shell 與執行紀律
+   個別段落或 run 寫 `font=Cambria` 時,中文字型也會被設成 Cambria,須另給 `font.ea="Microsoft JhengHei"`.
+2. **頁首、頁尾內之圖片,不用 `remove`(含刪段落、刪整個頁首)與 `set src=`.** officecli 會拿頁首之關係 ID 去主文件找部件,同號時刪掉的是別的部件(實例為 `word/styles.xml`,全文樣式盡失).改用 `raw-set` 刪圖,再加新圖;要刪整個頁首者,先刪圖再 `remove`:
 
-**先定義函式.** 每個 shell 區塊的第一行定義 `officecli` 函式(見〈安裝與呼叫〉),以下所有指令都經由它執行;未定義時裸 `officecli` 會改走 PATH.
+   ```bash
+   officecli raw-set "$FILE" "/header[1]" --xpath "//w:r[w:drawing]" --action remove      # 有多張圖時 XPath 縮到要刪的那張
+   officecli add "$FILE" "/header[1]/p[1]" --type picture --prop src=logo.png --prop width=1cm --prop alt="logo"
+   ```
 
-docx 路徑含 `[]`, 部分屬性值含 `$`, 兩者皆為 shell 元字元.跳脫分三層發生, 須分清楚:
+   改完比對前後之部件清單(`C:/Windows/System32/tar.exe -tf "$FILE"`;其他平台 `unzip -l`),不得少掉無關之部件.
+3. **複製含圖之段落後,不可對複本 `set src=`**:原段之圖會跟著失效(兩者共用部件).先 `remove` 複本之圖 run,再 `add --type picture`.
+4. **表格列固定列高會裁掉新內容.** 儲存格內加圖或加段落前先 `get` 該列;回 `height.rule: exact` 者,以 `set "…/tr[N]" --prop height=<原值>` 改為最小列高(值不變即可),並於交付說明註明.
+5. **改寫他人文件之 run,頭尾空白會遺失.** 原 `<w:t>` 無 `xml:space="preserve"` 時,`set --prop text="Alpha "` 不會補上,Word 顯示時丟掉該空白,`view text` 卻仍看得到.把空白併入 run 內部,或以 `add --type run` 新建.
+6. **`raw-set` 是最後手段.** 對 `/document` 做任何一次 raw-set,都會重寫全文(`w:leftChars` 改名為 `w:startChars`、無 `preserve` 之純空白文字遺失、圖片重壓).能用具名屬性、點式屬性(`pbdr.bottom`、`ind.left`、`shd.fill`)或 `add --from` 時就不用.
+7. **他人文件之 `paraId` 可能重複**,此時 `get`、`set`、`remove` 只作用於第一個.以 paraId 定位前先查,有輸出者改用位置索引:`officecli view "$FILE" text | grep -o '@paraId=[0-9A-Fa-f]*' | sort | uniq -d`.
+8. **頁碼類欄位 officecli 算不出來**(PAGE、NUMPAGES、PAGEREF、目錄頁碼):以 `set "$FILE" /settings --prop updateFields=true` 由 Word 開啟時重算,並如實告知使用者[目錄頁碼須於 Word 開啟後更新],不填猜測之頁碼.圖表編號(SEQ)可由 officecli 算:`set "$FILE" / --prop recalcFields=seq`.本機有 Word 時亦可 `officecli refresh "$FILE"`(會啟動 Word,守則見 skill[role-coder-for-office-com]).
 
-1. **Shell 層.** 元素路徑一律加引號:`"/body/p[1]"`, 不可寫 `/body/p[1]`(zsh/bash 會 glob `[N]`).任何含 `$` 之值用單引號:`--prop text='$50M'`——不論多長, 整個值包在同一對單引號內.未加引號之 `$50M` 會被吃成 `M`;在同一長字串內混用 `'…$var…'` 與 `"…$50…"` 正是 `$50` 無聲消失之處.
-2. **CLI 層(單一指令之 `--prop` 值).** 兩字元跳脫 `\n`, `\v`, `\t` **會**被 CLI 解讀:`\t` 為定位(docx 為 `<w:tab/>`);`\n` 與 `\v` 之落點依格式與寫入處而異(已對 1.0.161 實測, 2026-11-30;三份 officecli 技能同表):
-
-   | 寫入處 | `\n` | `\v` |
-   |---|---|---|
-   | docx `add --type paragraph` 之 `text=` | 開新段落 | 段內換行 `<w:br/>` |
-   | docx `set` 既有段落 / `add --type run` 之 `text=`;表格列層級 `c1…cN` | 段內換行 `<w:br/>`(不開新段落) | 段內換行 `<w:br/>` |
-   | pptx 圖形之 `text=`;表格列層級 `c1…cN` | 開新段落 `<a:p>` | 段內換行 `<a:br/>` |
-   | xlsx 儲存格之 `value=` | 儲存格內真正換行(配 `wrapText=true` 才顯示) | 報錯退出(XML 不允許之控制字元) |
-
-   要字面的反斜線 n 須寫兩次(`\\n`, 極少需要).
-3. **JSON 層(batch).** batch **不**解讀兩字元跳脫:JSON 解碼後是真正換行(JSON 寫 `"\n"`)或 U+000B 者, 依上表 `\n` / `\v` 之欄生效;解碼後仍是反斜線加 n(JSON 寫 `"\\n"`)者原樣寫入成字面 `\n`.
-
-有疑慮時, 寫入後以 `view text` 逐字元比對.
-
-**逐步執行.** `officecli` 每次呼叫都會變更檔案.指令一次跑一條並檢查各自 exit code——50 條指令之腳本若第 3 條失敗會無聲連鎖崩壞.任何結構性操作(新樣式, 表格, 目錄, 分節)後, 先 `get` 回來確認再往上疊.
-
-**開檔/存檔生命週期:** 開頭 `officecli open <file>`, 結尾 `officecli save <file>` 落地——`save` 只寫檔並保留常駐以利後續編輯;僅在一次性交付要釋放常駐時才用 `officecli close <file>`.兩者皆永遠安全(不會報錯或遺失工作).同一樣式之大量段落請用 `batch`(整個陣列一次處理).**只在非 officecli 邊界才 flush:** officecli 自己的讀取一律看得到你的編輯;僅於非 officecli 程式要讀該檔前才執行 `save`/`close`(python-docx, Word, 渲染器, 交付).
-
-**`$FILE` 慣例.** 所有指令使用 `"$FILE"`——設定一次即可(`FILE="your-doc.docx"`).切勿把字面的 `doc.docx` / `review.docx` 複製進輸出, 一律代換為實際目標檔.
-
-## 產出品質要求
-
-每份文件**必須**達到之交付標準——動手下指令前先知道這些.
-
-**清楚的層級.** 每份非瑣碎文件都有 標題 → Heading 1 → Heading 2 → 內文, 而非一整片未套樣式之 `Normal` 段落.若 `view outline` 顯示為單一扁平清單, 就是層級缺失.
-
-**明確指定標題字級**(Word 預設樣式字級會隨模板漂移):**H1 ≥ 18pt**(長篇報告用 20pt), H2 = 14pt 粗體, H3 = 12pt 粗體, 內文 = 11–12pt, 行距 1.15–1.5x.優先用 `style=Heading1` 而非行內字級, 使日後改版只需動樣式定義一次——但當模板樣式不可信時, 就明確設定字級.
-
-**一種內文字型, 一種強調色.** 一種易讀內文字型(Calibri, Cambria, Georgia, Times New Roman);強調色用於標題重點或表頭, 不要做成彩虹.
-
-**用屬性控制間距.** 段落用 `spaceBefore` / `spaceAfter`.成排空段落會破壞分頁, 且會被 `view issues` 標記.
-
-**排版品質.** 新內容使用彎引號(`'` `'` `"` `"`)而非 ASCII 直引號——直接用 Unicode, 或在 `raw-set` 內用 XML 實體(`&#x2018;`/`&#x2019;`/`&#x201C;`/`&#x201D;`).範圍用連接號 `–`(`2024–2026`), 插語用破折號 `—`.
-
-**超過 1 頁之文件一律要有頁首, 頁尾與頁碼.** 頁碼須走實際 `PAGE` 欄位(`--prop field=page`), 絕不可用字面文字[Page 1]——CLI 會自動注入 `<w:fldChar>`(見頁首頁尾章節).
-
-**保留既有模板風格.** 編輯已有既定外觀之檔案時須配合它——既有慣例優先於本指引.
-
-### 視覺交付底線(適用於每一份文件)
-
-宣告完成前, 執行 `officecli view "$FILE" html` 並讀取回傳之 HTML 路徑, 確認以下全部成立:
-
-- **不可有佔位符被當成資料渲染.** `$xxx$`, `{var}`, `{{name}}`, `<TODO>`, `lorem`, `xxxx` 絕不可出現於標題, 內文, 封面, 目錄, 圖說, 頁首或頁尾.要留給人填寫之字面 `{name}` 只能放在明顯的說明段落內([寄出前請替換 `{name}`]), 絕不可作為完稿內容.
-- **不可有被截斷之標題或溢出之儲存格.** 應加寬欄位或設 `wrapText`, 而非裁掉內容.
-- **文件有 3 個以上標題時須有目錄**(`--type toc`).
-- **封面填滿率 ≥ 60%, 末頁 ≥ 40%.** 過於單薄之封面補上副標 / 作者 / 日期 / 範圍 / 重點摘要;[感謝頁]之末頁補上結論 / 後續步驟 / 聯絡方式 / 法律聲明.
-- **文件文字內不可有 `\$`, `\t`, `\n` 字面殘留.** 若 `view text` 出現這些, 代表某層 shell 跳脫外洩——刪除該段落重新輸入.
-
-任一項不過, **停下來修好再宣告完成**.
-
-## 標準工作流程
-
-六步驟.每次非瑣碎的建置都照這個形狀走.
-
-1. **開檔.** `officecli open "$FILE"`(常駐為預設).新檔則先 `officecli create "$FILE"`.
-2. **先摸清狀況.** 既有檔案:`officecli view "$FILE" outline`——標題樹, 節數, 是否已有目錄 / 浮水印 / 追蹤修訂.**絕不盲目編輯**.
-3. **逐步建置.** 先結構, 再內容, 最後格式:樣式與編號定義 → 分節 / 版面設定 → 標題與內文 → 表格 / 圖片 / 欄位 / 目錄 → 頁首 / 頁尾 → 註解.每個結構性操作後先 `get` 回來確認再往上疊.
-4. **依規格套格式.** 明確的標題字級, 間距, 寬度, 對齊, 定位點, 清單縮排——格式是交付物的一部分, 不是可有可無的美化.
-5. **存檔, 然後信結構不信快取文字.** `officecli save "$FILE"` 寫出 XML.TOC / PAGE / NUMPAGES / SEQ / PAGEREF 欄位帶有**快取值**, 在人工重算(Word 內按 F9)前可能過時或空白.應確認欄位*存在*(`get --depth 3` 找得到 `<w:fldChar>`), 而非相信看到的文字.
-6. **QA——預設一定有問題.** 完成的定義是[跑完一輪修正與驗證後找不到新問題], 而不是[最後一條指令 exit 0].見 QA 章節.
-
-## 快速上手
-
-最小可用 docx:一個標題, 一段內文, 一個次標題, 以及帶實際頁碼欄位之頁尾.請改寫套用, 不要照抄——你的檔案, 你的內容.
-
-```bash
-FILE="review.docx"
-officecli create "$FILE"
-officecli open "$FILE"
-officecli add "$FILE" /body --type paragraph --prop text="Q4 2026 Review" --prop style=Heading1 --prop size=20pt --prop bold=true --prop spaceAfter=12pt
-officecli add "$FILE" /body --type paragraph --prop text="Revenue grew 18% year-over-year, ahead of plan." --prop size=11pt --prop spaceAfter=8pt
-officecli add "$FILE" /body --type paragraph --prop text="Key Drivers" --prop style=Heading2 --prop size=14pt --prop bold=true --prop spaceBefore=12pt --prop spaceAfter=6pt
-officecli add "$FILE" /body --type paragraph --prop text="Enterprise renewals, upsell, and a new EMEA region." --prop size=11pt
-officecli add "$FILE" / --type footer --prop type=default --prop size=9pt --prop text="Page " --prop field=page
-officecli set "$FILE" "/footer[1]/p[1]" --prop align=center
-officecli save "$FILE"
-officecli validate "$FILE"
-```
-
-已驗證:`validate` 回 `no errors found`;`get /footer[1] --depth 3` 顯示 5 個 run 之 PAGE 欄位鏈(begin / instrText / separate / 快取值 / end).
-
-## 讀取與分析
-
-先廣後窄.`outline` 告訴你現況有什麼;確定該看哪裡後再切入 `view text` / `get` / `query`.
-
-```bash
-officecli view "$FILE" outline            # 標題樹, 節數, 表格/圖片數, 浮水印, 是否有追蹤修訂——先從這裡摸清狀況
-officecli view "$FILE" html               # 讀取回傳之HTML路徑: 一批編輯後之第一次視覺檢查(層級, 空段間距, 缺目錄)
-officecli view "$FILE" text --start 1 --end 80   # 內容QA用之文字; 路徑以 [/body/p[N]] 標示, 可據以用 get 跳回
-officecli view "$FILE" annotated          # 值 + 樣式/字型/字級 + 各 run 之警告
-officecli view "$FILE" stats              # 段落數, 字型使用, 樣式分佈
-officecli view "$FILE" issues             # 空段落, 缺替代文字, 間距異常
-```
-
-`officecli watch "$FILE"` 會啟動即時預覽供人類使用者自行開啟——代理自檢請用 `view html`.最終視覺驗證是使用者在 Word / WPS / Pages 內開啟該 `.docx`.
-
-**檢視單一元素.** XPath 式語意路徑(1 起算).一律加引號——shell 會 glob `[N]`.最後一個元素用 `[last()]`(要括號);`[last]` 會報錯.加 `--json` 取得機器輸出.
-
-```bash
-officecli get "$FILE" /                          # 文件根: metadata, 版面設定
-officecli get "$FILE" "/body/p[1]"                # 單一段落
-officecli get "$FILE" "/body/p[1]/r[1]"           # 單一 run(字元層級格式)
-officecli get "$FILE" "/body/tbl[1]" --depth 3    # 表格含列與儲存格
-officecli get "$FILE" "/footer[1]" --depth 3      # 頁尾——檢查 fldChar
-officecli get "$FILE" "/styles/Heading1"          # 樣式定義
-officecli get "$FILE" /numbering --depth 2        # 編號 abstractNum + num 綁定
-```
-
-**跨文件查詢.** CSS 式選擇器, 用於系統性檢查而非手動逐一走訪.運算子:`=`, `!=`, `~=`(包含), `>=`, `<=`, `[attr]`(存在).完整參考:`officecli query --help`.
-
-```bash
-officecli query "$FILE" 'paragraph[style=Heading1]'       # 所有 H1
-officecli query "$FILE" 'p:contains("quarterly")'         # 文字比對
-officecli query "$FILE" 'p:empty'                         # 空段落(雜訊)
-officecli query "$FILE" 'image:no-alt'                    # 無障礙缺口
-officecli query "$FILE" 'paragraph[size>=24pt]'           # 數值比較
-officecli query "$FILE" 'field[fieldType!=page]'          # PAGE 以外之欄位
-```
-
-`query --json` 將結果包在 `.data.results[]`——以 node 解析(本機未必有 `jq`), 計數用 `officecli query "$FILE" '<選擇器>' --json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).data.results.length"`.
-
-**大型文件.** 以 `view outline` 依標題導覽並用 `query` 跳點;不要把整個 body 倒進 context.
-
-## 建立與編輯
-
-動詞:`add`(新元素;`add … --from <來源路徑>` 為複製既有元素), `set`(改屬性), `remove`, `move`, `swap`, `batch`, `raw-set`(最後手段之 XML).九成的建置就是段落, run, 表格, 幾張圖, 一個目錄, 一個頁尾.於他人產製之既有文件內只改一小段(沿用段落格式新增段落, 表格內加圖, 改寫 run 文字)者, 另見〈於既有文件內插入與改寫〉.
-
-### 段落, run 與樣式
-
-段落(`p`)是區塊;run(`r`)是段落內格式一致之文字片段.段落層級屬性(樣式, 對齊, 間距, 縮排)設在 `p` 上;字型 / 字級 / 顏色 / 粗體設在 `r` 上.
-
-```bash
-officecli add "$FILE" /body --type paragraph --prop text="Executive Summary" --prop style=Heading1 --prop size=18pt --prop bold=true --prop spaceAfter=12pt
-officecli set "$FILE" "/body/p[1]/r[1]" --prop color=1F4E79
-```
-
-垂直間距用 `spaceBefore` / `spaceAfter`——**絕不用連續空段落**.左縮排用 `--prop indent=720`(twips), 首行縮排 `firstLineIndent=360`, 凸排 `hangingIndent=720`;開頭打空白會觸發 `view issues`.
-
-### 表格
-
-表格是 `/body/tbl[N]`, 列為 `tr[N]`, 儲存格為 `tc[N]`.先以列/欄數建立, 再填內容.
-
-```bash
-officecli add "$FILE" /body --type table --prop rows=4 --prop cols=3 --prop width=100%
-officecli set "$FILE" "/body/tbl[1]/tr[1]" --prop header=true --prop c1=Quarter --prop c2="Revenue" --prop c3="Growth"
-officecli set "$FILE" "/body/tbl[1]/tr[1]/tc[1]/p[1]/r[1]" --prop bold=true
-```
-
-列層級 `set` 支援 `height`, `header` 與 `c1 / c2 / … / cN` 文字捷徑(`cN` 可推廣至任意欄數).儲存格格式(粗體, 填色, 顏色)要下在該儲存格的段落 / run 上——**不是**列層級.個別儲存格框線設在 `tc` 之 `border.*`(`--prop border.bottom="single;6;000000;0"`), 或內層段落之 `pbdr.*`.
-
-**水平分隔線 = 段落下框線, 絕不用單列表格.** 表格當分隔線會渲染成一個有最小高度之空盒(在頁首頁尾最明顯).改用段落之 `pbdr.bottom`(`樣式;粗細;顏色`):
-
-```bash
-officecli set "$FILE" "/body/p[3]" --prop pbdr.bottom="single;6;2E75B6"
-```
-
-### 清單(項目符號, 編號, 多層)
-
-單層項目符號/編號, 在段落設 `listStyle`(`listStyle` 是**段落**屬性, 不是 run 屬性——常見錯誤):
-
-```bash
-officecli add "$FILE" /body --type paragraph --prop text="First item" --prop listStyle=bullet
-```
-
-多層(法律式 1 / 1.1 / 1.1.1)須先加 `abstractNum`, 再加 `num`, 然後逐段引用 `numId`:
-
-```bash
-officecli add "$FILE" /numbering --type abstractnum --prop format=decimal     # → abstractNum id=0
-officecli add "$FILE" /numbering --type num --prop abstractNumId=0             # → num id=1
-officecli add "$FILE" /body --type paragraph --prop text="Section one" --prop numId=1 --prop ilvl=0
-```
-
-ID 為 0 起算:第一個 `abstractNum` 是 id=0;`num` 以 `abstractNumId=0` 引用它, 自身被指派為 id=1.引用不存在之 `abstractNumId` 會報錯, 故建立後要確認 id.以 `officecli query "$FILE" 'paragraph[numId>0]'` 驗證.層級與格式選項見 `help docx abstractnum` / `help docx num`.
-
-### 定位點(簽名欄, 引導點列)
-
-定位點是段落的一級子元素 `tab`;`pos` 接受 `6in`/`6cm`/twips, `val` ∈ `left`/`center`/`right`, `leader` ∈ `none`/`dot`/`hyphen`/`underscore`.見 `help docx tab`.
-
-```bash
-officecli add "$FILE" "/body/p[1]" --type tab --prop pos=6in --prop val=right --prop leader=dot
-```
-
-**引導點注意事項.** 單獨設 `leader=dot` 不會出現點——引導點只有在文字與定位點之間確實存在 `<w:tab/>` 字元時才渲染.用文字內的 `\t` 產生它:先定義定位點(`add tab --prop pos=6in --prop val=right --prop leader=dot`), 再 `--prop text="Chapter 1\t12"`——該 `\t` 成為 `<w:tab/>`, 點就會一路填到靠右對齊之頁碼.(字面 `text="Chapter 1 ......... 12"` 也能交付, 但真正的定位點對齊得更乾淨.)
-
-### 欄位(PAGE / NUMPAGES / DATE / MERGEFIELD / REF)
-
-欄位是渲染時才計算之動態值.`fieldType` 決定欄位種類;`name` 提供目標(合併欄位名或 `ref` 書籤);`format` / `instr` 加上開關.
-
-| 欄位 | 用途 | 範例 |
-|---|---|---|
-| `page` | 目前頁碼 | 頁尾用 `--prop field=page`, 行內用 `--prop fieldType=page` |
-| `numpages` | 總頁數 | `--prop field=numpages` / `--prop fieldType=numpages` |
-| `date` | 今日 | `--prop fieldType=date --prop format='yyyy-MM-dd'` |
-| `mergefield` | 模板合併標記 | `--prop fieldType=mergefield --prop name=CustomerName` |
-| `ref` | 交叉參照至書籤 | `--prop fieldType=ref --prop name=bookmarkName` |
-
-完整 `fieldType` 列舉(32 種, 含 `pageref`, `seq`, `styleref`, `docproperty`, `createdate` …;已對 1.0.161 之 `help docx field` 核對, 2026-11-30)見 `help docx field`.**沒有 `fieldInstr` 這個 fieldType**——具名捷徑不足時, 用 `instruction` 屬性傳原始欄位指令文字.圖片開關(`MERGEFIELD Amount \# "#,##0.00"`, `DATE \@ "yyyy年MM月"`)走 `--prop instruction='…'`(mergefield 的 `format` 屬性會被忽略並發出警告——請用 `instruction`).
-
-```bash
-officecli add "$FILE" "/body/p[3]" --type field --prop fieldType=mergefield --prop name=customer_name
-# 渲染為 «customer_name»——可見的佔位, 於 Word 郵件合併時被替換.
-```
-
-**MERGEFIELD 模板:絕不可渲染出佔位符字面.** 顯示為內文之 `{{customer_name}}` 或 `$NAME$` 是收件人看得到的失敗模板——請插入真正的 MERGEFIELD(如上), 或把字面標記侷限在明顯的說明段落內.以 `query 'field[fieldType=mergefield]'` 確認.
-
-**SEQ / PAGEREF / TOC 欄位值.** officecli 在寫入時不會儲存渲染後之欄位值.依需求分別重算:
-
-- **SEQ 編號**(`Figure 1/2/3`):`officecli set "$FILE" / --prop recalcFields=seq` 依 body 文件順序計數 SEQ 欄位並寫入快取值(`evaluated` 轉為 true;開關與格式見 `help docx document`).標題相對之 `\s` 與頁首頁尾內之 SEQ 仍須交由 Word.
-- **PAGE / PAGEREF / NUMPAGES / TOC 頁碼**需要分頁計算, officecli 沒有該引擎——用 `officecli set "$FILE" /settings --prop updateFields=true` 交由 Word 於開啟時處理.
-
-多圖文件兩者都要用.學術論文請見 `officecli-academic-paper` 技能.
-
-### 頁首與頁尾(頁碼)
-
-單指令模式——CLI 會注入 `<w:fldChar>`, 你不必手工組欄位:
-
-```bash
-# 空白首頁頁尾——自動啟用 differentFirstPage 使封面無頁碼
-officecli add "$FILE" / --type footer --prop type=first --prop text=""
-# 預設頁尾含實際頁碼
-officecli add "$FILE" / --type footer --prop type=default --prop align=center --prop size=9pt --prop text="Page " --prop field=page
-```
-
-兩者皆存在時, 預設頁尾是 `/footer[2]`;只有一個時是 `/footer[1]`.**驗證**:`get --depth 3` 必須顯示 `fldChar` 子元素, 而非只有字面 `"Page"` 之 run(`view outline` 對實際欄位與靜態文字都印出 "Footer: Page"——不可依賴它).**不要**用 `set --prop differentFirstPage=true`——該屬性不支援(會以 exit 2 拒絕, 不是無聲失敗);加入 first 型頁尾即會翻轉該旗標.複合式 **Page X of Y** 見食譜 (b).
-
-**頁首, 頁尾內有圖時, 刪除與換圖一律用 `raw-set`, 不用 `remove` 與 `set --prop src=`**(officecli 1.0.163, 1.0.164 實測, 2026-12-22;上游 issue #679 未修):CLI 拿頁首圖片之關係 ID 去主文件之關係表找, 主文件恰有同 ID 者即連該部件一起刪.Word 存檔之文件兩邊常同用 `rId1` 等 ID;實測被刪的是 `word/styles.xml`, 全文樣式盡失.刪 run, 刪段落, 刪整個頁首皆會發生, 而 **`validate` 仍回報通過**.
-
-```bash
-# 刪頁首之圖(頁尾同理, 改 /footer[N]);該頁首有多張圖時, XPath 須縮到要刪的那一張
-officecli raw-set "$FILE" "/header[1]" --xpath "//w:r[w:drawing]" --action remove
-# 換圖: 刪除後再加新圖
-officecli add "$FILE" "/header[1]/p[1]" --type picture --prop src=logo.png --prop width=1cm --prop alt="logo"
-```
-
-要刪整個含圖之頁首或段落者, 先以上列指令刪去其中之圖, 再 `remove`(實測安全).改完比對改動前後之部件清單, 只能少掉自己要刪的(刪整個頁首時為 `word/headerN.xml`, 其 `.rels` 與該圖), `word/styles.xml` 等其他部件不得少:Windows 用 `C:/Windows/System32/tar.exe -tf "$FILE"`(Git Bash 之 `tar` 讀不了 ZIP), 其他平台用 `unzip -l "$FILE"`.
-
-### 目錄
-
-任何有 3 個以上標題之文件都要有目錄.先確認所要範圍確實有合格來源:目錄來源必須使用內建 Heading 樣式, 或帶 `outlineLvl` 之自訂段落樣式;粗體或大字級之 Normal 文字**不是**來源.若無合格來源, 停下來修正標題結構, 而不是插入一個會渲染成 "Error! No table of contents entries found." 的目錄.
-
-```bash
-# 內建 Heading 樣式即為目錄來源.
-officecli add "$FILE" /body --type paragraph --prop text="Introduction" --prop style=Heading1
-# 自訂段落樣式須有大綱層級(0 = Heading 1).
-officecli add "$FILE" /styles --type style --prop id=ThesisH1 --prop type=paragraph --prop outlineLvl=0
-# 來源存在後才加入目錄.
-officecli add "$FILE" /body --type toc --prop levels="1-3" --prop title="Table of Contents" --prop hyperlinks=true --index 0
-```
-
-頁碼需要分頁計算, OfficeCLI 無法自行算出目錄頁碼.設 `updateFields=true` 讓 Word 於開啟時重算目錄(與所有欄位).在沒有 Word 相容欄位引擎的情況下, 應如實回報[目錄為動態且尚未計算], 不可宣稱頁碼已就緒, 也不可猜一份靜態目錄.
-
-```bash
-officecli set "$FILE" /settings --prop updateFields=true
-```
-
-目錄可直接以 `/toc[1]` 或 `/tableofcontents` 進行 `get`/`set`/`remove`.
-
-### 圖片
-
-圖片放在 run 內.替代文字為無障礙之必要項——建立時直接帶 `alt`:
-
-```bash
-officecli add "$FILE" "/body/p[5]" --type picture --prop src=logo.png --prop width=1.5in --prop alt="Acme logo"
-```
-
-交付前確認 `officecli query "$FILE" 'image:no-alt'` 為空.於表格儲存格內加圖前, 先查該列是否固定列高(新圖會被裁), 見〈於既有文件內插入與改寫〉.
-
-### 圖表
-
-呈現數據要加**原生圖表**——可編輯, 可套主題, 具無障礙性, 於 Word 內可重新渲染——**絕不可用圖表截圖 PNG**.`data="Label:v1,v2,…"` 為每組系列;每個系列一個 `data=`(或 `series1=`/`series2=`).
-
-```bash
-officecli add "$FILE" /body --type chart --prop chartType=bar --prop title="Revenue by Region" --prop categories="EMEA,APAC,Americas" --prop data="2026:120,150,180"
-```
-
-`chartType` ∈ bar / column / line / pie / area / scatter(軸與圖例, 系列樣式見 `help docx chart`).以 `--type picture` 放 PNG 只在 officecli 無法建置之特殊圖表時作為退路.
-
-### 超連結與書籤
-
-外部連結走 `hyperlink`:
-
-```bash
-officecli add "$FILE" "/body/p[2]" --type hyperlink --prop url="https://example.com" --prop text="our site"
-```
-
-**內部連結**(連到書籤)用 `--prop anchor=bookmarkName`——**不是**在 `url` 內放 `#fragment`:
-
-```bash
-officecli add "$FILE" "/body/p[2]" --type hyperlink --prop anchor=chapter1 --prop text="See Chapter 1"
-```
-
-另一種做法是把 `PAGEREF` 欄位與可見文字搭配.見 `help docx hyperlink` / `help docx bookmark`.
-
-### 分節與版面設定
-
-文件根 `/` 承載版面設定(`pageWidth`, `pageHeight`, 邊界, 單位 twips).多節文件(橫向插頁, 分欄)須加 `section` 分節符——見 `help docx section`.駝峰式(`pageWidth`, 正式名)與小寫別名(`pagewidth`)皆可, 建議用駝峰式.
-
-```bash
-officecli set "$FILE" / --prop pageWidth=12240 --prop pageHeight=15840 --prop marginTop=1440 --prop marginLeft=1440
-# 報紙式多欄流排(columnSpace 單位 twips; 720 = 0.5in):
-officecli set "$FILE" / --prop columns=2 --prop columnSpace=720
-```
-
-### 強制分頁
-
-每個邏輯分界只用**一種**分頁機制.預設做法是在目標標題設 `pageBreakBefore=true`.替代做法是在標題前插入一個明確的 `pagebreak`.**同一分界絕不可兩種併用**:產生的雙重分頁會造成空白頁.剛加完 `pagebreak` 後, 絕不可再對 `p[last()]` 設 `pageBreakBefore`.
-
-```bash
-# 預設: 直接把分頁套在標題上.
-officecli add "$FILE" /body --type paragraph --prop text="Introduction" --prop style=Heading1 --prop pageBreakBefore=true
-```
-
-`--prop break=newPage` 是 `pageBreakBefore=true` 之別名.以 `view html` 預覽並檢查有無空白頁.
-
-### 報告層級食譜
-
-長篇報告每次都會用到的模式.每則皆已實測且通過 `validate`.
-
-**(a) 豐富封面——達到 ≥ 60% 填滿底線.** 疊上機密標示, 主標, 副標, 客戶/專案/日期區塊, 以及重點主題列, 然後強制下一節換頁:
-
-```bash
-officecli add "$FILE" /body --type paragraph --prop text="CONFIDENTIAL — CLIENT USE ONLY" --prop align=center --prop size=9pt --prop color=C00000 --prop spaceAfter=24pt
-officecli add "$FILE" /body --type paragraph --prop text="Strategic Growth Review" --prop style=Title --prop size=32pt --prop bold=true --prop align=center --prop font=Cambria --prop spaceAfter=8pt
-officecli add "$FILE" /body --type paragraph --prop text="FY26 Outlook and Scenario Planning" --prop italic=true --prop size=16pt --prop align=center --prop spaceAfter=36pt
-officecli add "$FILE" /body --type paragraph --prop text='Prepared for: Acme Corp. Leadership Team' --prop align=center --prop size=11pt
-officecli add "$FILE" /body --type paragraph --prop text='Engagement: 2026-04 — 2026-06' --prop align=center --prop size=11pt --prop spaceAfter=36pt
-officecli add "$FILE" /body --type paragraph --prop text="Key themes: 1) margin resilience, 2) EMEA expansion, 3) capital allocation." --prop align=center --prop italic=true --prop size=10pt
-officecli add "$FILE" /body --type paragraph --prop text="Executive Summary" --prop style=Heading1 --prop pageBreakBefore=true
-```
-
-**(b) Page X of Y 頁尾——複合 PAGE + NUMPAGES.** 先加頁尾段落, 再以三個子操作組出實際的 `Page <X> of <Y>`.此為 `help docx footer` 官方食譜.
-
-```bash
-officecli add "$FILE" / --type footer --prop type=default --prop text="Page " --prop align=center --prop size=9pt
-officecli add "$FILE" "/footer[1]/p[1]" --type field --prop fieldType=page
-officecli add "$FILE" "/footer[1]/p[1]" --type run --prop text=" of "
-officecli add "$FILE" "/footer[1]/p[1]" --type field --prop fieldType=numpages
-officecli get "$FILE" "/footer[1]/p[1]" --depth 1 | grep -o fldChar | wc -l   # 應 ≥ 4; 用 grep -o … | wc -l, 不可用 grep -c(單行XML只會回1)
-```
-
-**(c) 表頭列填色配白色粗體字.** 順序很重要——**先**填入表頭儲存格文字(空儲存格沒有 run, 對空儲存格下 `set …/tc[N]/p[1]/r[1]` 會報 "No r found"), **再**設儲存格填色, **最後**設 run 格式:
-
-```bash
-officecli add "$FILE" /body --type table --prop rows=5 --prop cols=4 --prop width=100%
-officecli set "$FILE" "/body/tbl[1]/tr[1]" --prop header=true --prop c1=Quarter --prop c2=Revenue --prop c3=Growth --prop c4=Status
-for col in 1 2 3 4; do
-  officecli set "$FILE" "/body/tbl[1]/tr[1]/tc[$col]" --prop fill=1F4E79
-  officecli set "$FILE" "/body/tbl[1]/tr[1]/tc[$col]/p[1]/r[1]" --prop bold=true --prop color=FFFFFF
-done
-for row in 3 5; do for col in 1 2 3 4; do
-  officecli set "$FILE" "/body/tbl[1]/tr[$row]/tc[$col]" --prop fill=D9E2F3      # 斑馬紋
-done; done
-```
-
-**(d) 財務表格——數字靠右, 合計列粗體, 合計上方加下框線.**
-
-```bash
-for row in 2 3 4 5; do for col in 2 3 4; do
-  officecli set "$FILE" "/body/tbl[1]/tr[$row]/tc[$col]/p[1]" --prop align=right
-done; done
-for col in 1 2 3 4; do
-  officecli set "$FILE" "/body/tbl[1]/tr[5]/tc[$col]/p[1]/r[1]" --prop bold=true
-  officecli set "$FILE" "/body/tbl[1]/tr[4]/tc[$col]/p[1]" --prop pbdr.bottom="single;6;000000;0"
-done
-```
-
-**(e) 單一儲存格內多個項目符號(SWOT / 風險矩陣).** `c1="a\nb"` 產生的是**同一段落**內之 `<w:br/>` 換行——純多行文字可以, 但項目符號需要獨立段落.先用 `set c1=` 種下第一行, 之後每個項目用 `add paragraph`(帶 `listStyle=bullet`)加在該儲存格下:
-
-```bash
-officecli set "$FILE" "/body/tbl[1]/tr[1]" --prop c1="Installed base of 18k enterprise seats"
-officecli add "$FILE" "/body/tbl[1]/tr[1]/tc[1]" --type paragraph --prop text="Margin structure above peer median" --prop listStyle=bullet
-officecli set "$FILE" "/body/tbl[1]/tr[1]/tc[1]/p[1]" --prop listStyle=bullet
-```
-
-若種下的那行跑到最下面, 重新排序:`officecli move "$FILE" "/body/tbl[1]/tr[1]/tc[1]/p[N]" --index 0`.
-
-**(f) 沒有欄位引擎時之目錄.** 純 CLI 流程無法算出可靠頁碼.保留動態目錄, 設 `updateFields=true`, 並告知收件人在 Word 或其他相容欄位引擎內開啟.不要用猜測的靜態頁碼取代它.
-
-### 模板交付——分離[模板說明]與終端使用者內容
-
-HR / 法務 / 供應商模板帶有僅供內部之指引([替換 `{{CompanyName}}`]), **絕不可**隨交付出去.兩種可行模式:
-
-- **文末[模板說明]章節**, 置於明確的 `Heading 1` 之下([給 HR 使用者之模板說明]), 所有指引放其下方;發佈前自該標題起往下 `remove`(以 `query 'paragraph[style=Heading1]:contains("Template Notes")'` 定位).
-- **書籤界定之內部區段**, 夾在 `__template_notes_start` / `_end` 書籤之間;交付時以 `raw-set` 移除兩錨點之間的一切.
-
-模板之交付關卡:移除後, `query 'p:contains("Template Notes")'` 與 `query 'p:contains("{{")'` **兩者皆須為空**.若有任何說明段落殘留, 下游員工就會讀到內部語言.
-
-### 於既有文件內插入與改寫(沿用格式, 固定列高, 頭尾空白)
-
-於他人產製之文件內只改一小段時, 其餘內容須維持原樣.以下各點皆以 officecli 1.0.159 實測(其中 `add --from` 複製段落與 `set --prop height=<值>` 把固定列高改為最小列高二點, 已對 1.0.161 核對, 2026-11-30;含圖之複本共用影像部件, 儲存格內加圖被裁, 頭尾空白遺失三點未於 1.0.161 重驗).
-
-**沿用既有段落之格式新增段落——用 `add --from` 複製再改, 不要手寫 raw-set 重造.** 複製帶走段落屬性與各 run 之格式, 新段落取得新的 `w14:paraId`(段數 +1, paraId 仍皆唯一), `leftChars` 等屬性原樣保留;指令回傳新段落之路徑(`Copied to /body/p[N]`), 之後以該路徑改文字:
-
-```bash
-officecli add "$FILE" /body --from "/body/p[@paraId=<來源>]" --after "/body/p[@paraId=<錨點>]"   # 回 Copied to /body/p[N]
-officecli set "$FILE" "/body/p[N]/r[1]" --prop text="新文字"      # 多 run 者先 remove 多餘之 run
-```
-
-- **含圖之段落**:複本與原段共用同一影像部件.對複本直接 `set …/r[k] --prop src=<新圖>` 會連原圖之關聯一併刪去, 原段之圖失效(`validate` 報 `The relationship '…' … does not exist`);未共用之單一圖 `set src` 無此問題.換圖之做法:先 `remove` 複本之圖 run, 再 `add --type picture` 加新圖(實測兩段各有其圖, `validate` 通過).
-- **只改其中一節時不用 raw-set**(例外:頁首, 頁尾內之圖片, 見〈頁首與頁尾(頁碼)〉):`add`/`set`/`remove`/`move`/`add --from`/`batch` 不改寫其餘內容, raw-set 則有整份重寫之副作用(見〈raw-set 逃生門〉).
-
-**在表格儲存格內加圖或加段落前, 先 `get` 該列.** 版面表格常以固定列高(`w:hRule="exact"`)恰容原圖;新加之內容超出列高即被裁掉, 而 `validate` 無錯, 縮圖也不易察覺.實測(固定列高 5245 twips, 列內依序兩張 6 cm 高之圖):Word 另存之 PDF 中第 2 張只剩約 55% 高;兩張各 10 cm 高時, 第 2 張於可見區完全不見.
-
-```bash
-officecli get "$FILE" "/body/tbl[1]/tr[1]" --json | grep -E '"height'    # "height": "5245dxa", "height.rule": "exact"
-officecli set "$FILE" "/body/tbl[1]/tr[1]" --prop height=5245             # 值不變, 改為最小列高(輸出無 height.rule 鍵)
-```
-
-`set --prop height=<值>` 把固定列高改為最小列高(`<w:trHeight w:val="5245"/>`, 無 `hRule`;數值取 `get` 回傳者, `5245` 與 `5245dxa` 皆可),列高隨內容增長;實測改後兩張圖皆完整.刪去新加內容後是否回原高,依最小列高之語意推定(未另測).改過列高者於交付說明註明.新建表格要固定列高時用 `set "/body/tbl[N]/tr[M]" --prop height.exact=<twips>`.
-
-**改寫 run 文字後, 頭尾為空白或整個為空白之 run, 空白可能遺失.** `set …/r[k] --prop text=` 重用該 run 既有之 `<w:t>`;該 `<w:t>` 原本無 `xml:space="preserve"` 者(他人產製之文件常見), 改寫後仍無(實測:`set` 寫入 `" "` 或 `"Alpha "` 後, 存檔之 `<w:t>` 為 `<w:t> </w:t>` 與 `<w:t>Alpha </w:t>`), Word 讀入時丟棄頭尾之空白(實測 `Alpha` + ` ` + `and` 三個 run 之 `<w:t>` 皆無 `xml:space`, Word 顯示 `Alphaand`).`view text` 仍顯示該空白, 不能據以確認.officecli 自行新建之 run(`add --type run`, `add --type paragraph`)一律寫 `xml:space="preserve"`, 無此問題.作法:令空白位於 run 內部(與鄰字併為同一 run:`set …/r[1] --prop text="Alpha and"`, 再 `remove` 其後之 run), 或以 `add --type run --prop text=" and "` 新建;改寫後於 Word 內讀回確認.
-
-### 進階 / 特殊主題(若你在寫報告可略過)
-
-報告, 備忘錄, 信函, 提案與 HR 模板用不到這節.只有當你的文件屬於學術類(方程式, 註腳, 參考書目), 審閱類(註解, 追蹤修訂), 或標記類(浮水印)才需繼續讀.
-
-**方程式與註腳.** `--type equation` 接受 LaTeX——`\frac`, `\sum`, 希臘字母, `\mathit`, `\mathcal` 皆可渲染.預設建立獨立之 `/body/oMathPara[N]` 顯示區塊;若要嵌入行內文字, 對段落路徑加 `--prop mode=inline`(`add "/body/p[N]" --type equation --prop formula=… --prop mode=inline`).註腳依段落索引自動編號.參考書目凸排:每則 `firstLineIndent=-720 indent=720`.
-
-```bash
-officecli add "$FILE" /body --type equation --prop formula="\\frac{a}{b} + \\sum_{i=1}^{n} x_i"
-officecli add "$FILE" "/body/p[3]" --type footnote --prop text="See Appendix A for methodology."
-```
-
-**註解與追蹤修訂.** 批次接受/拒絕:`set "$FILE" /revision --prop revision.action=accept`(或 `reject`);以 `/revision[@author=Alice]` 或 `/revision[@type=ins]` 之選擇器縮小範圍.個別修訂以 `query ins` 與 `query del` 定位(`trackedchange` 不是選擇器).在 run 上建立追蹤修訂:`--prop revision.type=ins|del --prop revision.author=…`(完整 `revision.*` 見 `help docx run`——還有 `format`/`moveFrom`/`moveTo`).新增註解:`add "/body/p[4]" --type comment --prop author=… --prop text=…`;以 `--prop parentId=N` 串成回覆串, 以 `set "/comments/comment[N]" --prop done=true` 標記已解決(**解決而非刪除**以保留稽核軌跡——之後可用 `query 'comment[done=false]'` 列出未結項).屬性綱要:`help docx comment` / `help docx run`.
-
-**浮水印.** 一行指令:`add / --type watermark --prop text="DRAFT" --prop color=BFBFBF --prop opacity=0.8`(預設透明度 0.5);之後可用 `set /watermark --prop opacity=…` 調整.
-
-**何時該換技能.** 章節草稿, ≤ 3 個註腳, ≤ 2 條方程式, 無參考書目/交叉參照——留在 docx 技能.需要引用格式(APA / Chicago / IEEE / GB 7714), 內文與參考文獻自動連結, 帶 `\ref` 之編號方程式, [圖目錄], 或自動更新之交叉參照——換 **`academic-paper`**.文件目的是**資料蒐集**(可填寫表單, 含使用者填寫欄位之合約, 問卷, 郵件合併模板;`<w:sdt>` 內容控制項, `<w:ffData>`, `documentProtection=forms`)——換 **`officecli-word-form`**.
-
-### raw-set 逃生門(L1 / L2 / L3)
-
-三個精細度層級;能用高層就別用低層.
-
-- **L1 — 高階屬性**(`--prop text=…`, `--prop style=Heading1`):預設做法, 涵蓋 80%.
-- **L2 — 點式屬性退路**(`pbdr.top=`, `ind.left=`, `shd.fill=`, `padding.top=`, `font.size=`):L1 缺該旋鈕時使用.例:`--prop pbdr.bottom="single;6;1F4E79;0"`.產出符合綱要之 XML.
-- **L3 — `raw-set` 直接寫 XML**:最後手段, 無綱要保護, 且有下列副作用.用於內部超連結, 複合欄位, 以及具名動詞表達不出的形狀(見 XML 附錄).
-
-**raw-set 之副作用**(1.0.159 實測;只用 `add`/`set`/`remove`/`move`/`add --from`/`batch` 者皆無):
-
-- **對 `/document` 之任一次 raw-set**(連 `--action setattr` 改一個屬性亦同), 存檔後全文之 `w:leftChars` / `w:rightChars` 皆改寫為 `w:startChars` / `w:endChars`(測試檔 5/5 處;經 `batch` 內之 raw-set 亦同).Word 顯示相同, Word 另存時改回 `leftChars` 並補 `w:left`;不支援 `startChars` 之舊檢視器上縮排是否相同, 未實測.對 `/styles` 之 raw-set, 實測 `document.xml` 內之 `leftChars` 未被改寫.
-- **純空白 `<w:t> </w:t>`(無 `xml:space="preserve"`)於 raw-set 解析時變成空 `<w:t />`**, 空白遺失, XPath `w:r[w:t=' ']` 亦比對不到該 run(有 `preserve` 者比對得到).
-- **任何部件之 raw-set**(含 `/styles`)後, 套件內之媒體部件被以較低之壓縮率重壓, 檔案變大而內容不變(最小案例 +10%);只用上列非 raw-set 動詞時, 媒體之壓縮位元組逐位相同.
-
-故只需改少數元素時, 優先用 `add --from`, 點式屬性(L2)或 `set`(見〈於既有文件內插入與改寫〉);比對改動前後之內容時, 以文字與格式比對, 不以 XML 逐字比對.
-
-框線格式為 `樣式;粗細;顏色;間距`:`single;4;FF0000;1`.十六進位顏色**絕不加 `#`**:`FF0000`.配色方案名稱(`accent1..6`, `dark1`/`dark2`, `light1`/`light2`, `hyperlink`)於任何可用十六進位處皆可用——但要跨主題穩定的顏色請用十六進位.
-
-## QA(必要)
-
-**預設一定有問題——QA 是抓蟲, 不是確認儀式.** 你的第一版文件幾乎不可能正確;第一次檢查就零問題, 代表你看得不夠仔細.標題看起來沒事, 直到 `view outline` 顯示 H3 直接掛在 H1 底下;頁尾看起來顯示 "Page 1", 直到 `get --depth 3` 揭露那是靜態 run 而非欄位.
-
-### 宣告完成前之最低循環
-
-1. `officecli view "$FILE" issues`——空段落, 缺替代文字, 格式異常.
-2. `officecli view "$FILE" outline`——標題層級(不可 H1 → H3 跳級), 目錄是否存在, 節數.
-3. `officecli view "$FILE" text --max-lines 400`——錯字, 殘留的 `\$`/`\t`/`\n` 字面, 佔位符標記.
-4. `officecli validate "$FILE"`——綱要檢查(交付關卡會對已關閉, 落地之檔案再跑一次).
-5. **視覺檢查——整份文件當成一張聯絡表**(僅限具視覺能力之代理——若你無法解讀影像請跳過此步:步驟 1–4 就是你的上限, 且交付時須註明[未經視覺驗證]).`officecli view "$FILE" screenshot --grid auto -o ./tmp/<案名>/sheet.png`, 先以 `file ./tmp/<案名>/sheet.png` 確認是 PNG(`PNG image data`)再讀取它(全域設定 §8.1).`--grid auto` 把**每一頁**拼成一張圖(自動決定欄數;`--grid 4` 可強制)——你會*看見*分頁, 空白頁, 標題節奏, 左右失衡的邊界, 以及目錄/封面的落點, 而不只是 DOM.Windows+Word 環境會用真正的 Word 逐頁渲染, 其他環境用 HTML.截圖失敗時退回 `view html`, 並註明跨頁分頁 / 對齊 / 節奏[未經視覺驗證].縮圖只用來**定位**:任何細判(欄位對齊, 行距, 縮排, 深色疊深色, 圖說位置)須以 `screenshot --page N` 對該頁確認(不加 `--grid`;Windows 上為真正的 Word, 但輸出固定 794 × 1123 約 96 dpi, `--screenshot-width/-height` 不生效, 只供定位與判大差異;裁切, 細線, 小字在此解析度下不易判讀, 改以 Word 另存 PDF 再轉圖, 見〈以 Word 另存 PDF 作細判〉).[validate 通過]不等於可交付;[看起來像一份真實文件]才是.
-6. 若任一項失敗, 修正後**重跑整個循環**——一個修正常會引發另一個問題.
-
-### 以 Word 另存 PDF 作細判(Windows + Word)
-
-`view screenshot` 之原生輸出固定 794 × 1123(`--screenshot-width/-height` 只作用於 `--render html`, 預設 1600 × 1200);`--range <元素路徑>` 走 HTML 渲染, 本機無無頭瀏覽器時回 `No headless browser available … clip_target_not_found`;`view pdf` 在未裝匯出外掛時回 `No exporter plugin found for .docx → .pdf`(後兩者視本機而定).要看清裁切, 固定列高, 細線或小字時, 改由 Word 另存 PDF, 再依 skill[role-operator-for-pdf] §4.9 以 mupdf 轉圖(scale 1.3～2), 以 `file` 確認是 PNG 後才讀取(全域設定 §8.1).
-
-驅動 Word 依 skill[role-coder-for-office-com]:新起實例, 唯讀開啟, 隱藏, `DisplayAlerts = 0`, 只關自己之文件, 實例內有他人之文件或無法判定時不 `Quit`(下列範本已照此寫), 不結束任何非本組新起之 Word 行程;多個 agent 同機時, Word 為全機單一資源, 同機一次只讓一組驅動 Office(以互斥鎖實作;無此設施時先確認無他人之自動化實例在跑, 作法見該技能 §7).步驟:
-
-1. 先 `officecli close "$FILE"`(Word 讀檔前須 flush 並釋放常駐).
-2. 以 Windows 內建之 `cscript` 執行下列 JScript(不需 PowerShell 與 pywin32;`new ActiveXObject('Word.Application')` 實測每次另起新實例, 他人實例及其未存文件不受影響;檔名 ASCII):
-
-```js
-// word2pdf.js: cscript //nologo word2pdf.js <in.docx> <out.pdf>   (ASCII only)
-var src = WScript.Arguments(0), out = WScript.Arguments(1)
-var app = null, doc = null, ok = false, msg = ''
-try {
-    app = new ActiveXObject('Word.Application')   // new instance
-    app.Visible = false
-    app.DisplayAlerts = 0
-    doc = app.Documents.Open(src, false, true, false)   // FileName, ConfirmConversions, ReadOnly, AddToRecentFiles
-    doc.ExportAsFixedFormat(out, 17)                    // 17 = wdExportFormatPDF
-    ok = true
-}
-catch (e) { msg = (e && e.message) ? e.message : String(e) }
-finally {
-    try { if (doc) { doc.Close(0) } } catch (e) {}
-    if (app) {
-        var n = -1, pv = -1
-        for (var i = 0; i < 10; i++) {
-            try { n = app.Documents.Count; pv = app.ProtectedViewWindows.Count; break } catch (e) { WScript.Sleep(500) }
-        }
-        if (n === 0 && pv === 0) { try { app.Quit(0) } catch (e) {} }
-        else { WScript.StdErr.WriteLine('note: instance kept, docs=' + n + ' protected=' + pv) }
-    }
-}
-WScript.StdOut.WriteLine(ok ? 'success' : ('error: ' + msg))
-```
-
-3. 成敗只看輸出, 不看離開碼(失敗時離開碼仍為 0):整行為 `success` 才成功, 以 `error:` 起首即失敗;訊息為系統語系(中文系統為 cp950, 須以 big5 解碼);成功後另驗 PDF 存在且大小 > 0.輸入含外部連結等會令 Word 跳出可見對話框之情形見 skill[role-coder-for-office-com] §4.
-4. 匯出後 Word 行程約數秒才退出, 立即以 `tasklist` 查會見到暫時存在之 `WINWORD.EXE`;等數秒後再確認本組新起者已無殘留.
-
-### 交付關卡(交件前執行——任一項失敗即 REJECT, 不得交付)
-
-複製貼上, 設好 `FILE`, 在每個關卡都印出 OK 之前不得宣告完成.
-
-```bash
-FILE="your-file.docx"
-
-# 關卡 1 — 綱要.
-officecli close "$FILE" 2>/dev/null
-officecli validate "$FILE" | grep -q "no errors found" || { echo "REJECT Gate 1: validate failed"; exit 1; }
-echo "Gate 1 OK"
-
-# 關卡 2 — 標記外洩(shell 跳脫 / 模板標記 / 字面 \$ \t \n). grep -c 不會誤判為 PASS.
-LEAK=$(officecli view "$FILE" text | grep -cE '(\$[A-Za-z_]+\$|\{\{[^}]+\}\}|<TODO>|xxxx|lorem|\\[\$tn])')
-[ "$LEAK" -eq 0 ] && echo "Gate 2 OK" || { echo "REJECT Gate 2: $LEAK leak line(s)"; officecli view "$FILE" text | grep -nE '(\$[A-Za-z_]+\$|\{\{[^}]+\}\}|<TODO>|xxxx|lorem|\\[\$tn])'; exit 1; }
-# 目錄佔位在 Word 相容欄位引擎更新前是正常的; 請改以結構確認目錄欄位與 updateFields 設定.
-
-# 關卡 3 — 應有頁尾時, 實際 PAGE 欄位須存在(以 node 解析 JSON;本機未必有 jq, 缺 jq 時本關必然誤判 REJECT).
-FLD=$(officecli query "$FILE" 'field[fieldType=page]' --json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).data.results.length")
-[ "$FLD" -ge 1 ] && echo "Gate 3 OK" || { echo "REJECT Gate 3: no live PAGE field"; exit 1; }
-echo "Delivery Gate PASS"
-```
-
-**交付檔之 officecli 痕跡.** officecli 存檔時, 檔內無 `docProps/custom.xml` 者會被新增, 寫入自訂屬性 `OfficeCLI.Version` 與 `OfficeCLI.LastModified`(每次存檔更新後者);Word 讀得到(實測 `CustomDocumentProperties` 列出此二項).既有檔之 `docProps/core.xml` 與 `app.xml` 實測於 `set` 後未變.交付他人之檔不宜留此二項者, officecli 無專用移除指令:`close` 後以 zip 工具刪去 `docProps/custom.xml`, 並同步刪去 `_rels/.rels` 與 `[Content_Types].xml` 內指向它之項(實測移除後 Word 正常開啟, 自訂屬性數為 0);其後不可再以 officecli 存檔(再存即重新寫入).檔案明顯變大者, 見〈raw-set 逃生門〉之媒體重壓(內容未變).
-
-### 欄位 / 快取值抽查
-
-欄位帶有快取值, 寫入時可能過時或空白——請以**結構而非文字**確認其存在.
-
-- **頁尾 PAGE:** `get /footer[N] --depth 3` 會列出 begin / instrText / separate / 快取 / end 之 run 鏈——單一 PAGE ≥ 5 個 run, 複合 "Page X of Y" ≥ 11 個.只有一個文字為 `"Page"` 的 run = 欄位遺失;請以 `--prop field=page` 重新加入.
-- **目錄:** `get /toc[1] --depth 2` 顯示欄位結構.頁碼在重算前可能讀作 `1 1 1 1` 或 `Update field to see…`(見目錄章節——設 `updateFields=true`).
-- **MERGEFIELD:** `query 'field[fieldType=mergefield]'`——每個欄位一個, 且他處不可有字面 `{{name}}`.
-
-### 誠實的限制
-
-`validate` 抓的是綱要錯誤, 不是設計錯誤——一份文件可以在標題層級錯誤, 假 Heading 1 字級, 佔位符當內文, 或無封面卻有空白首頁頁尾的情況下通過它.聯絡表視覺檢查(`screenshot --grid`)與欄位結構檢查, 才是抓出驗證抓不到之問題的方法.
-
-### QA 顯示注意事項(這些不用追)
-
-- `view text` 對每個編號清單項目都顯示 `"1."`, 與渲染後的號碼無關——實際輸出會正確遞增.
-- `view issues` 會對封面段落, 置中標題, 清單項目, 參考書目條目標記[內文段落缺首行縮排]——首行縮排只有 APA/學術內文才需要;在區塊式商務文件上這些屬預期現象.
-
-## 已知問題與陷阱
-
-當某處[看起來壞了], 先歸因再追查:**[AGENT-ERROR]** 文件真的錯了(要修) · **[RENDERER-BUG]** 文件是對的, 只是某檢視器渲染不同(不用追) · **[SKILL gap]** 技能沒教到這條規則(回報 issue).
-
-### 檢視器怪癖(跨檢視器, [RENDERER-BUG]——不用追)
-
-在斷定顏色/欄位/圖表壞掉之前, 先在使用者的目標檢視器內開啟;若在那裡正常就是檢視器怪癖.
-
-- **PAGE 欄位可能顯示字面 "Page"**(無數字)直到重算——請以 `fldChar` 是否存在判斷, 而非看數字.
-- **目錄快取頁碼可能讀作 "1 1 1 1"** 直到按 F9.
-- **圓餅 / 環圈填色在某些檢視器可能塌成單一顏色**(直條/橫條正常).
-- **表單控制項核取方塊可能渲染成雙框**;**OMML 方程式基線**可能跨檢視器位移(XML 完全相同).
-
-### 常見陷阱
-
-| 陷阱 | 正確做法 |
-|---|---|
-| `--index` vs `[N]` | `--index` 0 起算;`[N]` 路徑 1 起算 |
-| 多次 `add --index N` 用同一個 N | 每次插入都會把後面內容往下推;重複用 N 會使後加的跑到先加的**前面**——請反序插入, 或用錨定 `paraId` 之 `move --after/--before` |
-| zsh/bash 未加引號之 `[N]` | 每個路徑都加引號:`"/body/p[1]"` |
-| 用 `[last]` 當謂詞 | 必須是 `[last()]`, 要括號 |
-| 間距直接給 twips 原始值 | 用帶單位之值:`12pt`, `0.5cm`, `1.5x` |
-| 用空段落做間距 | 用 `spaceBefore` / `spaceAfter` |
-| 用列層級 `set` 設儲存格格式 | 列 `set` 只支援 `height`, `header`, `c1..cN` 文字;格式要下在儲存格的段落 / run |
-| 把 `listStyle` 設在 run 上 | 那是**段落**屬性 |
-| 用開頭空白做縮排 | 用 `indent=720` / `firstLineIndent=360` / `hangingIndent=720`(點式 `ind.left` / `ind.firstLine` 亦可) |
-| 用 `set differentFirstPage=true` 抑制封面頁碼 | **不支援**——請加 first 型頁尾:`--type footer --prop type=first --prop text=""` |
-| 需要新章節另起一頁 | 在標題用 `pageBreakBefore=true`;明確 `pagebreak` 僅為替代方案, **絕不併用** |
-| 一個儲存格內要多個項目符號段落 | `c1="a\nb"` 只產生 `<w:br/>` 換行(同一段落);要獨立項目符號段落請用食譜 (e) |
-| 點式屬性夠用卻去動 `raw-set` | 優先用 L2 點式屬性, 而非 L3 raw-set |
-| 要與某段同格式卻手寫 raw-set 重造段落 | 用 `add --from` 複製後再改;raw-set 會整份重寫(見〈於既有文件內插入與改寫〉, 〈raw-set 逃生門〉) |
-| 複製含圖之段落後, 對複本 `set …/r[k] --prop src=` 換圖, 原段之圖失效 | 先 `remove` 複本之圖 run, 再 `add --type picture` |
-| 於固定列高(`get` 回 `height.rule: exact`)之表格列內加圖或段落, 新內容被裁而 `validate` 無錯 | 加內容前先 `get` 該列, 以 `set --prop height=<原值>` 改為最小列高 |
-| `set --prop text=` 使 run 頭尾為空白或整個為空白, Word 不顯示該空白 | 令空白位於 run 內部(與鄰字併為同一 run), 或以 `add --type run` 新建 |
-| 未先 `open` 即 `view`/`get`/`set`, 之後以其他程式刪除或改名回 `EBUSY`/`EPERM` | 先 `officecli close "$FILE"`(見 [officecli-engine.md](references/officecli-engine.md) 之〈常駐模式與 flush〉) |
-| 下一段繼承了前一段之 Heading 樣式 | 在後續段落明確設 `--prop style=Normal` |
-| 修改正在 Word 內開啟之檔案 | 先在 Word 內關閉該檔 |
-| 以 echo 或 shell 組 batch JSON 時 `$`/`'` 爆掉 | JSON 以 Write 工具建成檔案(不經 shell), 以 `officecli batch "$FILE" --input <JSON 檔>` 送出 |
-
-## raw-set XML 附錄(L3 模式)
-
-`raw-set` 注入字面 OOXML——無綱要保護.`<w:pPr>` 內之元素順序:`pStyle`, `numPr`, `spacing`, `ind`, `jc`, `rPr`(最後).彎引號用實體(`&#x2018;`/`&#x2019;`/`&#x201C;`/`&#x201D;`).任何前後帶空白之 `<w:t>` 要加 `xml:space="preserve"`(無 `preserve` 之純空白 `<w:t>` 於 raw-set 解析時即被丟棄;高階 `set --prop text=` 重用既有 `<w:t>` 時不會補上, 見〈於既有文件內插入與改寫〉).RSID 為 8 位十六進位.追蹤修訂/註解之作者除非使用者另行指定, 一律用 "Claude".
-
-**追蹤修訂之插入 / 刪除**——優先用 run 上之高階 `--prop revision.type=ins|del`;raw-set 僅用於具名路徑表達不出的情況(如拒絕/還原他人之修訂, 見下).要替換整個 `<w:r>…</w:r>`, **絕不可**把標籤塞進 run 內部;把原本的 `<w:rPr>` 複製進兩者以保留格式.`<w:del>` 內須用 `<w:delText>`(指令則用 `<w:delInstrText>`):
-
-```xml
-<w:r><w:t>The term is </w:t></w:r>
-<w:del w:id="1" w:author="Claude" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>30</w:delText></w:r></w:del>
-<w:ins w:id="2" w:author="Claude" w:date="2026-01-01T00:00:00Z"><w:r><w:t>60</w:t></w:r></w:ins>
-<w:r><w:t> days.</w:t></w:r>
-```
-
-刪除段落/清單項目之**全部**內容時, 也要把段落標記標為已刪除(`<w:pPr><w:rPr>` 內加 `<w:del/>`)——否則接受修訂後會留下一個空段落.要**拒絕他人之插入**, 把你的 `<w:del>` 巢狀於他們的 `<w:ins>` 內;要**還原他人之刪除**, 在其後加 `<w:ins>`(不要改動他們的).
-
-**連到書籤之內部超連結**(優先用高階 `--prop anchor=`;raw-set 僅用於指令表達不出之自訂 run 樣式):
-
-```xml
-<w:hyperlink w:anchor="chapter1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>See Chapter 1</w:t></w:r></w:hyperlink>
-```
-
-**單一 run 內之複合欄位**(如單指令路徑組不出的雙欄位)——`fldChar begin / instrText / separate / value / end` 鏈:
-
-```xml
-<w:r><w:fldChar w:fldCharType="begin"/></w:r>
-<w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>
-<w:r><w:fldChar w:fldCharType="separate"/></w:r>
-<w:r><w:t>1</w:t></w:r>
-<w:r><w:fldChar w:fldCharType="end"/></w:r>
-```
-
-**註解標記**是 `<w:r>` 之同層兄弟, **絕不可**放在 run 內(回覆串與已解決狀態屬高階功能——`--prop parentId=`/`done=`, 見上方註解章節):
-
-```xml
-<w:commentRangeStart w:id="0"/><w:r><w:t>annotated text</w:t></w:r><w:commentRangeEnd w:id="0"/>
-<w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="0"/></w:r>
-```
-
-以 `officecli set "$FILE" /settings --prop updateFields=true` 強制開啟時重算欄位(寫入 `<w:updateFields w:val="true"/>`;涵蓋依賴版面之欄位 PAGE / PAGEREF / NUMPAGES / TOC 頁碼——不需 raw-set).SEQ 編號請優先用 `set / --prop recalcFields=seq`, 它會立即寫入正確快取值, 不必等 Word.
-
-### Help 指引
-
-拿不準時:`officecli help docx`, `officecli help docx <element>`, `officecli help docx <verb> <element>`, 代理用 `--json`.help 是權威綱要;本技能是決策指南.
-
----
-
-## CLI 機制(引擎層, 三種格式共用)
-
-以上皆為 docx 工藝, 本節則是 CLI 本身的行為.三種格式共用之引擎層參考集中於一份檔案, 本節只留指標, 必記要點與 docx 特有之子節.
+## officecli 通則
 
 <!-- sync-block:officecli-engine -->
-引擎層之共用參考(三種格式相同, 只此一份)在 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md), 分節為:版本鎖定(自動升版, 技能同步與自我安裝之機制), 常駐模式與 flush, 穩定 ID 定址, view 模式完整表, watch 與互動選取, Marks, batch 原子性與 dump／refresh, 複製／移動／交換, 文字錨定插入, 格式別名與 MCP, 索引基準;各節末之〈各格式補充〉列只適用某一格式者.用到該主題前先讀該節;本技能與 `officecli help`／`<子命令> --help` 衝突時以 help 為準.
+- **查語法**:`officecli help <格式> [動詞] <元素>`(如 `help docx add field`);`officecli help all | grep -i <詞>`(全部屬性,一行一筆);`officecli <子命令> --help`.屬性名與列舉值不確定就查,不猜;與本技能衝突時以 help 為準.
+- **查詢**:`officecli query "$FILE" 'p:contains("季報")'`、`'image:no-alt'`、`'shape[width>=10cm]'` 等 CSS 式選擇器;`--json` 之結果在 `.data.results[]`,屬性在各筆之 `.format`,以 node 解析(本機未必有 `jq`).
+- **離開碼**:0 成功,1 失敗,2 有屬性未套用(`UNSUPPORTED props`).**`batch` 內某項只有部分屬性不支援(或該項為 `add`)時,只印一行 `UNSUPPORTED props`,該項仍算成功且離開碼 0**(`--json` 亦同),故 batch 後須掃描輸出有無 `UNSUPPORTED`;`set` 之屬性全部不支援者算失敗,整批回滾,離開碼 1.
+- **單一 `add` 失敗仍可能留下殘料**(如空的投影片部件,使整檔 `validate` 不過):結構性操作放進 `batch`,失敗即整批回滾.
+- **batch**:JSON 以 Write 工具寫成檔案(`$`、`!` 不必跳脫),`officecli batch "$FILE" --input <檔>`;內容為 `[{"command":"add","parent":"<路徑>","type":"<元素>","props":{…}},{"command":"set","path":"<路徑>","props":{…}}]`.任一項失敗即全部不套用;要[成功者照套]加 `--best-effort`;`--force` 於 batch 無作用.
+- 檔案正開在使用者之 Office 內時,先請使用者關閉.
+- **檔案占用**:任何指令(含 `view`、`get`)都會起常駐行程,持有該檔約 1 分鐘,編輯先留在記憶體.其他程式要讀取、複製、改名、刪除、覆寫該檔之前,以及交付之前,先 `officecli close "$FILE"`.**未 close 就 `cp` 會成功,但複製到的是編輯前之舊內容**.連續編輯先 `officecli open "$FILE"`.
+- **路徑與引號**:路徑一律加引號(`"/body/p[1]"`),自 1 起算,最後一個寫 `[last()]`;`--index` 自 0 起算.含 `$` 之值用單引號.`add` 回傳之 `@paraId=`、`@id=`、`@name=` 路徑優先於位置索引(增刪後位置會移動).顏色有無 `#` 皆可.
+- **換行**:`--prop` 值內之兩字元 `\n`、`\v`、`\t` 會被解讀(要字面者寫 `\\n`);batch 之 JSON 則寫 `"\n"`、`"\u000b"`、`"\t"`(寫成 `"\\n"` 會存成字面 `\n`).
 
-主檔必記兩點:
+  | 寫入處 | `\n` | `\v` |
+  |---|---|---|
+  | docx `add` 段落;pptx 圖形與表格 `c1…` | 新段落 | 段內換行 |
+  | docx `set` 既有段落、`add` run、表格 `c1…` | 段內換行 | 段內換行 |
+  | xlsx 儲存格 | 格內換行(須 `wrapText=true` 才顯示) | 報錯 |
 
-- 未先 `open` 而直接 `view`／`get`／`set` 時, 仍會自動起常駐並持有該檔(已對 1.0.161 實測:閒置約 1 分鐘後才釋放):要以其他程式刪除, 改名, 覆寫或複製回同一路徑, 或交給 Office 軟體, python 函式庫與渲染器讀取之前, 先 `officecli close "$FILE"`.
-- `batch` 預設為原子操作:任一項失敗即整批回滾.要[成功的就套用]用 `--best-effort`;`--force` 已棄用, 不要用於 `batch`.批次之 JSON 以 Write 工具建成檔案, 再以 `officecli batch "$FILE" --input <JSON 檔>` 送出(含 `$`, `!` 之值不必跳脫), 不用 heredoc.
+- **檢查**:`validate` 只查 XML 結構,`view "$FILE" issues` 查內容與版面;兩者皆過,仍須看過渲染畫面(截圖先以 `file` 確認是 PNG 再讀入).
+- **流程圖**(docx、pptx):`--type diagram --prop mermaid="flowchart LR; A[…]-->B[…]" --prop render=native` 產生可編輯之圖形與連接線.不寫 `render=native` 時會起無頭瀏覽器、連網下載 mermaid.js,並嵌成圖片.
+- **官方場景技能**以 `officecli load_skill <名稱>` 印出,疊在本技能之上;不要載入 `word`、`pptx`、`excel`(本技能即其在地版).
+- 常駐與環境變數、`watch` 點選互動、`mark`、`dump`、`merge`、複製與搬移、文字錨定插入、清除 officecli 寫入檔案之自訂屬性,見 [officecli-engine.md](../role-operator-for-docx/references/officecli-engine.md).
 <!-- /sync-block:officecli-engine -->
 
-### 穩定 ID 與 paraId 之唯一性(docx)
+## 建立
 
-**他人產製之文件, `w14:paraId` 不一定唯一.** 實測:兩段同 ID 時, `get`/`set`/`remove` 取文件順序之**第一個**, 且 officecli 於首次寫入時把後出現之重複者改派新 ID.以 paraId 定位前先確認唯一:`officecli view "$FILE" text | grep -o '@paraId=[0-9A-Fa-f]*' | sort | uniq -d` 須無輸出(`view text` 之路徑含 paraId);有重複者, 該段改用位置索引定位.
+以下範例與條列省略開頭之 `officecli`.下例之 JSON 可直接改寫後以 `batch` 送出(封面無頁碼、`第 X 頁,共 Y 頁`、目錄、表頭).路徑可在同一批內引用前面剛加入之元素:
 
-### docx 元素類型(完整清單)
+```json
+[
+{"command":"add","parent":"/body","type":"paragraph","props":{"text":"第一章 總覽","style":"Heading1"}},
+{"command":"add","parent":"/body","type":"paragraph","props":{"text":"營收 $50M,優於計畫.","spaceAfter":"8pt"}},
+{"command":"add","parent":"/body","type":"table","props":{"rows":"3","cols":"3","width":"100%"}},
+{"command":"set","path":"/body/tbl[1]/tr[1]","props":{"header":"true","c1":"項目","c2":"營收","c3":"成長"}},
+{"command":"set","path":"/body/tbl[1]/tr[1]/tc[1]","props":{"fill":"1F4E79","bold":"true","color":"FFFFFF"}},
+{"command":"add","parent":"/","type":"footer","props":{"type":"first","text":""}},
+{"command":"add","parent":"/","type":"footer","props":{"type":"default","text":"第 ","align":"center","size":"9pt"}},
+{"command":"add","parent":"/footer[2]/p[1]","type":"field","props":{"fieldType":"page"}},
+{"command":"add","parent":"/footer[2]/p[1]","type":"run","props":{"text":" 頁,共 "}},
+{"command":"add","parent":"/footer[2]/p[1]","type":"field","props":{"fieldType":"numpages"}},
+{"command":"add","parent":"/footer[2]/p[1]","type":"run","props":{"text":" 頁"}},
+{"command":"add","parent":"/body","type":"toc","index":0,"props":{"levels":"1-3","title":"目錄","hyperlinks":"true"}},
+{"command":"set","path":"/settings","props":{"updateFields":"true"}}
+]
+```
 
-paragraph(direction/font.latin/ea/cs, bold.cs/italic.cs/size.cs, lang.latin/ea/cs, wordWrap, framePr.\*, tabs 捷徑), run(lang 槽位, direction, underline.color, position 半點, **revision.type=ins|del|format|moveFrom|moveTo + revision.action=accept|reject** 搭配 .author/.date——`set /revision[...]` 可用裸 `@author=`/`@type=` 選擇器做篩選式接受/拒絕, 但 `query 'revision[...]'` 需用點式 `revision.author=`/`revision.type=`;move+revision 僅支援 run 層級路徑;**range=START:END** 以 0 起算半開區間偏移量格式化字元範圍), table(direction=rtl, hMerge, 列之 cantSplit / 儲存格之 nowrap, **虛擬欄操作** 於 `/body/tbl[N]/col` 之 add/remove/move/copyfrom), row(tr), cell(td), image, header/footer(direction), section(pageNumFmt 完整列舉, direction=rtl, rtlGutter, pgBorders=box), bookmark, comment, footnote, endnote, formfield, sdt, chart, equation, field(32 種, 已對 1.0.161 之 `help docx field` 列舉核對, 2026-11-30), hyperlink, style(direction, 縮排, pbdr, lineSpacing), toc, watermark, break, ole, **num/abstractNum/lvl**, **tab**, **textbox/shape**(以 add 為主——Get 只回原始 XML 預覽;Set 僅限 width/height/geometry/fill/line.\*;位置是 `anchor.x`/`anchor.y` 而非裸 x/y;**僅 textbox** 支援 textDirection/rotation/gradient/shadow), 嵌入式 **OLE 於 dump→batch 可往返**, **diagram**(僅 add, mermaid → 原生圖形或渲染影像, add 時無 x/y——請以 `set /body/group[N]` 重新定位).另有:`docDefaults.rtl`, `autoHyphenation`, `get /` 會揭露地區設定與 `/comments` `/footnotes` `/endnotes`, `create --minimal` 用於原始 OOXML 骨架.
+- **樣式**:`Heading1` 等在新檔內第一次使用後才存在,之後才能 `set "$FILE" /styles/Heading1 --prop size=18pt`.無範本時之預設:H1 18–20pt、H2 14pt、H3 12pt、內文 11–12pt、行距 1.15–1.5;超過 1 頁者要有頁碼,標題 3 個以上者要有目錄.
+- **頁尾**:加入 `type=first` 之頁尾即啟用首頁不同(`differentFirstPage` 不能直接設),此時預設頁尾為 `/footer[2]`.
+- **表格**:列層級只收 `c1…cN` 文字、`height`、`header`、`cantSplit` 等;粗體、顏色、對齊、填色設在儲存格 `tc[N]`,會套到其內文字.**先填文字再設格式**:對空儲存格設粗體、顏色後才填字,或設好後再以 `c1=` 改字,格式都不會套上,離開碼仍為 0.空儲存格沒有 run,`…/p[1]/r[1]` 會找不到.固定列高用 `height.exact=`.欄之增刪用 `/body/tbl[1]/col[N]`.
+- **一格多個項目符號**:`c1="a\nb"` 只是同段換行;改為先填第一行,再對 `tc[N]` 逐一 `add --type paragraph --prop listStyle=bullet`.
+- **編號**:單層用段落屬性 `listStyle=bullet|number`;多層先 `add "$FILE" /numbering --type abstractnum --prop format=decimal`(id 自 0),再 `add "$FILE" /numbering --type num --prop abstractNumId=0`(id 自 1),段落引用 `numId=1`、`ilvl=0`.
+- **欄位**:`--type field --prop fieldType=page|numpages|date|mergefield|ref|seq…`;需要開關時改用 `--prop instruction='MERGEFIELD Amount \# "#,##0.00"'`(mergefield 之 `format` 會被忽略).
+- **由 Markdown 展開**:`add "$FILE" /body --type markdown --prop src=x.md`(標題、清單、表格).
+- **填範本**:`officecli merge <範本> <輸出> --data '<JSON 或檔案>'` 取代 `{{鍵}}`(含表格內);未填到之鍵只印警告,離開碼仍為 0.
+- **圖片**一律帶 `alt`;**圖表**用 `--type chart`(原生可編輯),不貼截圖.分隔線用段落之 `pbdr.bottom="single;6;2E75B6"`.
 
-### 更專門之技能
+## 修改既有文件
 
-`officecli load_skill <名稱>` 印出官方之一份 SKILL.md;可用名稱以 `officecli skills list` 查(名稱不在清單內時印 `Unknown skill: … Available: …`, 本技能名 `role-operator-for-docx` 即不在其內).已對 1.0.161 核對(2026-11-30).**本技能即官方 docx 基礎技能(名稱 `word`, 文內自稱 `officecli-docx`)之在地版, 不要再載入 `word`.**官方之專門技能分兩種:
+- **找字並取代**:`set "$FILE" / --find 甲方 --replace 乙方`(含表格與頁首,字被切在多個 run 亦找得到);只改格式則 `set "$FILE" "/body/p[2]" --find "18%" --prop bold=true`.輸出之 `(N matched)` 要核對,0 筆時離開碼仍為 0.
+- **要一段與某段同格式之新段落**:複製再改字,不要重造.
 
-- **場景層**(首段自述為 scene layer on top of `officecli-docx`):沿用基礎技能之全部規則, 只補該場景所需.**疊在本技能之上**——先依本技能, 再載入場景技能;其文中指向 `officecli-docx` 或「docx v2 §X」者, 以本技能對應章節為準.
-- **獨立技能**(首段自述為 INDEPENDENT):與基礎技能分開, 只依該技能.
+  ```bash
+  officecli add "$FILE" /body --from "/body/p[@paraId=<來源>]" --after "/body/p[@paraId=<錨點>]"   # 回傳 Copied to /body/p[N]
+  officecli set "$FILE" "/body/p[N]/r[1]" --prop text="新文字"      # 原段有多個 run 者,先 remove 多餘的
+  ```
 
-| 名稱 | 種類 | 使用時機 |
-|------|------|-------------|
-| `academic-paper` | 場景層 | 期刊 / 研討會 / 學位論文:APA / Chicago / IEEE / MLA 引用, 方程式, SEQ + PAGEREF 交叉參照, 多欄期刊版面, 參考書目 |
-| `word-form` | 獨立 | 資料蒐集型文件:可填寫表單, 含使用者填寫欄位之合約, 問卷, 郵件合併模板;無可填欄位之一般文件不適用 |
+- **追蹤修訂**:取代時加作者即留下刪除與插入之修訂:`set "$FILE" "/body/p[4]" --find 30 --replace 60 --prop revision.author=Claude`(只刪部分文字則 `--replace ""`);**整段或整個清單項目之刪除**用 `remove "$FILE" "/body/p[N]" --prop revision.author=Claude`,會連段落標記一起標;只清文字者,接受修訂後會留下空段落.`remove --help` 所寫之 `trackChange.author` 無效,會直接刪除而不留紀錄;新增之 run 加 `revision.type=ins`;查 `query "$FILE" revision`;接受或拒絕 `set "$FILE" /revision --prop revision.action=accept|reject`,可縮小為 `/revision[@author=Alice]`.作者未指定時用 `Claude`.他人之修訂不改動其標記:要還原他人刪除之文字,在其後新增插入修訂.
+- **註解**:`add "$FILE" "/body/p[4]" --type comment --prop author=… --prop text=…`;回覆加 `parentId=N`(先確認該 N 存在,不存在時會報錯卻仍加入註解);處理完設 `set "$FILE" "/comments/comment[N]" --prop done=true`,不刪除.
+- 交付範本或由範本產生之文件前,確認沒有殘留之內部說明與 `{{…}}`.
 
-已載入之規則跨回合持續有效.`.pptx` 或 `.xlsx` 產出物改依 skill[role-operator-for-pptx] / skill[role-operator-for-xlsx].
+## 交付前檢查
+
+1. `validate` 無錯;`view … issues` 逐項看過(一般段落之[缺首行縮排]在商務文件屬正常,不必改).
+2. `view … outline`:標題不跳級、有目錄、頁尾顯示 `[PAGE]`(只有字面文字者不是欄位).
+3. `view … text` 掃描 `{{`、`<TODO>`、`lorem`、`xxxx`、字面 `\n`、`\t`、`\$`.
+4. 看畫面:`view "$FILE" screenshot --grid auto -o ./tmp/<案名>/sheet.png` 一次看全部頁面,再以 `--page N` 看可疑頁.裝有 Word 之 Windows 會短暫啟動 Word,且輸出固定 794×1123;要看清裁切、細線、小字,改由 Word 另存 PDF 再轉圖.無法看圖時,交付說明寫明[未經視覺驗證].
+
+## 依情境再讀
+
+| 情境 | 讀 |
+|---|---|
+| 要看清細節,須以 Word 另存 PDF(附腳本) | [word-to-pdf.md](references/word-to-pdf.md) |
+| `watch` 點選、`dump`、複製搬移、清除自訂屬性等引擎功能 | [officecli-engine.md](references/officecli-engine.md) |
+| 期刊、學位論文(引用格式、編號方程式、參考書目) | `officecli load_skill academic-paper`,疊在本技能之上 |
+| 可填寫表單、問卷、含填寫欄位之合約 | `officecli load_skill word-form`,獨立技能,只依該技能 |

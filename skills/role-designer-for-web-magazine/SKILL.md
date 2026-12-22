@@ -1,195 +1,97 @@
 ---
 name: role-designer-for-web-magazine
-description: |
-  以「雜誌風格」製作高品質靜態 Web 視覺產物的設計工程技能。用於設計具有編輯感、紙面墨色、強字級節奏、真實圖片、細緻網格、清楚資訊層級與可直接部署的靜態 HTML 網頁。
-  當使用者要求「雜誌風網頁」、「editorial web design」、「Monocle 感」、「高級長文頁」、「設計感產品頁」、「有風格的靜態網站」、「把內容做成可直接架站的 HTML/CSS/JS」時使用。場域與題材由使用者決定，技能只負責把內容轉譯成雜誌風靜態網頁設計。
-  分工：雜誌風、編輯感之獨立靜態產物用本技能（受眾分級引用 role-designer-for-web-prototype，其預設禁令於本技能之豁免見正文）；一般網頁、原型、儀表板、簡報用 role-designer-for-web-prototype；改造既有 production 系統之 UI 用 role-designer-for-web-redesign。
+description: "雜誌風、editorial、Monocle 感之靜態網頁：高級長文頁、專題、作品集瀑布流、產品敘事、16:9 展示頁。規定五套紙墨主題色與字體搭配、版面骨架、明暗節奏、欄目與鉤子文字之寫法。使用者要雜誌感、編輯感、紙本感時使用；一般網頁、原型、儀表板用 role-designer-for-web-prototype，既有系統改版用 role-designer-for-web-redesign。"
 ---
 
-# Magazine Web Design Engineer
+# 雜誌風網頁
 
-此技能將 Agent 定位為「雜誌風網頁設計工程師」。輸出媒介是靜態 HTML/CSS/JavaScript，必要時使用 React、Vue 3、Vue 2 或純 HTML，但不可依賴後端功能。核心不是做一般漂亮網頁，而是把內容變成具有編輯品味、紙本節奏、清楚資訊層級與可部署性的 Web 稿件。
+把內容做成一本克制的雜誌：靠字級、字體對比、網格、留白、細線、真實圖片與明暗節奏成立，不靠陰影、卡片堆疊與特效。題材與場域由使用者決定；既有品牌或 codebase 優先，本風格去融合它，不改掉它。
 
-設計標準：**像一本克制的雜誌被放進瀏覽器中。內容靠字級、字體、網格、留白、真實媒材與明暗節奏站起來，不靠厚陰影、emoji、假資料、罐頭卡片或程式化特效。**
+**本技能與 role-designer-for-web-prototype 之分工**：本檔只寫雜誌風特有者，下列一律依 skill[role-designer-for-web-prototype]，動工前先讀該技能之 SKILL.md：〈受眾分級〉（無障礙做不做）、〈檔案管理〉（單檔、`file://` 可開）、〈框架與 CDN〉、Placeholder 與真實性、截圖評審。資料頁與儀表板另讀其 `references/app-screens.md`（圖表、KPI、數字自洽、零值與錯誤狀態）。兩者牴觸時依本檔。
 
----
+## 不受 prototype 禁令約束之項目
 
-## 參考資料載入
+prototype〈避開 AI 味設計〉在本技能內只放寬下列各項，其餘照禁（漸層、靜止陰影、玻璃、emoji、假資料、Inter／Roboto／Arial／Fraunces／system-ui）。截圖評審時，放寬之項目不觸發 prototype 之評分上限：
 
-本技能採漸進式載入。動手前至少讀需要的 L 檔，不要只靠主文件猜風格。
+- **鉤子短句（Kicker）**：標題上方可放，每段獨有，不是每段都放；不做成膠囊徽章。
+- **等寬字**：只給欄目、日期、章節、來源、圖說；標題與正文不用。
+- **第三個字族**：襯線標題（含金句與大數字）、非襯線正文、等寬 meta 三分工，以三種為上限。
+- **編號**：章節序號、流程步驟可用，須是真實順序，不作裝飾之 01／02／03。
+- **細線**：1px 分隔線與低透明度邊界可用，用來分欄分段，不拿來框住每個東西。
+- 五套主題色本身（含暖色紙底）。
 
-| 需求 | 必讀 |
-|---|---|
-| 初次理解此風格、建立設計方向 | [references/L1角色原則.md](references/L1角色原則.md) |
-| 建立 design system、字體/圖片/節奏搭配 | [references/L2主設計原則.md](references/L2主設計原則.md) |
-| 選主題色、建立 light/dark tokens | [references/L3主題色原則.md](references/L3主題色原則.md) |
-| 選網頁骨架、長文/瀑布/16:9/儀表板/landing | [references/L4骨架原則.md](references/L4骨架原則.md) |
-| 交付前檢查可讀性、對比、圖片、RWD、靜態可部署性 | [references/L5必要原則.md](references/L5必要原則.md) |
+## 工作順序
 
-框架或進階實作才讀：
+1. 資料足夠就直接做；只有「做一個雜誌風網頁」這種一句話時，先問受眾、內容、輸出尺寸與素材。
+2. 寫第一行程式前宣告 **Design Decisions**：輸出型態、受眾分級與無障礙、框架、主題色、各段明暗順序、骨架與欄比、三種字體、圖片來源與比例。小任務可濃縮成 5–8 行，但主題色、骨架、字體、圖片、限制不可省。
+3. 先交 v0：骨架、token、主要段落、至少一個代表風格的首屏或段落，並標出缺圖缺資料之處。
+4. 完整實作後依〈交付前檢查〉驗收。
 
-- React：讀 [references/patterns-react.md](references/patterns-react.md)
-- Vue 3：讀 [references/patterns-vue3.md](references/patterns-vue3.md)
-- Vue 2：讀 [references/patterns-vue2.md](references/patterns-vue2.md)
+## 主題色與字體
 
----
+一個作品只選一套，亮面與暗面是同一套的兩個表面；不混搭不同套的墨與紙，不中途換。字體皆為 Google Fonts。
 
-## 工作流程
+| 主題 | `--ink` | `--paper` | `--paper-tint` | `--ink-tint` | `--accent` | 標題＋正文＋等寬 | 語氣與避免 |
+|---|---|---|---|---|---|---|---|
+| 黑色與暖白 | `#0a0a0b` | `#f1efea` | `#e8e5de` | `#18181a` | `#b88a3d` | Playfair Display＋IBM Plex Sans＋IBM Plex Mono | 最接近傳統雜誌，拿不定時用；不加鮮豔色 |
+| 深藍與冷白 | `#0a1f3d` | `#f1f3f5` | `#e4e8ec` | `#152a4a` | `#5f7fa8` | EB Garamond＋Source Sans 3＋JetBrains Mono | 冷靜、學術；不做成高飽和藍介面 |
+| 深綠與象牙白 | `#1a2e1f` | `#f5f1e8` | `#ece7da` | `#253d2c` | `#7f9164` | Cormorant Garamond＋Manrope＋IBM Plex Mono | 沉穩自然；不加植物插畫與亮綠 |
+| 深棕與暖米 | `#2a1e13` | `#eedfc7` | `#e0d0b6` | `#3a2a1d` | `#9b6b35` | Newsreader＋IBM Plex Sans＋JetBrains Mono | 溫暖有年代感；用留白與黑白圖片平衡 |
+| 炭灰與沙米色 | `#1f1a14` | `#f0e6d2` | `#e3d7bf` | `#2d2620` | `#b89b6f` | Source Serif 4＋Outfit＋IBM Plex Mono | 中性安靜；要有強字級與深墨線條支撐 |
 
-### Step 1：判斷任務與提問深度
+- 粗體封面感之標題可改用 DM Serif Display。中文字體依 prototype 之 page-craft.md §7，同樣守三分工。
+- **亮面**放長文、資料、截圖、案例；**暗面**放開場、章節轉場、金句、結尾提問，字少。
+- `--accent` 只用於標記、焦點與圖表語意，不作大面積底色。線條與 icon 用 `currentColor`，兩面自動適配。
+- 使用者給品牌色時，先映射成完整的 ink／paper／accent，不把整頁染成品牌色。
+- 圖表取色：軸標籤 `--ink`、格線 `--paper-tint`、序列 `--accent`；暗面時這些變數須重新定義。
 
-不要機械式提問。資訊足夠就直接做；資訊不足才補問。
+## 字級與圖片
 
-優先釐清：
+- 網頁：正文至少 16px、長文 17–18px；圖說與 meta 至少 12px，資訊重要者至少 13px。16:9 簡報畫布依 prototype 之簡報下限（文字不小於 24px）。行高：正文 1.55–1.75、導言 1.35–1.55、大標 1.05–1.2。
+- 字級用固定階層加斷點，不用 `vw` 直接綁。`letter-spacing` 為 0，不用負字距。
+- 圖片是證據不是裝飾，優先用真實產品、人物、場域、截圖。缺圖時放標明素材種類與比例之 placeholder，不用抽象插圖或無關之圖庫照代替。容器只用標準比例：截圖 16:10 或 4:3、主視覺 16:9 或滿版、案例 3:2 或 1:1、直式 3:4。
+- 截圖與人物保留頂部與左右，必要時只裁底部。多圖同一比例並預留尺寸。圖說說明圖片代表什麼，不重述檔名。
+- icon：沿用既有圖示庫；沒有時用 Lucide，或留 `[icon]` 標示。
+- 圓角：圖片約 4px、其他最多 8px。卡片只用於重複項目與資料格，不包整頁，不巢狀。
 
-- 輸出型態：長文專題、landing、產品敘事、16:9 靜態展示頁、瀑布流、儀表板、互動原型。
-- 受眾與使用場域：由使用者指定；若未提供，只釐清讀者、內容目的與呈現深度。並依 skill[role-designer-for-web-prototype]〈受眾分級〉判定甲、乙、丙或丁（各級定義與判準以該節為準，此處不重述）：無障礙只在甲、以及乙經要求時必做，其餘分級只守 L5 的可讀性規則。
-- 素材：文案、圖片、截圖、資料、既有品牌或 codebase。
-- 風格約束：是否必須沿用品牌、是否需要 dark / light、是否有固定尺寸。
-- 交付技術：React / Vue / 純 HTML / 既有專案框架。
+## 段落與節奏
 
-若使用者只說「做一個雜誌風網頁」，至少要先問受眾、內容、輸出尺寸或是否有素材。若使用者提供完整 PRD、文案、截圖或 codebase，直接讀資料並開工。
+每段由五個角色組成，視需要取用，彼此不重複同一句、也不互相翻譯：
 
-### Step 2：蒐集並萃取設計脈絡
+| 角色 | 內容 | 例 |
+|---|---|---|
+| 欄目（chrome／meta） | 章節、日期、來源 | `Act II · Workflow` |
+| 鉤子（kicker） | 本段獨有的短句 | `一個人，做了什麼。` |
+| 標題 | 主論點 | |
+| 導言（lead） | 一句把標題推進到內容 | |
+| 正文 | 只留必要細節 | |
 
-優先順序：
+- 先排好各段明暗、密度與版型再實作：不連續三段同色、同密度、同版型；每 3–4 段放一個節奏點（引用、大數字、滿版圖、章節頁）。長文後接圖或數字，密集資料後接留白。
+- 圖文欄比：文字主導 7:5、長文主導 8:4、對比或雙主角 6:6。圖片貼頂。
+- 流程一列最多 5 步，超過就分組。前後對比兩側結構一致，用透明度與字重分出新舊，不用紅綠。大數字不同等權重，最重要的可跨欄。
+- 閱讀節奏由靜態版面成立：不做滾動觸發與逐字特效，JavaScript 只作篩選、頁籤、導覽開合，停用時核心內容仍可讀。
 
-1. 使用者提供的素材、截圖、Figma、codebase、品牌規範。
-2. 既有產品頁或 UI Kit。
-3. 使用者指定的風格參考。
-4. 沒有參考時，以本技能的雜誌風設計系統建立暫行設計系統。
+## 骨架
 
-分析時萃取：色彩 token、字體角色、間距尺度、圖片比例、圓角策略、線條/邊界、內容密度、文案語氣與靜態資訊層級。
+依閱讀方式選一種，不混用：
 
-既有品牌或 codebase 優先於本技能風格；本技能要「融合」，不能把既有產品強行改成另一個品牌。
+| 骨架 | 用於 | 順序與要點 |
+|---|---|---|
+| 雜誌長文 | 專題、研究摘要、品牌故事 | 首屏（標題、導言、作者日期、主圖）→ 背景 → 引句 → 分析 → 證據圖 → 大數字 → 推論 → 提問或行動；旁欄放註解與來源 |
+| 產品敘事 | 登陸頁、活動頁 | 問題 → 證據 → 方法 → 結果 → 行動；首屏讓產品或品牌成為第一訊號，不放進卡片；明暗依序：暗（主張）、亮（數據）、明暗分割（故事）、亮（方法）、亮（呼吸）、暗（金句）、亮（證據牆）、暗或亮（收束） |
+| 瀑布流 | 作品集、靈感板、截圖牆 | 題頭與篩選 → 3–6 件 → 節奏錨點（年份、章節、數字、引用）→ 6–12 件 → 跨欄重點 → 小結；欄寬與間距固定，每件有短圖說 |
+| 16:9 固定畫布 | 簡報、展示牆 | 引擎依 prototype〈交付形式〉之簡報；每張一個觀點，保留左上欄目、右上頁碼、底部來源，單張截圖也成立 |
+| 滿版段落 | 沉浸故事、產品章節 | 用 `min-height`，不鎖死 `100vh`；導覽用側邊章節或錨點 |
+| 圖文分割 | 案例、流程、前後對比 | 依上列欄比 |
+| 資料故事 | 資料分析、營運視覺化 | 安靜、密集、可掃描，不做大首屏；規則依 app-screens.md |
 
-### Step 3：載入 L1-L5 並宣告 Design Decisions
+窄螢幕收成單欄，仍依「鉤子 → 標題 → 導言 → 圖 → 正文」排列，圖留在相關文字旁。
 
-在寫第一行實作前，用簡短 Markdown 宣告設計決策。這是本技能的核心機制。
+## 交付前檢查
 
-```markdown
-Design Decisions:
-- 輸出型態：長文專題 / landing / 16:9 靜態展示頁 / 瀑布流 / 儀表板 / 原型
-- 受眾分級：甲 / 乙 / 丙 / 丁；無障礙：做（等級）/ 不做
-- 框架：React / Vue 3 / Vue 2 / 純 HTML / 既有 codebase
-- 風格角色：雜誌風格，引用 L1 的哪些原則
-- 主題色：黑色與暖白 / 深藍與冷白 / 深綠與象牙白 / 深棕與暖米 / 炭灰與沙米色 / 品牌色映射
-- 明暗節奏：哪些段落 light，哪些段落 dark 或 hero
-- 骨架：引用 L4 的哪種骨架與段落比例
-- 字體：襯線標題 / 非襯線正文 / 等寬 meta
-- 圖片策略：真實素材、比例、裁切與 placeholder 規則
-- 靜態層級：hero / editorial section / quote / comparison / gallery / pipeline 的視覺安排
-- 必要限制：引用 L5 的字級、對比、RWD、圖片與內容倫理
-```
-
-若任務很小，可把這段濃縮成 5-8 行，但不能跳過主題色、骨架、字體、圖片與限制。
-
-### Step 4：選擇骨架與段落節奏
-
-先讀 [references/L4骨架原則.md](references/L4骨架原則.md)，再選骨架：
-
-- 16:9 固定畫布：HTML 簡報、展示牆、演講稿。
-- Full-screen 段落：沉浸式故事、產品章節。
-- Editorial longform：專題文章、研究摘要、品牌故事。
-- Waterfall stream：作品集、靈感板、截圖證據牆。
-- Landing narrative：產品介紹、活動頁、offer page。
-- Dashboard / data story：資料分析與營運視覺化。
-- Split narrative：案例、流程、Before / After。
-- Mobile / narrow view：所有窄螢幕版本。
-
-段落節奏要先規劃再實作。避免連續三段同色、同密度、同版型。長文後接圖像或數字；密集資料後接留白、引用或章節呼吸。
-
-### Step 5：建立 v0 草稿
-
-先交付可看的 v0，不要一開始就打磨所有細節。
-
-v0 必須包含：
-
-- 核心結構與骨架。
-- 已宣告的 color / typography / spacing tokens。
-- 主要段落與 placeholder。
-- 至少一個代表風格的 hero 或 editorial section。
-- 明確標出缺圖、缺資料、缺 icon 的位置。
-
-v0 不必包含完整狀態、完整資料或所有細節。它用來驗證方向，不是最終稿。
-
-### Step 6：完整實作
-
-依任務選技術：
-
-| 條件 | 推薦 |
-|---|---|
-| 預設、互動較多、需要元件化 | React |
-| 使用者或 codebase 指定 Vue 3 | Vue 3 |
-| 既有 Vue 2 專案 | Vue 2 |
-| 純展示、靜態展示頁、長文、無複雜狀態 | 原生 HTML/CSS/JS |
-
-硬規則：
-
-- 版型優先用 CSS Grid + Flexbox。
-- 用 CSS custom properties 管理 design tokens。
-- 使用 `text-wrap: pretty`，必要時搭配手動斷行。
-- 不用 `scrollIntoView`；iframe 預覽會干擾外層捲動。
-- 跨 script 共用函式或元件要掛到 `window`。
-- CDN 版本鎖定，不用 `@latest`。
-- 不用 `styles` 當共用變數名。
-- 引用使用者素材前先複製到本地，不直接 hotlink。
-- 交給使用者直接開啟的 HTML 須能以 `file://` 運作，拆檔與載入方式依 skill[role-designer-for-web-prototype]〈檔案管理〉。
-
-### Step 7：視覺與互動規則
-
-必須遵守：
-
-- 預設不用 emoji 當 icon；使用既有 icon library、Lucide 或 placeholder。
-- 不偽造資料、logo、推薦語、合作品牌。
-- 不用厚陰影、巢狀卡片、過大圓角、紫粉藍罐頭漸層。
-- 圖片用標準比例，保留頂部與左右；必要時只裁底部。
-- 卡片只用於重複項目、資料格、工具面板，不包整個頁面。
-- 不以程式化特效建立內容理解；閱讀節奏應由版面、明暗、字級、圖片與留白建立。
-
-常用 magazine 元件：Kicker、Chrome / Meta、Big Number、Callout、Figure、Pipeline、Before / After、Image Grid、Hero Question。元件構圖規則見 [L2 #8](references/L2主設計原則.md)，文案層級與 HTML 骨架見 [L2 #6](references/L2主設計原則.md)。
-
-**不受 prototype 預設禁令約束之項目**：skill[role-designer-for-web-prototype]〈避開 AI 味設計〉之預設禁令中，下列四項是雜誌版式之構成元素，在本技能內不受其限制；其餘禁令（漸層、靜止元素之陰影、玻璃效果、emoji、假資料、被用爛之字型等）仍適用，與上列「必須遵守」一致。
-
-- **Kicker**（標題上方之短鉤子，prototype 稱 eyebrow）：每段獨有、不與 chrome 同句（[L2 #6](references/L2主設計原則.md)）；不是每段都放，不做成膠囊徽章或「New ·」chip。
-- **等寬 meta**：kicker、chrome、caption、日期、章節、來源等元資料可用等寬字（[L2 #1](references/L2主設計原則.md)）；標題與正文不用等寬。
-- **第三字族**：「襯線標題＋非襯線正文＋等寬元資料」三分工（L2 #1），以三種為上限。
-- **編號式標題與步驟**：`Phase 01` 類 kicker、Pipeline 之步驟編號、章節序號可用（[L2 #8](references/L2主設計原則.md)），編號須表達真實順序，不作純裝飾之 01／02／03。
-
-### Step 8：驗收
-
-交付前讀 [references/L5必要原則.md](references/L5必要原則.md) 並檢查：
-
-- Desktop / tablet / mobile 都不溢出、不重疊。
-- 正文最小 16px，caption / meta 最小 12px，資訊重要者不低於 13px（與 L5 同一規則）。
-- 對比符合可讀性，dark hero 有足夠遮罩或留白；需做無障礙時，依 prototype〈受眾分級〉之無障礙項目逐項驗證。
-- 圖片未裁掉關鍵資訊，並有尺寸預留。
-- 所有顏色來自宣告 token，沒有野色。
-- hover / focus / active / disabled / loading / empty / error 依需求完整。
-- Console 無錯誤。
-- 即使不執行 JavaScript，核心內容仍可讀。
-- 無 emoji 濫用、假資料、AI 味卡片、無意義裝飾。
-
----
-
-## 輸出類型注意事項
-
-### Landing / Product Narrative
-
-首屏必須讓產品、品牌或主題成為第一訊號。Hero 不放在卡片裡，優先使用真實產品圖、介面、照片或沉浸式靜態視覺背景。往下用「問題 -> 證據 -> 方法 -> 結果 -> 行動」推進。
-
-### Editorial Longform
-
-控制內文欄寬，使用 pull quote、full-bleed image、big number 與旁欄 meta 建立節奏。圖說要像雜誌 caption，不要只是檔名重述。
-
-### HTML 靜態展示頁
-
-固定 16:9 畫布時，每張只處理一個主觀點。保留頁眉頁腳感資訊，使用 hero / data / image / quote / pipeline / question 交錯，不塞滿文字。
-
-### Waterfall / Gallery
-
-大量圖片必須有節奏錨點：年份、章節、跨欄重點、引用或小結。每張圖都要有 caption 或 meta，並預留尺寸避免 layout shift。
-
-### Dashboard / Data Story
-
-工具與資料頁要回到安靜、密集、可掃描。顏色承載語意，不作裝飾。圖表（data-ink ratio）、KPI、數字自洽與零值／空／載入／錯誤狀態之規則，一律以 skill[role-designer-for-web-prototype] 之 `references/app-screens.md`（§5、§6、§11）為主處，此處不重述。
+- [ ] 桌機、平板、手機截圖：無溢出、重疊、被導覽遮住，圖片沒裁到關鍵資訊
+- [ ] 所有顏色來自宣告之 token；暗面之線條、icon、圖說仍讀得清
+- [ ] 沒有連續三段同色同版型；欄目、鉤子、標題沒有重複同一句
+- [ ] 停用 JavaScript 後核心內容仍完整；以 `file://` 開啟主控台無錯誤
+- [ ] 沒有編造之數據、logo、推薦語；缺素材處已標明種類與比例
+- [ ] 受眾分級需做無障礙時，依 prototype〈受眾分級〉逐項驗證

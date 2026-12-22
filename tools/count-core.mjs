@@ -4,7 +4,7 @@
 //  --refs 另列各技能 references/*.md 之字數,逾 12,000 者標 REF-OVER(須依情境拆為兩檔,或於報告說明不拆之理由; 不影響離開碼);
 //  --root 指定 repo 根(預設由本檔位置推得,tools/ 之上一層)
 //字數: 檔案以 utf8 讀入後取 Array.from(全文).length(含 frontmatter、連結與換行,CRLF 之 \r 亦計)
-//上限(2026-12 起): 核心 test 14,000、validate 18,300、test-e2e 23,700; 核心每加一段,所有派工之每一回合都多付一次,
+//上限(2026-12-22 精簡後): 核心 test 9,500、validate 11,000、test-e2e 14,000(每個技能壓縮後只保留開頭約 5,000 token); 核心每加一段,所有派工之每一回合都多付一次,
 //  故淨增核心須先把等量之情境內容逐字搬到參考檔(以 tools/verify-move.mjs 驗只搬移)
 //結果: 第一行 COUNT-CORE over=<核心逾上限數> refsOver=<參考檔逾 12,000 數|off>; 其後每技能一行 <技能> core=<字數> cap=<上限> OK|OVER|MISSING
 //離開碼: 0=三個核心皆未逾上限; 1=有核心逾上限或技能缺檔; 2=用法錯誤(只印用法,不執行)
@@ -13,9 +13,9 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 const CAPS = {
-    'role-coder-for-test': 14000,
-    'role-coder-for-validate': 18300,
-    'role-coder-for-test-e2e': 23700,
+    'role-coder-for-test': 9500,
+    'role-coder-for-validate': 11000,
+    'role-coder-for-test-e2e': 14000,
 }
 const REF_LIMIT = 12000
 const USAGE = [

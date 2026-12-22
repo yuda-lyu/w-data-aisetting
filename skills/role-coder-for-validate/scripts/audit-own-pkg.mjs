@@ -20,7 +20,7 @@ const OWN = '(?:wsemi|w-[a-z0-9-]+)'
 const C1_EXEMPT = ['w-demores'] //範例資源庫, 維持 jsDelivr /npm/; 其改走 gh-pages 後移除
 //B1_PUBLIC: 已確認有 JSDoc 文件頁之巢狀公開路徑(已安裝版本不一定附 docs/, 故先列於此); 新增前先確認該套件 docs/ 有此檔文件頁
 const B1_PUBLIC = {
-    'w-component-vue': /^src\/js\/(binarySearch|buildPopper|convertColor|createDetectDirective|createTransitionState|createVnodeEmitter|domDragDrop|domMutation|domResize|domStable|domVisible|parseDetectValue)\.mjs$/,
+    'w-component-vue': /^src\/js\/(autoComparator|binarySearch|buildPopper|convertColor|createDetectDirective|createTransitionState|createVnodeEmitter|cvCellText|domDragDrop|domMutation|domResize|domStable|domVisible|evKeydownActivate|filterRowsByAll|isPropUnchanged|parseDetectValue|pickRowsByKeys|popupKeyboardFocus)\.mjs$/,
 }
 const reExt = /\.(mjs|cjs|js|ts|vue|html)$/
 const reSkipDir = /^(node_modules|dist|docs|tmp|bin-cache|testPending|\.git)$/

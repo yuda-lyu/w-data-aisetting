@@ -1,25 +1,32 @@
-# 會起外部程式或送外部請求之測試(外部 CLI、付費 API)
+# 會起外部程式或送外部請求之測試,與「不外連、不開安裝版瀏覽器」之證明
 
-> 本檔為 SKILL.md §5.2 之全文(2026-12-15 自 SKILL.md 移出;SKILL.md 該處只留觸發、一句原則與本檔之連結).
+## 1. 守門(SKILL.md §5.2)
 
-**觸發**:被測物依名稱自 PATH 起外部程式、或對外部端點送請求(外部 AI CLI、付費 API、寄信);跑其修前版(先紅後綠、變異之鏡像根);以真實外部 CLI 做實測後之收尾(第 10 點);改動這類選項之判定;被測之外部執行檔不在本機而須自製替身(Windows).
+被測物對無效輸入之處置,在修前版或變異上可能是「退回預設」(PATH 上之真實 CLI、官方端點),於是真的起呼叫、計費、外送資料.
 
-**why**:被測物對無效輸入之處置,在修前版或變異上可能是「退回預設」——對外部 CLI 為 PATH 上之預設執行檔,對 REST 為官方端點——修前紅與變異批次因此起真實子行程、送真實請求(計費、資料外送).反過來,把真實 CLI 自 PATH 移除後,需要它之測試改為略過,其紅燈被掩蓋.
+1. **守門寫在測試內、自包含**:`before` 把 PATH 換成不含真實 CLI 者並驗證已找不到,全域 `fetch` 換為記錄用替身,`after` 還原.不以「PATH 上有真實 CLI 即拋錯」守門:開發機本來就有,整檔會在使用者自己之機器上失敗.
+2. **移除真實 CLI 後,需要它之 `api-` 測試會改為 skip,紅燈被掩蓋**:改動某選項之判定時,Grep 以真實 CLI 驗該選項之測試,於真實 PATH 下單獨跑過,並比對 pending 名單(skill[role-coder-for-validate] Step 3 第 5 點).
+3. 要在真實 PATH 下跑全套前,先把同名之記錄用假執行檔(Windows 為 `.cmd`)置於 PATH 最前跑一次,得出實際會啟動真實 CLI 之測試清單.
+4. 測試內起 `npm` 一律加 `--no-update-notifier`:npm 定期做更新檢查,到期那次會向 registry 發請求.
+5. 真實 `opencode` CLI 即使只用本機假服務仍會向外取型錄,離線旗標見 skill[dispatch-opencode]〈離線測試〉.
+6. 假外部程式(Windows):可用 `process.execPath` 跑固定腳本;被測物不經 shell 起指定之 `.exe` 而本機沒有者,以 .NET Framework 之 `csc.exe` 編一支小 exe,無 `csc.exe` 時 `this.skip()` 並於訊息明示.不用 `cmd.exe` 充當:stdin 為管道時它不結束,孤兒行程使 mocha 不退出.
+7. 以真實外部 CLI 實測後,依命令列核對本次起過之整棵行程皆已結束(skill[role-handler-for-command-windows] §3),寫入回報.
+8. 會導覽頁面之真瀏覽器案跑修前版或變異時,啟動選項加死代理(`proxy: { server: 'http://127.0.0.1:9' }`),使未接好之版本快速失敗而不連外網.
 
-1. **守門寫在測試內、自包含**:`before` 把 PATH 換成移除真實 CLI 所在資料夾者,並以 `where`／`which` 驗證已找不到,`after` 還原;全域 `fetch` 換為記錄用替身.**不以「PATH 上有真實 CLI 即拋錯」守門**——開發機之 PATH 本就有真實 CLI,拋錯式守門使整檔在使用者自己之機器上失敗,且依賴外部包裝腳本.
-2. **移除後被掩蓋之測試**:需「真實 CLI＋本機假服務」之 `api-` 測試會 `this.skip()` 而 pending.改動某選項之判定時,Grep 測試目錄內以真實 CLI 驗該選項之 `api-` 測試(`this.skip()` 搭 `--version` 類煙霧呼叫者),於真實 PATH 下單獨跑過;並依 skill[role-coder-for-validate] Step 3 第 5 點比對 pending 名單.**典型錯誤形狀**:兩輪全套皆在移除真實 CLI 之 PATH 下跑,某 `api-` 案始終 pending,至發布前之真實 PATH 全套才紅 1 案.
-3. **哨兵法**判斷「真實 PATH 下跑全套是否安全」:以同名之記錄用假執行檔(Windows 為 `.cmd`;每被啟動即附加一行至測試暫存檔)置於 PATH 最前跑一次全套,得出實際會以預設名稱啟動真實 CLI 之測試清單;清單為空或皆屬預期者,真實 PATH 之全套才不會意外起外部呼叫.
-4. 「提前判定應使外部程式一次都不被啟動」之斷言(零次啟動),見 §10 第 1 點.
-5. **測試內起 `npm`(如 `npm pack`)一律加 `--no-update-notifier`**:npm 每週(預發行版每日)做一次更新檢查,到期時該次指令即向 registry 發請求(讀 npm 12.1.0 原始碼;`CI` 環境不查),測試於是偶爾外連.經 `npm test` 起全套時,外層 npm 自身之檢查亦會混入攔截紀錄:量外連時直接起 runner,或只讓攔截器進 npm script 內之行程(§5.4 第 1 點).典型錯誤形狀:「不外連」之全套平日全綠,更新檢查到期那天攔截器記到一筆 registry 連線.
-6. **真實 `opencode` CLI 之子行程**即使只用本機假服務仍會向外取型錄,要設之離線環境旗標見 skill[dispatch-opencode] 之〈離線測試〉節.
-7. **測試用之假外部程式不用 `cmd.exe`**(Windows):無參數之 `cmd.exe` 於 stdin 為管道時不結束(實測:`spawn('cmd.exe', [], { stdio: ['pipe', 'pipe', 'pipe'] })` 2 秒後仍在執行,`stdio: 'ignore'` 則 2 秒內結束且離開碼 0;Node v24.22.1;推測為互動模式等輸入,未另驗),被測物以管道起它即懸置,孤兒行程使 mocha 不退出(使用端回報).假外部程式改用 `process.execPath` 跑固定腳本(以離開碼表達失敗),或固定之 no-op 執行檔;第 3 點之記錄用 `.cmd` 為單行批次檔、執行完即結束,不在此限.
-8. **被測物以 `spawn`(不經 shell)啟動之外部執行檔不在本機(商用軟體)時,Windows 之替身以本機 .NET Framework 之 `csc.exe` 編一支小 exe**:`<windir>\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:<夾具夾>\fake.exe fake.cs`(約十行 C#,子行程加 `windowsHide: true`,約 0.5 秒,不下載任何東西),行為(輸出、離開碼、是否失敗)由環境變數控制.**為何不用現成者**:`process.execPath` 腳本收不下該程式之引數(`node -b` 回 `bad option: -b`、離開碼 9);`.cmd`／`.bat` 在 `shell:false` 下被 Node 拒絕(`EINVAL`).**檔案被占用之案**:占用須由另一行程以 `FileShare.None` 開檔(同替身加一個模式,stdin 關閉即釋放);Node 開檔帶 `FILE_SHARE_DELETE`,同行程自己開著之檔仍可改名、刪除,鎖不住自己;被占用時 `open`／`rename`／`unlink`／讀皆 `EBUSY`(Node v24.22.1、Windows 實測).`csc.exe` 不存在(非 Windows 或未含該框架)時以 `this.skip()` 並於訊息明示原因,不退回 `.cmd`、不下載;此類 skip 之案須於具該框架之環境單獨跑過(同第 2 點).
-   - **替身「只准寫在夾具夾之內」之判定,兩側皆先 `path.resolve` 並以分隔字元收尾再比前綴**(`(resolve(p) + sep).startsWith(resolve(root) + sep)`):裸字串前綴會把同名前綴之兄弟夾(`<夾具夾>-outside-…`)當成夾內,「夾具外應被拒」之案得到假成功(實例:改正後首跑即 1 failing).
-9. **解析外部程式輸出之函數,以真實擷取之輸出作夾具,並對真程式實跑一次**:自該程式實際執行擷取(含其版本、平台、換行與色碼),存為夾具,並確認夾具仍代表其現行輸出;不以手寫想像之輸出為夾具.付費或會外送資料之程式,只擷取其離線子命令(如 `--version`、`--help`)並依第 1 點守門.**為何**:手寫夾具照作者之理解造,與真實輸出之差(CRLF、ANSI 色碼、本地化字樣、混入之警告列)正是解析缺陷所在.
-10. **以真實外部 CLI 做實測(含叫醒另一個代理之類)後,依命令列核對本次起過之行程皆已結束**(查法見 skill[role-handler-for-command-windows] §3),結果列入回報,不以日誌停止或程序回報為證.**為何**:外部 CLI 常再起子行程,直接子行程結束不代表整棵樹結束,殘留者續占額度、埠與檔案.
+9. 為取夾具而跑付費或會外送資料之程式時,只用其離線子命令(`--version`、`--help`),並依第 1 點守門.
 
-## 檢核
+## 2. 證明預設全套不開有頭或安裝版瀏覽器、不外連(SKILL.md §5.4)
 
-(由 SKILL.md §7 完成前勾選移入;不適用者寫明理由.)
+讀碼與全綠都證不了:產品可能吞掉啟動錯誤.以預載攔截器取得執行期紀錄:
 
-- [ ] 被測物會起外部程式或送外部請求者:守門在測試內自包含(PATH 移除真實 CLI 並驗證、`fetch` 替身),未以拋錯式守門;改動選項之判定時,以真實 CLI 驗該選項之 `api-` 測試已於真實 PATH 單獨跑過;真實 PATH 全套前已以哨兵法得出會啟動真實 CLI 之清單;假外部程式不用 `cmd.exe`;本機無被測物所啟動之外部執行檔(Windows)者,以 `csc.exe` 編替身並於其不存在時 skip 明示(第 8 點);解析外部程式輸出之函數,以真實擷取之輸出為夾具並實跑過;以真實外部 CLI 實測後已依命令列核對無殘留行程(第 10 點)(§5.2)
+1. `NODE_OPTIONS=--import=<攔截器之 file URL>`,違規即**拒絕並記錄**.直接起 runner,或經 `npm test` 時改用 `npm_config_node_options`:否則外層 npm 自己之連線會混入紀錄.易漏之攔截點:`child_process.fork`(不經已包之 `spawn`);連線須包 `net.Socket.prototype.connect`(只包 `net.connect` 攔不到 `tls.connect`);查名須同時包 `dns` 與 `dns.promises`;`exec`／`execFile` 之 `util.promisify.custom`.包完呼叫 `module.syncBuiltinESMExports()`,具名匯入才生效.
+2. 除同步拋錯外,另以 `setImmediate` 拋未捕捉例外使當前案失敗;不用 `process.nextTick`(於 Playwright 啟動路徑內不觸發 `uncaughtException`,案例照樣通過).
+3. 先以正例自驗攔得到:不存在路徑之 `chrome`／`msedge`、`.invalid` 主機.
+4. 瀏覽器自身之連線 node 端看不到:放行之 headless shell 另加 `--host-resolver-rules` 與 `--log-net-log`,或以 `--proxy-server` 指向本機記錄代理,各附正向對照.
+5. 使系統瀏覽器找不到之作法(`PROGRAMFILES` 須與 `ProgramW6432` 一併改)見 skill[role-handler-for-command-windows] §5.
+6. 起真實第三方 server 而預期其因佔埠退出之案,只對該一個 spawn 改為只記錄不拒絕,並列入報告.
+7. 報告寫明涵蓋限制:移除 `NODE_OPTIONS` 之子行程、非 node 程式之網路行為不在內.
+
+## 3. 改寫內建模組以注入故障
+
+暫時改寫 `fs`、`child_process` 等之方法時,條件只命中本案夾具之路徑,每案斷言注入確實命中(否則斷言可能因他故成立).`syncBuiltinESMExports()` 於改寫與還原後各呼叫一次;依賴套件載入時已解構取走原函數者(`const { renameSync } = require('fs')`)不受影響.

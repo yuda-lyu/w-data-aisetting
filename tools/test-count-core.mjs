@@ -54,10 +54,10 @@ let r
 let b1 = mk('b1', ok3())
 r = run(['--root', b1])
 check('[B1] 三個核心皆在上限內 → 離開碼 0, over=0, refsOver=off', r.code === 0 && r.first === 'COUNT-CORE over=0 refsOver=off', r.out)
-check('[B2] 每技能一行列字數與上限且標 OK', /role-coder-for-test core=100 cap=14000 OK/.test(r.out) && /role-coder-for-validate core=200 cap=18300 OK/.test(r.out) && /role-coder-for-test-e2e core=300 cap=23700 OK/.test(r.out), r.out)
+check('[B2] 每技能一行列字數與上限且標 OK', /role-coder-for-test core=100 cap=9500 OK/.test(r.out) && /role-coder-for-validate core=200 cap=11000 OK/.test(r.out) && /role-coder-for-test-e2e core=300 cap=14000 OK/.test(r.out), r.out)
 
 //[E] 邊界: 恰等於上限為 OK, 多一字為 OVER(各技能之上限不同, 逐一驗)
-let caps = [14000, 18300, 23700]
+let caps = [9500, 11000, 14000]
 for (let i = 0; i < 3; i++) {
     let cores = ok3()
     cores[NAMES[i]] = rep('x', caps[i])
@@ -75,7 +75,7 @@ for (let i = 0; i < 3; i++) {
     cores[NAMES[0]] = rep('x', 14001)
     cores[NAMES[2]] = rep('x', 23701)
     r = run(['--root', mk('e-two', cores)])
-    check('[E4] 兩個核心逾上限 → over=2, 中間未逾者仍 OK', r.code === 1 && r.first === 'COUNT-CORE over=2 refsOver=off' && r.out.includes(`${NAMES[1]} core=200 cap=18300 OK`), r.out)
+    check('[E4] 兩個核心逾上限 → over=2, 中間未逾者仍 OK', r.code === 1 && r.first === 'COUNT-CORE over=2 refsOver=off' && r.out.includes(`${NAMES[1]} core=200 cap=11000 OK`), r.out)
 }
 
 //[C] 計數方式: code point(星界字元一個算一, 不算兩個 UTF-16 單元)、中文、CRLF 之 \r 亦計
@@ -95,7 +95,7 @@ for (let i = 0; i < 3; i++) {
     let cores = ok3()
     delete cores[NAMES[1]]
     r = run(['--root', mk('m1', cores)])
-    check('[M1] 缺一個技能 → MISSING, over 計入, 離開碼 1', r.code === 1 && r.first === 'COUNT-CORE over=1 refsOver=off' && r.out.includes(`${NAMES[1]} core=- cap=18300 MISSING`), r.out)
+    check('[M1] 缺一個技能 → MISSING, over 計入, 離開碼 1', r.code === 1 && r.first === 'COUNT-CORE over=1 refsOver=off' && r.out.includes(`${NAMES[1]} core=- cap=11000 MISSING`), r.out)
 }
 
 //[R] --refs

@@ -15,7 +15,7 @@
 // options：
 //   method='auto'   'auto' | 'curl' | 'playwright' | 'playwright-headed' | 'camofox'
 //   parse=true      是否以 Readability 解析標題與內文
-//   showLog=true    是否顯示階梯升級過程訊息
+//   useShowLog=true 是否顯示階梯升級過程訊息
 //   maxRetries=5    各抓取函式失敗時的最大重試次數（含初始共 maxRetries+1 次）
 //   其餘鍵值會轉傳給實際執行抓取的函式
 // 完整 API 見 https://yuda-lyu.github.io/w-fetch-web/global.html

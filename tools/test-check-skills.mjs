@@ -7,7 +7,8 @@
 //          [Tw1]~[Tw4]＝清單加入 pwsh、wmic(指令位置、行內、已移除／須另裝／未內建之排除與其對照、散文不算); [L1]~[L5]＝連結檢查略過行內程式碼與其對照;
 //          [N1]~[N10]＝節號(對得到、對不到、圍欄、跨文件前綴、最近之指向、本技能名、緊鄰檔名、聯集、路徑例外、CRLF); [R]＝既有行為回歸;
 //          [Z1]~[Z4]＝[中立](dispatch-* 技能之現行敘述含代使用端取捨之禁詞:各報一條、中性對照組、歷程紀錄與非 dispatch 技能之例外與其負對照、逐字引官方原文之例外與其負對照);
-//          [H1]~[H3]＝[隱形](罕見空白與不可見字元逐種各報、技能以外之檔、檔首 BOM 等負對照)
+//          [H1]~[H3]＝[隱形](罕見空白與不可見字元逐種各報、技能以外之檔、檔首 BOM 等負對照);
+//          [D1]~[D2]＝[技能] 說明字數上限(200 可、201 不可,以 code point 計); [G1]~[G4]＝[全域](行數、位元組、情境表之技能名與其負對照)
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -362,14 +363,6 @@ check('[N7] 緊鄰 .md 檔名者查該檔: b.md 無 §3 → 報(即使 SKILL.md 
 //[N8] references 內之 § 以本技能全部 .md 之標題聯集查(SKILL.md 之節亦算)
 let n8 = plainSect('n8-union', L('## 2. 主檔第 2 節'), { 'skills/role-tester-for-plain/references/r.md': L('# r', '', '見 §2 與 §88.') })
 check('[N8] references/r.md 內之 §2 對得到 SKILL.md 之標題(不報), §88 哪裡都沒有(報)', sameSet(sectWarnAt(n8.r, 'skills/role-tester-for-plain/references/r.md'), [`3:88`]) && n8.r.nWarn === 1, n8.r.out)
-//[N9] 路徑例外 SECTION_REF_SKIP(role-writer-for-validate 之產物範本)只放行該檔
-let tmplTxt = L('# 範本', '', '| 範例 | §4.2、§2.1 |')
-let n9 = plainSect('n9-skip', L('## 1. 甲'), {
-    'skills/role-writer-for-validate/SKILL.md': plainMd('role-writer-for-validate', L('主檔.')),
-    'skills/role-writer-for-validate/references/產物範本.md': tmplTxt,
-    'skills/role-tester-for-plain/references/產物範本.md': tmplTxt,
-})
-check('[N9] 路徑例外: role-writer-for-validate 之 references/產物範本.md 內之示意章節號不報; 同檔名放在他技能 → 報 2 條', n9.r.nWarn === 2 && sameSet(sectWarnAt(n9.r, 'skills/role-tester-for-plain/references/產物範本.md'), ['3:2.1', '3:4.2']) && sectWarnAt(n9.r, 'skills/role-writer-for-validate/references/產物範本.md').length === 0, n9.r.out)
 //[N11] 標題編號須整段相符: §1 不被 10.1 滿足、§1.1 不被 1.10 滿足、「## 3rd 方」之 3 不算編號
 let n11 = plainSect('n11-prefix', L('## 10. 甲', '### 10.1 乙', '## 2. 丙', '### 2.10 丁', '## 3rd 方', '見 §1、§2.1、§3.'))
 check('[N11] 標題編號整段相符: §1(只有 10.1)、§2.1(只有 2.10)、§3(只有「3rd 方」)皆報', sameSet(n11.got, [`${lineOf(n11.txt, '見 §1')}:1`, `${lineOf(n11.txt, '見 §1')}:2.1`, `${lineOf(n11.txt, '見 §1')}:3`]), `${n11.got.join(' ')}\n${n11.r.out}`)
@@ -472,6 +465,28 @@ r = run(mkRepo('h-tool', { 'tools/x.mjs': `//工具${hZw}檔${hZw}內\nlet a = 1
 check('[H2] 技能以外之入版控文字檔(工具、sgud)亦查; 同一行同一字元合併為一條並附次數', r.nErr === 0 && r.nWarn === 2 && has(r.warns, 'tools/x.mjs:1:', 'U+200B', '2 處') && has(r.warns, 'sgud/a.md:1:', 'U+00A0', '1 處'), r.out)
 r = run(mkRepo('h-bom', { 'tools/y.mjs': String.fromCodePoint(0xfeff) + 'let a = 1\n', 'sgud/b.md': `全形空格　與一般空格 及 U+00A0 字樣\n` }))
 check('[H3] 負對照: 檔首 BOM、全形空格(U+3000)、以可見文字寫之 U+00A0 → 不報', r.code === 0 && r.nErr === 0 && r.nWarn === 0, r.out)
+
+//====== [技能] 說明字數上限、[全域] 大小與情境表 ======
+let dMd = (desc) => L('---', 'name: role-tester-for-plain', `description: ${desc}`, '---', '', '# x', '', '一般說明.')
+//以 BMP 外之字(每字 2 個 UTF-16 單位)驗上限依 code point 計,不依 .length
+let dBig = String.fromCodePoint(0x20000)
+r = run(mkRepo('d-200', { 'skills/role-tester-for-plain/SKILL.md': dMd(dBig.repeat(200)) }))
+check('[D1] 說明 200 字(400 個 UTF-16 單位) → 不報', r.code === 0 && r.nErr === 0 && r.nWarn === 0, r.out)
+r = run(mkRepo('d-201', { 'skills/role-tester-for-plain/SKILL.md': dMd('說'.repeat(201)) }))
+check('[D2] 說明 201 字 → error, 訊息含字數', r.code === 1 && r.nErr === 1 && has(r.errors, 'role-tester-for-plain/SKILL.md', 'description 201 字'), r.out)
+
+let gLines = (k) => L('# 全域設定', ...Array.from({ length: k - 1 }, () => '字.'))
+r = run(mkRepo('g-160', { 'CLAUDE_global.md': gLines(160) }))
+check('[G1] 全域設定 160 行 → 不報', r.code === 0 && r.nErr === 0, r.out)
+r = run(mkRepo('g-161', { 'CLAUDE_global.md': gLines(161) }))
+check('[G2] 全域設定 161 行 → error', r.code === 1 && r.nErr === 1 && has(r.errors, 'CLAUDE_global.md', '161 行'), r.out)
+let gBytes = (k) => '# 全域設定\n' + 'a'.repeat(k - Buffer.byteLength('# 全域設定\n') - 1) + '\n'
+r = run(mkRepo('g-b13000', { 'CLAUDE_global.md': gBytes(13000) }))
+let r2 = run(mkRepo('g-b13001', { 'CLAUDE_global.md': gBytes(13001) }))
+check('[G3] 全域設定 13,000 位元組不報、13,001 報', r.code === 0 && r2.code === 1 && r2.nErr === 1 && has(r2.errors, '13001 位元組'), r.out + r2.out)
+let gTable = L('# 全域設定', '', '## 0. 情境與技能', '', '| 情境 | 技能 |', '|---|---|', '| 檔名含 no-such-left | role-tester-for-plain;檔名含 `e2e-` 者另加 dispatch-codex |', '| 乙 | role-tester-for-gone |', '', '## 1. 其他', '', '| 甲 | no-such-table |')
+r = run(mkRepo('g-table', { 'CLAUDE_global.md': gTable }))
+check('[G4] 情境表右欄之不存在技能報一條(檔:行); 左欄、既有技能、`e2e-`、他節之表不報', r.code === 1 && r.nErr === 1 && has(r.errors, `CLAUDE_global.md:${lineOf(gTable, 'role-tester-for-gone')}:`, 'role-tester-for-gone'), r.out)
 
 fs.rmSync(fdT, { recursive: true, force: true })
 console.log(`RESULT cases=${n} fail=${bad}`)
