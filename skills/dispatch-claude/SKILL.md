@@ -197,6 +197,33 @@ const probe = await wda.dispatchClaude(
 
 探測用低 effort 即可，它驗的是權限不是推理；正式派工沿用同一組權限選項，只把 effort 換回 `max`。探測失敗時先修權限，不要改提示詞重試。
 
+## 要各次派工互不知情時，關閉自動記憶
+
+被派的 Claude 預設會載入該 `cwd` 的自動記憶（`~/.claude/projects/<cwd 之路徑編碼>/memory/`），也會往裡面寫。同一 `cwd` 的各次派工因此相通：前一次寫下的結論會進入下一次的脈絡，而輸出外表正常，看不出受了影響。**獨立複審、各自提案後再比較、重複量測同一任務**這三類派工必須關閉；一般的實作派工不必。
+
+```javascript
+await wda.dispatchClaude(prompt, {
+    ...opt,
+    env: { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' },   //擇一即可，見下表
+});
+```
+
+2026-12-22 於 Claude Code 2.1.354、訂閱登入實測（記憶夾預放一則隨機字串，問被派者該字串為何；每列一次）：
+
+| 作法 | init 事件的 `memory_paths` | 答得出字串 |
+|---|---|---|
+| 不關閉 | 有 `auto` | 是 |
+| `opt.env` 帶 `CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1'` | 無 | 否 |
+| `extraArgs` 帶 `'--settings', '{"autoMemoryEnabled":false}'` | 無 | 否 |
+| `cwd` 的 `.claude/settings.json` 寫 `"autoMemoryEnabled": false` | 無 | 否 |
+| 同檔的 `env` 寫該環境變數為 `"1"` | 無 | 否 |
+| `opt.env` 帶該環境變數為 `'0'` | 有 `auto` | 是 |
+
+- **單獨一道就夠**，優先用前兩種：不必在被派工的 `cwd` 寫檔。呼叫端已另給 `--settings` 者，把 `autoMemoryEnabled` 併入同一份 JSON。
+- **驗證**：`--output-format stream-json --verbose` 的 init 事件沒有 `memory_paths.auto` 即已關閉；CLI 升版後重驗一次。
+- **各層 `CLAUDE.md` 不受影響，仍會載入**。任務書與其衝突之處（例如最後一行的格式），在提示詞明寫以任務書為準。
+- 不要為此改用 `--bare`：它雖也略過自動記憶，但不讀訂閱登入。
+
 ## 逾時與等待：正式派工一律 4 小時，以 detached 行程執行
 
 **正式派工一律 `timeoutMs: 14_400_000`（4 小時），以 detached 行程執行並分段等待**；轉接器預設 300000（5 分鐘）遠遠不夠，被逾時砍掉的是整批已付過錢的工作。**唯一例外是能力探測與單問一句**（1–3 分鐘、前景執行）。通則全文見 [dispatch-common.md〈逾時與等待〉](references/dispatch-common.md)。
