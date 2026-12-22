@@ -4,7 +4,7 @@
 
 - `@anthropic-ai/claude-code`／`claude` 2.1.258（npm 最新版）
 - 本機 `claude --version`、`claude --help`
-- 本機實跑 `claude -p --model claude-fable-5-1 --effort low --output-format json`（回應之 `modelUsage` 出現 `claude-fable-5-1`，exit 0）
+- 本機實跑 `claude -p --model <完整名稱> --output-format json`，以回應之 `modelUsage` 確認實際模型（2026-12-22、2.1.354：`claude-fable-5-2`＋`max`、`claude-opus-5-6`、`claude-sonnet-5-6`＋`xhigh` 皆 exit 0）
 - [Claude Code 官方 CLI 參考](https://code.claude.com/docs/en/cli-usage)
 - [Claude Code 官方模型設定指南](https://code.claude.com/docs/en/model-config)
 - 2026-09-08 於本機 2.1.261 追加確認：`--permission-prompts`、`--permission-mode` 之可選值、`--add-dir`、`--restricted`、`--setting-sources` 之 help 原文，並實測權限不足時的行為（見 SKILL.md「權限」一節）
@@ -22,14 +22,14 @@ claude -p [options]
 ## 必要模型與推理強度
 
 ```text
---model claude-fable-5-1 --effort max
+--model claude-fable-5-2 --effort max
 ```
 
-`--model` 接受別名或完整名稱。派工一律用完整名稱（如 `claude-fable-5-1`、`claude-opus-5-5`；選哪個模型依 SKILL.md〈必要預設值〉），不用別名——別名會隨版本滾動，會讓同一段派工程式在不同時間跑到不同模型。
+`--model` 接受別名或完整名稱。派工一律用完整名稱（如 `claude-fable-5-2`、`claude-opus-5-6`；選哪個模型依 SKILL.md〈必要預設值〉），不用別名——別名會隨版本滾動，會讓同一段派工程式在不同時間跑到不同模型。
 
 | 別名 | 目前解析對象 |
 |---|---|
-| `fable` | 最新 Fable（目前為 Fable 5.1） |
+| `fable` | 最新 Fable（目前為 Fable 5.2） |
 | `best` | 有 Fable 時取最新 Fable，否則取 `opus` |
 | `opus`、`sonnet`、`haiku` | 各系列最新版 |
 | `opus[1m]`、`sonnet[1m]` | 100 萬 token 脈絡窗版本 |
@@ -46,7 +46,7 @@ claude -p [options]
 | `xhigh` | 延伸推理 |
 | `max` | 最大推理深度；僅作用於目前工作階段 |
 
-本技能於無派工規範時之預設是 `max`（有規範時依規範，見 SKILL.md〈必要預設值〉）。Fable 5.1、Fable 5、Opus 5、Sonnet 5 皆支援到 `max`。持久化的 `effortLevel` 設定**不接受** `max`（只到 `xhigh`）；要用 `max` 只能靠 `--effort` 旗標、`/effort` 命令或 `CLAUDE_CODE_EFFORT_LEVEL=max` 環境變數。派工時逐次明確傳入旗標最容易稽核。
+本技能於無派工規範時之預設是 `max`（有規範時依規範，見 SKILL.md〈必要預設值〉）。Fable 5.2 於 2026-12-22 實跑 `max` 通過；Fable 5、Opus 5、Sonnet 5 系皆支援到 `max`。持久化的 `effortLevel` 設定**不接受** `max`（只到 `xhigh`）；要用 `max` 只能靠 `--effort` 旗標、`/effort` 命令或 `CLAUDE_CODE_EFFORT_LEVEL=max` 環境變數。派工時逐次明確傳入旗標最容易稽核。
 
 ## 派工相關旗標
 
@@ -101,7 +101,7 @@ extraArgs: [
 
 只有單一文件的 `json` 格式可搭配 `validate: 'json'`。使用 `stream-json` 時，須逐行解析 stdout。
 
-`--output-format json` 的結果物件含 `modelUsage`，其鍵即實際使用的模型 ID；要證明派工確實跑在 `claude-fable-5-1` 上，看這個欄位最直接。
+`--output-format json` 的結果物件含 `modelUsage`，其鍵即實際使用的模型 ID；要證明派工確實跑在 `claude-fable-5-2` 上，看這個欄位最直接。
 
 ## 版本與模型檢查
 
@@ -111,4 +111,4 @@ claude --help
 npm view @anthropic-ai/claude-code version
 ```
 
-若目前版本仍拒絕 `claude-fable-5-1`，可能是帳號沒有存取權。除非使用者已明確接受備援模型，否則應回報錯誤，不可靜默替換模型。
+若目前版本仍拒絕 `claude-fable-5-2`，可能是帳號沒有存取權。除非使用者已明確接受備援模型，否則應回報錯誤，不可靜默替換模型。

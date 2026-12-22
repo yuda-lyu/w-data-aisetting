@@ -2,6 +2,24 @@
 
 本檔收 SKILL.md 開頭之逐版括注、〈失敗處理〉之 Claude Code 2.1.332 版本變動、〈安裝檢查〉之各次對照表與實測紀錄（原文逐字自 SKILL.md 搬移，未刪改；其中「內建 providers N 條」「claude 條目 N 條」等為查核當日之狀態，不代表現況）。SKILL.md 只留現行行為；現行規則與本檔不一致時以 SKILL.md 與套件原始碼為準。各條目標題之括注為搬移來源與日期。
 
+### 2026-12-22 對照（1.0.167；Claude 5.6 系列）
+
+Anthropic 2026-12-21 發布 Opus 5.6（`claude-opus-5-6`）、Sonnet 5.6（`claude-sonnet-5-6`）、Fable 5.2（`claude-fable-5-2`）；Haiku 仍為 5.5。以 Claude Code **2.1.354**（訂閱登入）實跑，以 `modelUsage` 核對服務模型：
+
+| 項目 | 2026-12-22 之結果 |
+|---|---|
+| 完整型號 | `claude-opus-5-6`、`claude-sonnet-5-6`（帶 `--effort xhigh`）、`claude-fable-5-2`（帶 `--effort max`，讀中文檔並寫檔，9.3 秒）皆成功且服務模型相符 |
+| 別名 | `opus`、`sonnet` 已指向 5.6 |
+| `--effort` 值域 | 不變：`low, medium, high, xhigh, max` |
+| 內建條目 | `claude:opus-5.5`、`claude-api:opus-5.5`、`claude-api:sonnet-5.5`、`anthropic:opus-5.5`、`anthropic:sonnet-5.5` 改名為 `…-5.6`，舊 id 不留；`claude:sonnet` 與 haiku 三條不變 |
+| REST（`dispatchApiAnthropic`） | 新終止原因 `schema_enforcement_failed`（只在呼叫端經 `opt.body` 帶結構化輸出或 strict 工具時出現）視為失敗：`errorType: 'incomplete'`、不重試 |
+| API 預設 effort | Sonnet 5.6 為 `medium`（5.5 為 `high`）；內建條目皆明給 `high`，不受影響 |
+| 思考設定 | Sonnet 5.6 不收 `thinking: { type: 'between_tools' }`（回 400） |
+| Opus 5.6 以 API 金鑰計費 | 組織須允許 30 天資料保留，否則回 400 |
+| 每百萬 token 定價（輸入／輸出） | Opus 5.6 $4／$20、Sonnet 5.6 $2／$10（同 5.5）；Fable 5.2 $8／$40 |
+
+未驗證：以 API 金鑰計費之兩條路徑（`claude-api:`、`anthropic:`）未對 5.6 發真實請求。
+
 ### 開頭段之逐版括注（自 SKILL.md 開頭段搬移，2026-11-30）
 
 使用 `w-dispatch-ai` 的 `dispatchClaude()` 執行 Claude Code（本技能對照 1.0.127〔逐版原始碼核對止於 1.0.112；1.0.113～1.0.127 之變動以套件 README 行為變更紀錄為準；2026-11-30 以 Claude Code 2.1.332 經套件派工函數實跑，旗標、輸出解析與額度字樣皆與前版相同，內建 providers 現為 43 條、claude 條目仍 5 條，見〈失敗處理〉與〈安裝檢查〉2026-11-30 對照〕，**1.0.111、1.0.112 對本轉接器無使用端改變**〔以 `src/` 核對：自 1.0.110 起 `dispatchClaude.mjs`、`dispatchApiAnthropic.mjs` 與 claude 條目皆未動，1.0.112 只動 `dispatchAntigravity` 與條目表之 `oc:opencode/hy4-flash-free`、agy 條目〕，故下列 1.0.110 之改變與〈轉接器契約〉、〈安裝檢查〉2026-11-23（1.0.110）對照仍為現行；`dispatchClaude()` 之固定旗標自 1.0.17 起未變動，**但 1.0.92 起 `timeoutMs`、1.0.105 起 `key`、1.0.109 起 `skipPermissions`／`exe`／`cwd`／`env`／`maxRetries` 給了無效值之處置已改為拒絕或視為未給；1.0.110 起再收嚴：影響計費之 `model`、`crossCheck`、`fetch` 與 `env` 各變數之值給了而無效即回 `params`（`attempts: 0`、不起子程序），REST `dispatchApiAnthropic` 之 `effort`／`body`／`fetch` 同；`resolveProviders`／`resolveCatalogue`／`createAiCaller` 之 `exes` 各值、`env` 值、`pick`、`patch`（含逐 id 之值）、`catalogue` 給了而無效即同步 throw，見〈轉接器契約〉與〈安裝檢查〉2026-11-23（1.0.110）對照**；1.0.73 起每次 spawn 前有機器級守門 `spawnGate`，claude 預設不限，見〈逾時分層〉選項表；1.0.79 起遞補層對**無金鑰**之 `claude` 條目於呼叫前先看額度、用量 ≥95% 即略過（`quotaGate`，遞補層選項、非 `dispatchClaude()` 的自用鍵），見〈逾時分層〉選項表；1.0.49 起 `validate` 改由套件自行判定，見〈轉接器契約〉；1.0.56 起可帶 Anthropic Console 之 API 金鑰改走 API 額度計費，見〈以 Anthropic Console API 額度派工〉；1.0.57 起帶金鑰之失敗結果多帶 `failureKind`，沒額度與上下文過長分開處置，見〈失敗判讀：以 API 回應為準，不查餘額〉）。轉接器會呼叫 `claude -p`、透過 stdin 傳入提示詞、管理逾時與程序樹清理，並一律回傳結果物件，不會因一般 CLI 失敗而 reject。

@@ -5,7 +5,7 @@ description: 當任務需要委派給 Claude，或需要把 Claude 納入多代�
 
 # dispatch-claude
 
-使用 `w-dispatch-ai` 的 `dispatchClaude()` 執行 Claude Code（本技能對照 w-dispatch-ai 1.0.127；套件側已對 Claude Code 2.1.332 核對〔2026-11-30，本技能未自行呼叫模型〕；逐版變更見 [references/claude-check-history.md](references/claude-check-history.md)）。固定旗標、自用鍵與給了無效值之處置見〈轉接器契約〉，機器級守門 `spawnGate` 與額度閘門 `quotaGate` 見〈逾時分層〉選項表，Anthropic Console API 金鑰計費見〈以 Anthropic Console API 額度派工〉。轉接器會呼叫 `claude -p`、透過 stdin 傳入提示詞、管理逾時與程序樹清理，並一律回傳結果物件，不會因一般 CLI 失敗而 reject。
+使用 `w-dispatch-ai` 的 `dispatchClaude()` 執行 Claude Code（本技能對照 w-dispatch-ai 1.0.167；2026-12-22 於 Claude Code 2.1.354 實跑 Fable 5.2、Opus 5.6、Sonnet 5.6；逐版變更見 [references/claude-check-history.md](references/claude-check-history.md)）。固定旗標、自用鍵與給了無效值之處置見〈轉接器契約〉，機器級守門 `spawnGate` 與額度閘門 `quotaGate` 見〈逾時分層〉選項表，Anthropic Console API 金鑰計費見〈以 Anthropic Console API 額度派工〉。轉接器會呼叫 `claude -p`、透過 stdin 傳入提示詞、管理逾時與程序樹清理，並一律回傳結果物件，不會因一般 CLI 失敗而 reject。
 
 需要變更 CLI 旗標、排查版本差異或改用非預設模型時，讀取 [references/claude-flags.md](references/claude-flags.md)。
 
@@ -17,25 +17,25 @@ description: 當任務需要委派給 Claude，或需要把 Claude 納入多代�
 
 **模型與推理強度先依呼叫端之派工規範**：使用者、全域設定或專案設定（如依任務難度分派之規則）已指定者照辦，不套本節之預設。**沒有任何規範時**，每次都必須明確傳入：
 
-- 模型：`claude-fable-5-1`（Claude Fable 5.1，目前最強）
+- 模型：`claude-fable-5-2`（Claude Fable 5.2，目前最強）
 - 推理強度：`max`
 
 採用此預設時於回報中提醒成本（最強模型＋最深一檔之額度消耗最大）；有規範時照規範之模型與強度，同樣須明確傳入、不依賴帳號預設值（見下）。
 
-`w-dispatch-ai` 沒有 Claude 專用的 effort 選項，因此每次都須透過 `extraArgs` 傳入 `--effort max`。`max` 是 `claude --help` 所列 `low, medium, high, xhigh, max` 的最深一檔（2026-10-18 於 2.1.302 重查仍為此五檔；2026-11-30 套件於 2.1.332 查 `--help` 值域仍為此五檔）。
+`w-dispatch-ai` 沒有 Claude 專用的 effort 選項，因此每次都須透過 `extraArgs` 傳入 `--effort max`。`max` 是 `claude --help` 所列 `low, medium, high, xhigh, max` 的最深一檔（2026-10-18 於 2.1.302 重查仍為此五檔；2026-12-22 於 2.1.354 查 `--help` 仍為此五檔）。
 
 **不傳就是 medium，不是最深**：套件之條目註解記載，未給 `--effort` 時 `-p` 模式實測為 `medium`（Claude Code 2.1.285，以 session 紀錄之 effort 欄確認）。
 
-**條目表的強度是 `high`，不是本節的 `max`**：`providers.mjs` 的 `claude:sonnet`、`claude:opus-5.5` 與 `claude:haiku-5.5`（1.0.158 起，訂閱登入版；先前 haiku 只有 API 計費版 `claude-api:haiku-5.5`、`anthropic:haiku-5.5`）都自帶 `['--tools','Read,Glob,Grep','--strict-mcp-config','--effort','high']`（套件 2026-09-30 起把各家條目的思考強度統一設為 `high`）。照抄條目只有 high——要 `max` 得自己覆寫，且**覆寫 `extraArgs` 時必須把唯讀白名單與強度一併帶回**，否則連防寫都一起掉掉。
+**條目表的強度是 `high`，不是本節的 `max`**：`providers.mjs` 的 `claude:sonnet`、`claude:opus-5.6` 與 `claude:haiku-5.5`（1.0.158 起，訂閱登入版；先前 haiku 只有 API 計費版 `claude-api:haiku-5.5`、`anthropic:haiku-5.5`）都自帶 `['--tools','Read,Glob,Grep','--strict-mcp-config','--effort','high']`（套件 2026-09-30 起把各家條目的思考強度統一設為 `high`）。照抄條目只有 high——要 `max` 得自己覆寫，且**覆寫 `extraArgs` 時必須把唯讀白名單與強度一併帶回**，否則連防寫都一起掉掉。
 
-必須寫完整模型名稱，不可用別名。`fable` 別名目前解析到 Fable 5.1，但別名會隨新版滾動；派工要的是可重現的固定版本，所以固定寫 `claude-fable-5-1`。
+必須寫完整模型名稱，不可用別名。`fable` 別名目前解析到 Fable 5.2，但別名會隨新版滾動；派工要的是可重現的固定版本，所以固定寫 `claude-fable-5-2`。
 
 ```javascript
 import wda from 'w-dispatch-ai';
 
-//無派工規範時之預設(Fable 5.1＋max); 有規範時改填規範指定之完整模型名與強度
+//無派工規範時之預設(Fable 5.2＋max); 有規範時改填規範指定之完整模型名與強度
 const result = await wda.dispatchClaude('分析此專案並完成指定修改', {
-    model: 'claude-fable-5-1',
+    model: 'claude-fable-5-2',
     extraArgs: ['--effort', 'max'],
     cwd: '/absolute/path/to/project',
     timeoutMs: 14_400_000,   // 正式派工一律 4 小時；須照〈逾時與等待〉以 detached 執行，不可在工具呼叫內直接 await
@@ -48,7 +48,7 @@ if (!result.ok) {
 console.log(result.stdout);
 ```
 
-不可依賴使用者帳號的 Claude 預設值；為確保派工結果固定，必須明確指定模型與強度（無規範時即 Fable 5.1 與 `max`）。
+不可依賴使用者帳號的 Claude 預設值；為確保派工結果固定，必須明確指定模型與強度（無規範時即 Fable 5.2 與 `max`）。
 
 ## 以 Anthropic Console API 額度派工（金鑰計費，1.0.56 起）
 
@@ -64,8 +64,8 @@ console.log(result.stdout);
 
 | 需求 | 用法 | 內建條目（`resolveProviders` 之 `pick`） |
 |---|---|---|
-| 要工具（讀檔、搜尋、跑指令）之代理派工 | `wda.dispatchClaude(prompt, { key, model, extraArgs, ... })` | `claude-api:opus-5.5`／`claude-api:sonnet-5.5`／`claude-api:haiku-5.5` |
-| 純文字生成（素材都在提示詞內） | `wda.dispatchApiAnthropic(prompt, { key, model, effort, ... })`（直呼 Messages API，免 CLI） | `anthropic:opus-5.5`／`anthropic:sonnet-5.5`／`anthropic:haiku-5.5` |
+| 要工具（讀檔、搜尋、跑指令）之代理派工 | `wda.dispatchClaude(prompt, { key, model, extraArgs, ... })` | `claude-api:opus-5.6`／`claude-api:sonnet-5.6`／`claude-api:haiku-5.5` |
+| 純文字生成（素材都在提示詞內） | `wda.dispatchApiAnthropic(prompt, { key, model, effort, ... })`（直呼 Messages API，免 CLI） | `anthropic:opus-5.6`／`anthropic:sonnet-5.6`／`anthropic:haiku-5.5` |
 
 ```javascript
 //金鑰從呼叫端專案自己的 .env 讀(ANTHROPIC_KEYS), 不污染 process.env
@@ -77,7 +77,7 @@ if (!key) {
 }
 const r = await wda.dispatchClaude(prompt, {
     key,                                   //給了才走 API 額度; 不給即沿用訂閱
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6',
     extraArgs: ['--tools', 'Read,Glob,Grep', '--strict-mcp-config', '--effort', 'xhigh', '--output-format', 'stream-json', '--verbose'],
     cwd, timeoutMs: 14_400_000,
 });
@@ -116,7 +116,7 @@ const r = await wda.dispatchClaude(prompt, {
 
 2026-10-25 以兩把真實金鑰實測 15 項全過：真實 400 `prompt is too long: 689000 tokens > 200000 maximum` 判 `context-too-long`、遞補只試 1 次；`env`＋`--bare` 重現之 `Credit balance is too low`（離開碼 1）經 REST 交叉確認判 `env-error`；探測兩把皆 `ok`。真正餘額為零之金鑰未實測。
 
-**模型與強度依使用者指定**：API 額度依量計費，單價（每百萬 token 輸入／輸出，2026-10-06）Opus 5.5 $4／$20、Sonnet 5.5 $2／$10、Haiku 5.5 $0.10／$0.50、Fable 5.1 $10／$50。使用者未指定時沿用〈必要預設值〉，但派工前先告知使用者所選模型之單價。遞補時 `claude-api:` 與 `anthropic:` 六條排在清單末端，**仍建議以 `pick` 自選，不要全取**（全取且 `.env` 有 `ANTHROPIC_KEYS` 時會進入遞補鏈耗用 API 額度）；`pick` 須給陣列——1.0.110 起給了而非陣列（含字串，如 `pick: 'claude-api:sonnet-5.5'`）即同步 throw（空陣列與未給照舊＝全取，所以要自選就給非空陣列）。額度不足、上下文過長或限流之判讀與遞補處置，見下節〈失敗判讀：以 API 回應為準，不查餘額〉與套件 README〈失敗細分類 failureKind〉。
+**模型與強度依使用者指定**：API 額度依量計費，單價（每百萬 token 輸入／輸出，2026-12-22 官方價目）Opus 5.6 $4／$20、Sonnet 5.6 $2／$10、Haiku 5.5 $0.10／$0.50、Fable 5.2 $8／$40。使用者未指定時沿用〈必要預設值〉，但派工前先告知使用者所選模型之單價。遞補時 `claude-api:` 與 `anthropic:` 六條排在清單末端，**仍建議以 `pick` 自選，不要全取**（全取且 `.env` 有 `ANTHROPIC_KEYS` 時會進入遞補鏈耗用 API 額度）；`pick` 須給陣列——1.0.110 起給了而非陣列（含字串，如 `pick: 'claude-api:sonnet-5.6'`）即同步 throw（空陣列與未給照舊＝全取，所以要自選就給非空陣列）。額度不足、上下文過長或限流之判讀與遞補處置，見下節〈失敗判讀：以 API 回應為準，不查餘額〉與套件 README〈失敗細分類 failureKind〉。
 
 ## 權限：先定能力下限，再往下收斂
 
@@ -135,7 +135,7 @@ const r = await wda.dispatchClaude(prompt, {
 - **審計必須自己讀檔**。把檔案內容貼進提示詞不算獨立審計：被派對象只看得到你挑給它的片段，找不出你漏掉的地方，而那正是複審的唯一價值。
 - **驗證猜想必須能寫檔並執行**。不能寫測試就只剩推論；「我認為可能是 X」沒有可重現的執行結果，不是結論。
 - **不想放權時，換的是任務或環境，不是砍權限**。把目標複製或 `git worktree` 出一份到獨立目錄，`cwd` 指向該處並只 `--add-dir` 該目錄，讓被派對象在裡面有完整讀寫執行，事後自己審 diff。給半套權限硬派，是拿「看起來安全」換掉任務本身。
-- **沿用 `w-dispatch-ai/src/providers.mjs` 的條目要先看鎖**（1.0.40 起各條目之 `extraArgs` 尾端另帶 `--effort high`）：表內 `claude:sonnet`、`claude:opus-5.5` 與 `claude:haiku-5.5` 都帶 `--tools Read,Glob,Grep --strict-mcp-config`，那是給純文字生成與遞補用的唯讀檔位；照抄去派審計或寫測試必然交白卷，要先把對應工具放開（見下一節）。表內另有 `agy:claude-sonnet-5-5-high`、`agy:claude-opus-5-5-high`（1.0.43 起），是**經 agy 呼叫同一模型**的另一條路：額度走 agy 之「Claude and GPT models」群組、與 Claude Code 訂閱無關，可在 `claude:` 受限時遞補；它們的呼叫方式、權限鎖與假成功型態都依 agy，見 skill[dispatch-antigravity]。
+- **沿用 `w-dispatch-ai/src/providers.mjs` 的條目要先看鎖**（1.0.40 起各條目之 `extraArgs` 尾端另帶 `--effort high`）：表內 `claude:sonnet`、`claude:opus-5.6` 與 `claude:haiku-5.5` 都帶 `--tools Read,Glob,Grep --strict-mcp-config`，那是給純文字生成與遞補用的唯讀檔位；照抄去派審計或寫測試必然交白卷，要先把對應工具放開（見下一節）。表內另有 `agy:claude-sonnet-5-5-high`、`agy:claude-opus-5-5-high`（1.0.43 起），是**經 agy 呼叫同一模型**的另一條路：額度走 agy 之「Claude and GPT models」群組、與 Claude Code 訂閱無關，可在 `claude:` 受限時遞補；它們的呼叫方式、權限鎖與假成功型態都依 agy，見 skill[dispatch-antigravity]。
 
 ### 唯讀鎖要用白名單，黑名單已被實測打破
 
@@ -185,7 +185,7 @@ const probe = await wda.dispatchClaude(
     + '再於 <產出目錄絕對路徑> 建立 probe-out.txt，內容為 OK；'
     + '最後只回一行：READ=<第1行> WRITE=<DONE 或 FAILED>',
     {
-        model: 'claude-fable-5-1',
+        model: 'claude-fable-5-2',
         skipPermissions: false,
         extraArgs: [...permArgs, '--effort', 'low'],
         cwd,
@@ -227,7 +227,7 @@ fs.writeFileSync(out('node.pid'), String(process.pid));   //步驟 3 判斷存�
 let result;
 try {
     result = await wda.dispatchClaude(fs.readFileSync(out('prompt.md'), 'utf8'), {
-        model: 'claude-fable-5-1',
+        model: 'claude-fable-5-2',
         extraArgs: ['--effort', 'max'],   //權限旗標依〈權限〉一節之能力下限一併放入
         cwd: '<被派對象工作目錄之絕對路徑>',
         timeoutMs: 14_400_000,
@@ -274,7 +274,7 @@ Claude 的 JSON 輸出應與轉接器的驗證器搭配使用：
 
 ```javascript
 await wda.dispatchClaude(prompt, {
-    model: 'claude-fable-5-1',
+    model: 'claude-fable-5-2',
     extraArgs: ['--effort', 'max', '--output-format', 'json'],
     validate: 'json',
     maxRetries: 1,
@@ -341,13 +341,13 @@ await wda.dispatchClaude(prompt, {
 
 ## 失敗處理
 
-- 模型或 effort 不存在：檢查 `claude --version` 與 `claude --help`；Claude Code **2.1.302** 已實測支援 `claude-fable-5-1` 與 `--effort max`（2026-10-18 以 `w-dispatch-ai` 1.0.53 實跑讀檔＋寫檔通過；2.1.258 時另以 `--output-format json` 之 `modelUsage` 確認實際服務模型即 `claude-fable-5-1`）。`claude` 沒有 `models` 子命令，模型可用性只能以實跑或 `--help` 的別名說明確認。
-- **Claude Code 2.1.332 之變動**：stream-json 事件流含 `rate_limit_event`（套件不解析；自行解析事件流者遇未知型別須略過、不當成錯誤）；依 Fable 額度訊息措辭比對額度字樣者，升版後須重核（措辭已改，推論未驗）；`--safe-mode`、`--permission-prompts none`、`--restricted` 本技能與套件皆未實測，用前自行驗；`claude-fable-5-1`＋`max` 之組合未於 2.1.332 重跑。完整紀錄見 [references/claude-check-history.md](references/claude-check-history.md)。
+- 模型或 effort 不存在：檢查 `claude --version` 與 `claude --help`；Claude Code **2.1.354** 已實測支援 `claude-fable-5-2` 與 `--effort max`（2026-12-22 以 `w-dispatch-ai` 實跑讀中文檔＋寫檔通過，9.3 秒；以 `--output-format json` 之 `modelUsage` 確認實際服務模型即 `claude-fable-5-2`）。`claude` 沒有 `models` 子命令，模型可用性只能以實跑或 `--help` 的別名說明確認。
+- **Claude Code 2.1.332 之變動**：stream-json 事件流含 `rate_limit_event`（套件不解析；自行解析事件流者遇未知型別須略過、不當成錯誤）；依 Fable 額度訊息措辭比對額度字樣者，升版後須重核（措辭已改，推論未驗）；`--safe-mode`、`--permission-prompts none`、`--restricted` 本技能與套件皆未實測，用前自行驗。完整紀錄見 [references/claude-check-history.md](references/claude-check-history.md)。
 - 認證失敗：執行 `claude auth`，或先完成互動式登入。
 - 權限不足：症狀不是卡住也不是報錯，而是 exit 0 卻沒做事（見「權限」一節）。依任務所需的能力下限補 `--allowedTools`／`--permission-mode`，或在可信隔離環境使用 `skipPermissions: true`；補完再跑一次能力探測確認。
 - 被中途砍斷：先看是哪一層砍的。有 `result.json` 且 `errorType: 'timeout'`，是第②層 `timeoutMs`（4 小時）到期；派工若掛在工具呼叫上（前景或 `run_in_background`），則是呼叫端在 10 分鐘／30 分鐘／2 小時整砍的，根本不會留下 `result.json`——改照〈逾時與等待〉detached 執行。不要靠拆任務去遷就過短的逾時。
 - 回應截斷（有結果但內容不完整）：拆分任務或改用結構化輸出；`--max-budget-usd` 是花費上限，達標只會停工，不會提高完整度。
-- 服務過載：只有在使用者接受替代模型時，才可加入 `--fallback-model claude-opus-5-5` 備援設定（寫完整模型名，不用 `opus` 等別名，理由同〈必要預設值〉）。
+- 服務過載：只有在使用者接受替代模型時，才可加入 `--fallback-model claude-opus-5-6` 備援設定（寫完整模型名，不用 `opus` 等別名，理由同〈必要預設值〉）。
 
 ## 派什麼、怎麼驗收：審計／複審／規劃審核類派工先審表，再審方案
 

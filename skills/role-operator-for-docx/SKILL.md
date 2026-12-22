@@ -298,6 +298,17 @@ officecli add "$FILE" / --type footer --prop type=default --prop align=center --
 
 兩者皆存在時, 預設頁尾是 `/footer[2]`;只有一個時是 `/footer[1]`.**驗證**:`get --depth 3` 必須顯示 `fldChar` 子元素, 而非只有字面 `"Page"` 之 run(`view outline` 對實際欄位與靜態文字都印出 "Footer: Page"——不可依賴它).**不要**用 `set --prop differentFirstPage=true`——該屬性不支援(會以 exit 2 拒絕, 不是無聲失敗);加入 first 型頁尾即會翻轉該旗標.複合式 **Page X of Y** 見食譜 (b).
 
+**頁首, 頁尾內有圖時, 刪除與換圖一律用 `raw-set`, 不用 `remove` 與 `set --prop src=`**(officecli 1.0.163, 1.0.164 實測, 2026-12-22;上游 issue #679 未修):CLI 拿頁首圖片之關係 ID 去主文件之關係表找, 主文件恰有同 ID 者即連該部件一起刪.Word 存檔之文件兩邊常同用 `rId1` 等 ID;實測被刪的是 `word/styles.xml`, 全文樣式盡失.刪 run, 刪段落, 刪整個頁首皆會發生, 而 **`validate` 仍回報通過**.
+
+```bash
+# 刪頁首之圖(頁尾同理, 改 /footer[N]);該頁首有多張圖時, XPath 須縮到要刪的那一張
+officecli raw-set "$FILE" "/header[1]" --xpath "//w:r[w:drawing]" --action remove
+# 換圖: 刪除後再加新圖
+officecli add "$FILE" "/header[1]/p[1]" --type picture --prop src=logo.png --prop width=1cm --prop alt="logo"
+```
+
+要刪整個含圖之頁首或段落者, 先以上列指令刪去其中之圖, 再 `remove`(實測安全).改完比對改動前後之部件清單, 只能少掉自己要刪的(刪整個頁首時為 `word/headerN.xml`, 其 `.rels` 與該圖), `word/styles.xml` 等其他部件不得少:Windows 用 `C:/Windows/System32/tar.exe -tf "$FILE"`(Git Bash 之 `tar` 讀不了 ZIP), 其他平台用 `unzip -l "$FILE"`.
+
 ### 目錄
 
 任何有 3 個以上標題之文件都要有目錄.先確認所要範圍確實有合格來源:目錄來源必須使用內建 Heading 樣式, 或帶 `outlineLvl` 之自訂段落樣式;粗體或大字級之 Normal 文字**不是**來源.若無合格來源, 停下來修正標題結構, 而不是插入一個會渲染成 "Error! No table of contents entries found." 的目錄.
@@ -461,7 +472,7 @@ officecli set "$FILE" "/body/p[N]/r[1]" --prop text="新文字"      # 多 run �
 ```
 
 - **含圖之段落**:複本與原段共用同一影像部件.對複本直接 `set …/r[k] --prop src=<新圖>` 會連原圖之關聯一併刪去, 原段之圖失效(`validate` 報 `The relationship '…' … does not exist`);未共用之單一圖 `set src` 無此問題.換圖之做法:先 `remove` 複本之圖 run, 再 `add --type picture` 加新圖(實測兩段各有其圖, `validate` 通過).
-- **只改其中一節時不用 raw-set**:`add`/`set`/`remove`/`move`/`add --from`/`batch` 不改寫其餘內容, raw-set 則有整份重寫之副作用(見〈raw-set 逃生門〉).
+- **只改其中一節時不用 raw-set**(例外:頁首, 頁尾內之圖片, 見〈頁首與頁尾(頁碼)〉):`add`/`set`/`remove`/`move`/`add --from`/`batch` 不改寫其餘內容, raw-set 則有整份重寫之副作用(見〈raw-set 逃生門〉).
 
 **在表格儲存格內加圖或加段落前, 先 `get` 該列.** 版面表格常以固定列高(`w:hRule="exact"`)恰容原圖;新加之內容超出列高即被裁掉, 而 `validate` 無錯, 縮圖也不易察覺.實測(固定列高 5245 twips, 列內依序兩張 6 cm 高之圖):Word 另存之 PDF 中第 2 張只剩約 55% 高;兩張各 10 cm 高時, 第 2 張於可見區完全不見.
 
