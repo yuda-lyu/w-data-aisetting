@@ -83,6 +83,9 @@ popd
 if not "%RC%"=="0" goto :fail
 rem Report installed vs latest of each own package (wsemi, w-*); STALE lines need attention.
 node "%SRC%\tools\report-skill-deps.mjs" "%DST%"
+rem officecli (npm package) runs a native program that replaces itself with newer versions, bypassing
+rem the version pinned in package.json; turn that off on this machine. Problems only print WARN.
+node "%SRC%\tools\set-officecli.mjs" "%DST%"
 
 echo [7/7] delete "%WORK%"
 rmdir /s /q "%WORK%"

@@ -12,11 +12,11 @@
 
 | 機制 | 觸發 | 動作 | 關閉方式 |
 |---|---|---|---|
-| 自動升版 | 幾乎每次執行(`config` / `skills` / `load_skill` / `mcp` / `install` 除外);使用者層設定 `autoUpdate` 預設為開 | 每 24 小時於背景查一次新版並下載;下一次執行時把正在執行的執行檔換成新版(Windows 會留下 `.old`) | `OFFICECLI_SKIP_UPDATE=1`;另有使用者層設定 `officecli config autoUpdate false`(存於 `~/.officecli/config.json`,本機所有 officecli 共用,是否更改由使用者決定) |
+| 自動升版 | 幾乎每次執行(`config` / `skills` / `load_skill` / `mcp` / `install` 除外);使用者層設定 `autoUpdate` 預設為開 | 每 24 小時於背景查一次新版並下載;下一次執行時把正在執行的執行檔換成新版(Windows 會留下 `.old`) | `OFFICECLI_SKIP_UPDATE=1`;另有使用者層設定 `officecli config autoUpdate false`(存於 `~/.officecli/config.json`,本機所有 officecli 共用;使用者 2026-12-22 裁示各台關閉,由 `sync.bat` 設定) |
 | 官方技能同步 | 執行檔版本變動後之第一次執行 | 把內建之官方技能覆寫到各 agent 技能目錄中**已存在**的官方技能(不新增) | 只有 `OFFICECLI_SKIP_UPDATE=1`(`autoUpdate false` 擋不住此項) |
 | 自我安裝 | 不帶任何參數執行,且執行檔所在目錄不在 PATH 上 | 全域版不存在:複製自己為全域版(Windows `%LOCALAPPDATA%\OfficeCli`,其他 `~/.local/bin`),寫入使用者 PATH,把官方 `officecli` 技能裝進所有偵測到的 agent 技能目錄(含 `~/.claude/skills`);全域版較舊:以自己覆蓋 | `OFFICECLI_NO_AUTO_INSTALL=1` |
 
-自動升版只豁免 Homebrew 與 Scoop 管理的路徑,npm 的 `node_modules` 不在豁免之列;而 npm 套件只在執行檔不存在時才下載,`npm i` 不會把被換掉的版本換回來——所以版本鎖定只能靠旗標,不能靠 npm.officecli 自行啟動之常駐行程會繼承這兩個旗標.
+自動升版只豁免 Homebrew 與 Scoop 管理的路徑,npm 的 `node_modules` 不在豁免之列;而 npm 套件只在執行檔不存在時才下載,`npm i` 不會把被換掉的版本換回來——所以版本鎖定靠旗標與上述設定,不能靠 npm.`autoUpdate` 已關閉者仍須帶兩個旗標:官方技能同步與自我安裝不受該設定管.officecli 自行啟動之常駐行程會繼承這兩個旗標.
 
 已對 1.0.161 核對(2026-11-30):上述環境變數 `OFFICECLI_SKIP_UPDATE`,`OFFICECLI_NO_AUTO_INSTALL`(及下節之 `OFFICECLI_NO_AUTO_RESIDENT`,`OFFICECLI_RESIDENT_FLUSH`)之名稱,與使用者層設定檔之 `autoUpdate`,`lastSkillRefreshVersion` 欄位,皆仍存在於該版執行檔;表中各機制之觸發與動作未重驗,維持 1.0.153 之查核結果.
 

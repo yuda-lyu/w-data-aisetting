@@ -70,8 +70,9 @@
 | `verify-move.mjs` | 技能或文件「只搬移」之機械驗證(逐字保留、註記檔、過期註記、`--base`、`--refs`;改前沒有任何 .md 時離開碼 2) | `test-verify-move.mjs` |
 | `count-core.mjs` | 三個大型編碼技能之核心字數守門(`--refs` 另列參考檔字數並標逾 12,000 者) | `test-count-core.mjs` |
 | `install-settings.mjs` | 由 `settings_global.json` 產生各台之設定 | `test-install-settings.mjs` |
+| `set-officecli.mjs` | 由 `sync.bat` 第 6 步末執行:關閉該台 officecli 之自動升版(使用者 2026-12-22 裁示)並核對執行檔與 npm 套件之版本;失敗只印 `WARN` | `test-set-officecli.mjs`(11 案) |
 
-自檢指令:`node tools/check-skills.mjs`(第一行 `CHECK-SKILLS errors=0 warnings=0`)、`node tools/count-core.mjs`、`node tools/test-check-skills.mjs`、`node tools/test-verify-move.mjs`、`node tools/test-count-core.mjs`、`node tools/test-install-settings.mjs`、`node tools/test-bash-inline-backtick-guard.mjs`(末行 `RESULT cases=N fail=0`)。
+自檢指令:`node tools/check-skills.mjs`(第一行 `CHECK-SKILLS errors=0 warnings=0`)、`node tools/count-core.mjs`、`node tools/test-check-skills.mjs`、`node tools/test-verify-move.mjs`、`node tools/test-count-core.mjs`、`node tools/test-install-settings.mjs`、`node tools/test-set-officecli.mjs`、`node tools/test-bash-inline-backtick-guard.mjs`(末行 `RESULT cases=N fail=0`)。
 
 ## 已知缺口與待辦
 
