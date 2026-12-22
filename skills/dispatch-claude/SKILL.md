@@ -142,7 +142,7 @@ result = await wda.dispatchClaude(prompt, { key, model, extraArgs: [/* 權限、
 - 固定旗標順序：`-p`、`--dangerously-skip-permissions`（`skipPermissions` 為 `true` 時）、`--model`、`extraArgs`。自用選項有 `exe`、`model`、`key`、`skipPermissions`、`extraArgs`、`crossCheck`、`fetch`；`timeoutMs`、`cwd`、`env`、`validate`、`maxRetries`、`onStdout` 等四家相同。
 - 影響安全或計費的選項（`exe`、`cwd`、`env`、`model`、`key`、`skipPermissions`）給了無效值，回 `errorType: 'params'`、不啟動；要用預設就不給該欄。`skipPermissions` 只收布林，`env` 的值只收字串（要移除某變數給 `undefined`，不給 `null`）。
 - `timeoutMs`、`maxRetries` 等給了無效值不報錯，直接用預設（5 分鐘、0 次）。`validate: 'json'` 只能配 `--output-format json`，不能配 `stream-json`。
-- 結果為 `{ ok, stdout, stderr, code, error, errorType, durationMs, pid, attempts }`。失敗時 `error` 帶輸出尾段，不以全等比對，看 `errorType` 與 `errorDetail.exitCode`。逾時為 `errorType: 'timeout'`；權限不足不會有 `errorType`。
+- 結果為 `{ ok, stdout, stderr, code, error, errorType, durationMs, pid, attempts }`。失敗時 `error` 帶輸出尾段，不以全等比對，看 `errorType` 與 `errorDetail.exitCode`。逾時為 `errorType: 'timeout'`；訂閱額度用盡為 `errorType: 'quota'`（`w-dispatch-ai` 1.0.168 起），算得出重置時刻時另帶 `limitUntil`，此時產物可能只做了一半，不要拿來驗收，等重置後重派；權限不足不會有 `errorType`。
 - `dispatchAiFallback(prompt, opt)` 只收兩個引數，選項誤放第三引數會被靜默忽略，派工以 5 分鐘逾時執行。`resolveProviders` 的回傳要檢查 `missing`（條目名打錯）與 `skipped`（缺金鑰）。
 - 遞補層的訂閱條目預設先查額度，任一視窗用量達 95% 就略過（`errorType: 'quota'`、`attempts: 0`）；換帳號後以 `wda.forgetQuota(store, 'claude')` 清帳。直接呼叫 `dispatchClaude()` 不查。
 
