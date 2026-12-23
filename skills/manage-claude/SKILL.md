@@ -32,17 +32,17 @@ description: "管理本機 Claude Code 之多個訂閱帳號(w-manage-ai):列出
 
 ## 1. 套件與版本
 
-- 程式在自有套件 `w-manage-ai`,裝於技能根(`~/.claude/skills`),不在專案內安裝.須 **1.0.13 以上**;查法:`node -p "require(require('os').homedir() + '/.claude/skills/node_modules/w-manage-ai/package.json').version"`.找不到或較舊,請使用者於該台執行 `sync.bat`.
+- 程式在自有套件 `w-manage-ai`,裝於技能根(`~/.claude/skills`),不在專案內安裝.須 **1.0.21 以上**;查法:`node -p "require(require('os').homedir() + '/.claude/skills/node_modules/w-manage-ai/package.json').version"`.找不到或較舊,請使用者於該台執行 `sync.bat`.
 - 命令列只認已載明之參數,其餘(含 `--help`)視為參數錯誤;完整參數見套件 README〈命令列〉.
 
 ## 2. 前置:本機須已登入至少 2 個帳號
 
-先跑 `claudeList.mjs`.不足 2 個時切換與輪換都不動作(離開碼 4),請使用者補登:
+先跑 `claudeList.mjs`.可用帳號(使用中者,或憑證完整、登入未過期且未標 `[可能過期]` 之槽位)不足 2 個時,切換與輪換都不動作(離開碼 4,說明寫明槽位數與可用數),請使用者補登:
 
 - 使用中帳號尚未存成槽位:`node <M>/claudeCapture.mjs`(不需重登).
 - 加入另一個帳號:`node <M>/claudeLogin.mjs <該帳號 email>`,於開出之瀏覽器登入;不影響使用中之帳號.
 
-列出足夠、輪換卻回帳號不足時,是某槽位憑證不完整,以輪換之輸出為準.
+槽位夠而可用不足時,`claudeList.mjs` 於列表後附說明(離開碼仍為 0):標 `[可能過期]` 或登入過期者以 `claudeLogin.mjs` 重登.
 
 ## 3. 列出帳號與額度
 
@@ -51,7 +51,7 @@ description: "管理本機 Claude Code 之多個訂閱帳號(w-manage-ai):列出
 ## 4. 切換到指定帳號
 
 1. 以 §3 確認目標為 `[可切換]`,向使用者確認目標與 §0 之影響;回報與交接寫在切換之前.
-2. 執行 `claudeSwitch.mjs <email>`,再以 `claudeList.mjs` 回驗使用中帳號.
+2. 執行 `claudeSwitch.mjs <email>`,再以 `claudeList.mjs` 回驗使用中帳號.輸出「注意: …未能確認…切換已完成」(離開碼 0)者已經換好,只回驗,不重切.
 3. 事後查「換了沒、哪一步失敗」讀 `~/.w-manage-ai/claude/_switch.log`(凡經本套件之切換皆有記錄,不含權杖);監看之過程讀 `_watch.log`.
 
 **槽位憑證會過期**:在外掛內或以 `/login` 手動切換不經本套件,切離之帳號最新憑證沒寫回槽位,而 Claude Code 使用中會換發權杖,舊槽位即失效.之後換回該帳號,本機每個 Claude Code 行程都報「OAuth session expired and could not be refreshed」.
@@ -77,7 +77,7 @@ node <M>/claudeRotate.mjs --status
 - 換到已確認未達門檻之帳號即結束;全部帳號都達門檻時留在原帳號,續等至有帳號重置.
 - 提前停止用 `--stop`,不要殺行程:殺在切換中途會使憑證與帳號資訊不一致.
 
-離開碼(`claudeRotate`):0 完成(含未達門檻、已有監看者);1 查不到額度、`--stop` 逾時或執行失敗;2 參數錯誤;3 使用中帳號已達門檻而無可用帳號;4 帳號不足 2 個.
+離開碼(`claudeRotate`):0 完成(含未達門檻、已有監看者);1 查不到額度、`--stop` 逾時或執行失敗;2 參數錯誤;3 使用中帳號已達門檻而無可用帳號;4 可用帳號不足 2 個.
 
 ## 6. 開機自動監看(常駐;使用者於各機自決)
 

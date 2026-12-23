@@ -33,7 +33,7 @@ description: "以本機事件中樞(w-manage-ai)被動等通知,取代 agent 自
 
 ## 2. 套件與版本
 
-程式在自有套件 w-manage-ai,裝於技能根,不在專案內安裝.須 **1.0.13 以上**,查法:`node -p "require(require('os').homedir() + '/.claude/skills/node_modules/w-manage-ai/package.json').version"`;找不到或較舊,請使用者於該台執行 `sync.bat`.命令列只認已載明之參數(`--help` 亦視為錯誤);完整參數與離開碼見套件 README〈事件通知(本機)〉.
+程式在自有套件 w-manage-ai,裝於技能根,不在專案內安裝.須 **1.0.21 以上**,查法:`node -p "require(require('os').homedir() + '/.claude/skills/node_modules/w-manage-ai/package.json').version"`;找不到或較舊,請使用者於該台執行 `sync.bat`.命令列只認已載明之參數(`--help` 亦視為錯誤);完整參數與離開碼見套件 README〈事件通知(本機)〉.
 
 ## 3. 起中樞與更新
 
@@ -42,6 +42,7 @@ description: "以本機事件中樞(w-manage-ai)被動等通知,取代 agent 自
 - `sync.bat` 更新 w-manage-ai 時,執行中之中樞仍是舊程式,通常不必重啟;只有套件 README〈Breaking changes〉載明中樞行為或協定有改時才重啟;`hub.pid` 之修改時刻晚於技能根 `w-manage-ai/package.json` 者即已是新版,不必再重啟.
 - 重啟(由該台一個 agent 做):讀 `~/.w-manage-ai/event/hub.pid`,以 `tasklist /FI "PID eq <pid>"` 確認是 `node.exe`,`taskkill /F /PID <pid>`(Git Bash 內兩指令前置 `MSYS_NO_PATHCONV=1`),回驗已不在,再 `--ensure`.停中樞不掉事件,接收端會自行重連;要讓接收端也換新程式,以 `--handover` 重新訂閱.
 - 權杖檔遺失而中樞仍在執行、或 `sync.bat` 因 `.node` 檔被占用而失敗時,同樣先結束原中樞再處理.
+- 中樞不啟動(離開碼 1)而訊息指排程檔或權杖檔讀不到:檔案被占用或無權限,排除後重試,不刪檔重建(未到時之排程會遺失).`--ensure` 於 stderr 提示有保留檔 `timers.json.corrupt-…`:原排程檔曾毀損,把其中仍需要之排程重新以 `--at` 發出,再移走該檔.
 
 ## 4. 對象名
 
@@ -56,7 +57,7 @@ description: "以本機事件中樞(w-manage-ai)被動等通知,取代 agent 自
 | 情形 | 用法 |
 |---|---|
 | 已有例行 `Monitor` | 把 `node <M>/eventStream.mjs --target <名> --max-minutes 29` 以 `&` 併入其指令 |
-| 沒有例行 `Monitor` | Bash `run_in_background` 起 `node <M>/eventWait.mjs --target <名> --timeout-min 110`,`timeout` 給 6900000 以上.離開碼 0 有事件、3 逾時,兩者都要重掛 |
+| 沒有例行 `Monitor` | Bash `run_in_background` 起 `node <M>/eventWait.mjs --target <名> --timeout-min 110`,`timeout` 給 6900000 以上.離開碼 0 有事件、3 逾時,兩者都要重掛;1 且訊息為「…讀不到(code …)」者,查出占用該檔者後重掛 |
 | 要在閒置時一直能被叫醒而不想重掛 | `node <M>/eventHookConfig.mjs --target <名> [--timeout-sec N]` 印出 Stop hook 片段,交使用者貼進設定檔,或存檔後以 `claude --settings <檔>` 啟動.每次回合結束起等至 N 秒(預設 3600,最長 86400),逾時不叫醒,其後之事件等下一次回合結束才收 |
 
 - 不要前景執行 `eventWait`(會被工具時限砍掉),也不要只為事件另掛一個 `Monitor`(每 30 分鐘到期就叫醒一次).
@@ -64,7 +65,7 @@ description: "以本機事件中樞(w-manage-ai)被動等通知,取代 agent 自
 
 ## 6. 發事件
 
-- `node <M>/eventSend.mjs --target <名或 _all> --type <類型> [--source <名>] [--at <ISO 時刻> | --after-min N] -- <內容>`;離開碼 0 才算送出,內容上限 16 KiB.
+- `node <M>/eventSend.mjs --target <名或 _all> --type <類型> [--source <名>] [--at <ISO 時刻> | --after-min N] -- <內容>`;離開碼 0 才算送出(`--at` 之日期不存在者為 2),內容上限 16 KiB.
 - `--at`、`--after-min` 由中樞計時、到時發布,可取代 session 內之長 `sleep`.
 - 程式內:`import wme from 'w-manage-ai/src/WManageAiEvent.mjs'`,`await wme.eventSend({ id, target, type, source, content, meta })`;自給 `id` 時同一 id 只通知一次.
 - 發給具名對象者由中樞代收,對方首次訂閱時收到;`_all` 不代收.仍先以 `eventWait.mjs --target <名> --timeout-min 0.05` 連一次(離開碼 3 為正常),登記擁有者.
