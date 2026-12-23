@@ -129,7 +129,7 @@ Codex 在 Windows 使用 elevated 沙箱，需要一次性的管理員設定。�
 
 ## 查詢額度
 
-直接呼叫 `dispatchCodex()` 前先 `wda.getQuotaCodex()`，任一視窗 `usedPercent` 達 95 就不派，換家或延後；不用失敗的派工去試。`dispatchAiFallback` 預設會代查而略過該條目。額度用盡的樣子是離開碼 1、數秒結束、輸出「已達使用上限」。
+直接呼叫 `dispatchCodex()` 前先 `wda.getQuotaCodex()`，任一視窗 `usedPercent` 達 95 就不派，換家或延後；不用失敗的派工去試。`dispatchAiFallback` 預設會代查而略過該條目。額度用盡的樣子是離開碼 1、數秒結束、輸出「已達使用上限」；w-dispatch-ai 1.0.169 起回 `errorType: 'quota'`（舊版為 `'exec'`），官方字樣帶時刻者另附重置時刻 `limitUntil`，等到該時刻再派。
 
 回傳含帳號資訊，只取 `ok`、`plan`、`source`、`windows`、`errorType` 來印或記錄。
 

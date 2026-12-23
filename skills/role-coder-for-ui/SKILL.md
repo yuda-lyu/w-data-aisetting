@@ -75,6 +75,7 @@ description: "任何動到前端畫面、元件、互動之任務都先用,即�
     - 瀏覽器把文字、svg、底色各自取整到整數 px,差值隨頁面位置跳 1px:以 `margin` 或 `padding` 下移 0、0.25、0.5、0.75px 各量一次,平均差 0.5px 內、每次 ±1px 內即可.微調以 `transform` 給,不用 `top`、`margin`.
     - Playwright 之 `deviceScaleFactor` 放大截圖,取整仍同 1 倍;使用者螢幕有縮放時,另以啟動參數 `--force-device-scale-factor` 加 context `viewport: null` 量.
 20. **藏住溢出內容之外殼用 `overflow: clip`**(加 `display: flow-root`),不用 `hidden`:`hidden` 仍會被聚焦、`scrollIntoView`、錨點捲動而使內容錯位.要退回 `hidden` 給舊瀏覽器時以 `CSS.supports` 擇一,不在 Vue 2 之 `:style` 字串重複寫同一屬性(只取後者).驗收:各種捲動後外殼之 `scrollTop`、`scrollLeft` 皆為 0.
+21. **容器新增會形成堆疊層之樣式**(`isolation`、`transform`、`filter`、`contain`、`will-change`、`position` 加 `z-index`):於其內放一個對話框與一個下拉實看.放在格內之 `position: fixed` 對話框,其 `z-index` 出不了該格,會被後面之鄰格蓋住;`transform`、`filter`、`contain` 另使它改以該容器定位.
 
 ## 5. 可編輯之清單或表單收到資料更新
 
