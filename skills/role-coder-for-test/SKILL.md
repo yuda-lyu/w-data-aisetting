@@ -84,7 +84,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
   - 有 parallel:`mocha --parallel \"test/*.test.mjs\" --timeout 180000`
   - 無 parallel:`mocha --no-parallel \"test/*.test.mjs\" --timeout 180000`
 - **離開碼 0 不等於通過**:須見摘要行(`N passing`)、失敗為 0、案數相符.`--parallel` 之工作者崩潰時離開碼仍為 0 而沒有摘要;發布腳本與變異工具亦依此判.
-- 埠:對外服務與 e2e 用固定基準埠 ≥ 8000,寫死不隨機,e2e 以 w-package-tools-e2e 之 `reserveE2ePorts` 依占用位移;測試自用之夾具伺服器用 `listen(0)`;被測物只收固定埠時用 ≥ 8000 且與他套件錯開者,不用 8080、8091 等常見埠.
+- 埠:對外服務與 e2e 用固定基準埠 ≥ 8000 且低於本機臨時埠範圍之起點(預設 49152,可能已被改低;查法見 skill[role-handler-for-network-windows] §4),寫死不隨機,e2e 以 w-package-tools-e2e 之 `reserveE2ePorts` 依占用位移;測試自用之夾具伺服器用 `listen(0)`;被測物只收固定埠時用 ≥ 8000 且與他套件錯開者,不用 8080、8091 等常見埠.
 - 用到全機單一資源者(Office COM、桌面滑鼠鍵盤、螢幕截圖)集中於同一測試檔依序執行;殘留檢查只認本測試建立者(PID 或專屬前綴).跑可能跳出視窗之版本(尤其修前版)前,先起可見視窗看門狗;Office 另見 skill[role-coder-for-office-com].
 - 逾 2 分鐘之執行依 skill[role-handler-for-schedule-session].
 
