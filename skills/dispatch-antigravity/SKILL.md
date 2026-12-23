@@ -112,7 +112,6 @@ MSYS_NO_PATHCONV=1 agy -p /effort --model gemini-4-hydrogen --output-format json
 - `agy --help` 列的 `--effort` 值域不是每個模型都支援，以 `/effort` 為準。
 - 不帶檔位的 slug（如 `gemini-4-hydrogen`）也能用，預設檔位由伺服器決定；要用它就明給 `effort`。
 - 現有 Gemini 4 之 Neon、Carbon、Hydrogen，以及 Helium（slug 為 `gemini-helium-*`，沒有 4）與 Claude 5.5 系。換用預設以外的模型須使用者或派工規範指定。
-- 內建條目 `agy:gemini-3.8-flash-high`、`agy:gemini-4-argon-high` 之模型已不在型錄（2026-12-22 查），不要 `pick`。
 - 額度分兩池：`gemini-*` 共用一池，`claude-*` 另一池，與 Claude Code 訂閱無關。同池條目連排時，前一條因額度略過，後一條多半也略過。
 
 ## 提示詞傳輸
