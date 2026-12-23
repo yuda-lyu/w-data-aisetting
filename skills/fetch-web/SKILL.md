@@ -34,6 +34,8 @@ node ~/.claude/skills/fetch-web/scripts/fetch_web.mjs "<url>" ./tmp/result.json 
 | `playwright-error` 且 `message` 為 `browser launch failed` | 先確認本機有無 Google Chrome:沒有則請使用者安裝,有則為啟動失敗,稍後重試或回報.不要裝 `playwright` 或執行 `npx playwright install` |
 | `playwright-error` 且 `message` 為 `unsupported environment: …`、版本不符或登入守門拒絕 | 啟動前之安全檢查所擋,重試無效;依訊息清除該環境變數或重裝套件 |
 | `camofox-not-found` | 技能根安裝不全,請使用者執行 `sync.bat` |
+| 任一列帶 `launchCode`(1.0.103 起),或 `camofox-error` 且 `message` 為 `tab creation failed: …`(其後不是 `page.goto`) | 本機之瀏覽器起不來,與網址無關:改用其他方法或回報環境問題,不判該站抓不到 |
+| `internal-address` | 轉址後之位址在內網而擋下,不重試.常見成因:本機 DNS 或 hosts 把該網域指到本機、公用網路之登入頁,故不代表網址無效;確認就是要抓之內網頁面者,以結果之 `finalUrl || url` 再抓一次 |
 | 各階都是 `captcha`、`verify`、`http-error` | 該站擋自動抓取;使用者在場且同意時才以 `--allow-headed` 重試,否則換來源 |
 
 付費牆只取得免費段落,`status` 仍可能是 `success`:引用前確認 `content` 是全文.需登入之頁面抓不到.
