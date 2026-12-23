@@ -11,7 +11,7 @@ description: "Windows 上殺行程、查行程命令列或父行程,刪除或複
 |---|---|
 | 寫 `.bat`;用 PowerShell | §1 |
 | 路徑、`/` 開頭之引數、`TZ`、`cmd /c`、`tar` 在 Git Bash 與原生程式之間傳遞 | §2.3 |
-| 判斷換行 CRLF／LF | §2.5 |
+| 判斷換行 CRLF／LF;`git apply` 或整檔重寫之後 | §2.5 |
 | 寫檔要防寫到一半;`rename` 得 `EPERM` | §2.6 |
 | 建乾淨資料夾驗證安裝 | §2.7 |
 | 取 PID、查命令列與父行程、結束行程樹 | §3 |
@@ -52,12 +52,15 @@ description: "Windows 上殺行程、查行程命令列或父行程,刪除或複
 - **`TZ=America/New_York node …` 傳不到 node**(值含 `/` 之 `TZ` 都會不見,`export` 與 `MSYS_NO_PATHCONV=1` 也無效),程式仍以本機時區執行.改由 node 起子行程並給 `env: { ...process.env, TZ: '…' }`,再於子行程內斷言 `getTimezoneOffset()`.
 - Git Bash 之 `tar`:`-f C:/…` 會被當成遠端主機(`Cannot connect to C:`),加 `--force-local` 或用 `/c/…`;`-C` 之路徑不可含反斜線(`Cannot open`).node 之 `path.join` 產出反斜線,交給 `tar` 前先換成 `/`;同一支腳本從 PowerShell 起則因用到系統之 `tar` 而正常.
 - 由 node 以 `bash -c <字串>` 執行時,連續兩個反斜線會變一個.含反斜線之腳本改用 `spawnSync('bash', ['-s'], { input })`.
+- 程式以 git 指令取路徑再開檔者用 `-z` 或 `-c core.quotepath=off`:預設把中文檔名輸出成帶引號之八進位跳脫,開檔失敗後常被當成不存在而略過.
 - 路徑經組裝者,寫入前印出絕對路徑,寫入後確認落點;發現寫錯位置所生之資料夾,徵求使用者允許後才刪.
 - **不執行 `npm help <指令>`**:Windows 上會在使用者桌面開瀏覽器說明頁.查用法寫 `npm <指令> --help`.
 
 ### 2.5 判斷換行
 
 不用 `grep` 找 CR:Git Bash 之 `grep` 會先去掉行尾之 CR,CRLF 檔得 0.改用 `git ls-files --eol -- <檔>`(未追蹤者加 `--others`),或 `tr -cd '\r' < <檔> | wc -c`,或在 node 內 `includes('\r\n')`.
+
+`core.autocrlf=true` 下,`git apply` 會把 LF 檔寫成 CRLF,Write 重寫 CRLF 檔或在 CRLF 庫新增檔則得 LF,`git diff` 看不出整檔換行變動.做完這些動作後以 `git ls-files --eol`(未追蹤者加 `--others`)比對 `w/` 欄,不符者轉回;能用 Edit 就不整檔重寫.
 
 ### 2.6 原子寫入:同夾暫存檔再改名
 
@@ -139,6 +142,8 @@ cscript //nologo <技能目錄>/scripts/proc-cmdline.vbs node.exe 1234 | node -p
 ### (2) 部署用 `/E`
 
 `robocopy <來源> <目標> /E` 只疊加.`/MIR` 會刪掉目標多出之檔,目標夾內另有資料或使用者上傳區時等於刪光資料,只用於確定要整個取代之子資料夾.
+
+複製專案時,`/XD <名稱>` 會排除任一層之同名資料夾(連 `node_modules` 內之 `dist`),只排除根層者給完整路徑;`/E` 會連被忽略之 `.env` 一併複製,加 `/XF .env*`.
 
 ### (3) 離開碼
 

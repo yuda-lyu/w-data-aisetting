@@ -56,6 +56,8 @@ description: "使用者要盤點或更新專案套件,或要安裝、升級任�
   node <技能>/scripts/snapshot.mjs --out ./tmp/<案名>/own-before.json
   ```
 
+- 快照後與版控之 lockfile 核對版本:實裝版本與它不同(如連動中途失敗,`node_modules` 已先升)者,舊版以 lockfile 為準,步驟 6 改用 `--before-from-git`,否則核對對象會靜默成為空集合.期間只隨連動升過相依下限而未做 6b 者,`<rev>` 往前取到最近一次做過 6b 之提交.
+
 ### 3. 分組呈現
 
 分三組列「現行 → 最新」:自有、非自有非 major(註明須 `others` 或指名)、非自有 major(註明須 `major` 或指名).標明本次將更新與略過者;更新名單為空即結束.
@@ -79,7 +81,7 @@ description: "使用者要盤點或更新專案套件,或要安裝、升級任�
   node <技能>/scripts/compare-closure.mjs --before ./tmp/<案名>/own-before.json --out ./tmp/<案名>/compare.json
   ```
 
-  安裝前沒有快照者,改以 `--before-from-git <安裝前之 rev>` 自版控之 lockfile 重建.
+  安裝前沒有快照,或快照與版控之 lockfile 不同者(步驟 2),改以 `--before-from-git <安裝前之 rev>` 自版控之 lockfile 重建.
 
 ### 6a. 使用端引用之可解析性
 
@@ -106,11 +108,11 @@ description: "使用者要盤點或更新專案套件,或要安裝、升級任�
 - **先定實際載入之進入點**:以套件名匯入者看 `exports`,無則 `main`;深層匯入(`<套件>/src/…`)者即該檔.進入點為打包檔(`dist/*.umd.js` 等)者,`src` 之差異只供定位,行為有無改變以兩版打包檔對同一組輸入實算判定.
 - **使用端之範圍**:專案之 src、server、測試、工具,加上實際載入該頂層副本之其他自有套件.compare-closure 標為「否(疑為內嵌)」者,加 `--graph-entry <專案之打包入口>` 再核對一次(打包器深層匯入他套件之 `src` 時,只看進入點會誤判不受影響);打包入口有多個或不確定者全部列出(可重複給),沒列之入口不在圖內;載入圖有未解析或截斷時,圖內之「否」不可採信,改讀碼.
 - a. **讀新版內之變更紀錄**(`node_modules/<套件>/`):README 升版說明、`sgud/rule/` 之破壞性變更紀錄、**各規則條目之〈變更紀錄〉**(輸出格式、預設值、錯誤語意之改變常只記在這裡)、CHANGELOG.取舊版至新版之條目,日期以 `npm view <套件> time --json` 界定.
-- b. **逐處判定受影響站點**:不受影響/須改/已改.要找的不只呼叫點,見 [references/post-update-checks.md](references/post-update-checks.md).
+- b. **逐處判定受影響站點**:不受影響/須改/已改.要找的不只呼叫點,失敗語意改變者另須以新舊兩版實跑,見 [references/post-update-checks.md](references/post-update-checks.md).
 - c. 須改者修使用端並補測試,輸入用真實型別(真正之日期儲存格、重複主鍵),不用剛好不觸發之值;判為套件缺陷者依全域設定 §5.2 提 issue.
 - d. 跑專案全套測試.跑之前,版本有變而含 `bin/manifest.json` 之自有套件先以其 `ensureBins()`(或 wsemi `fsEnsureBins`)取得執行檔:重裝會清空 `node_modules/<套件>/bin-cache/`,下載落在測試時限內即逾時,易被當成套件缺陷.取不到者,測試結果分列「因未取得而失敗」.
 - e. 變更紀錄不清楚時比兩版原始碼:`npm pack <套件>@<舊版> --pack-destination ./tmp/<案名>/` 並解開,compare-closure 加 `--old-dir <夾> --pkg <套件>`(他套件也深層匯入它時併加 `--graph-entry`),逐檔判讀「有程式改動」者.
-- f. 非自有套件被更新時,比兩版發布包之逐檔差異,寫明各差異屬使用端所用、未用、僅註解或僅他平台,不只讀變更紀錄.
+- f. 非自有套件被更新時,比兩版發布包之逐檔差異,寫明各差異屬使用端所用、未用、僅註解或僅他平台,不只讀變更紀錄.另比更新前後之 lockfile,列出跨主版之傳遞相依(直接相依只升次版也會帶入),逐一查其變更或以兩版對同一輸入比輸出.
 - g. **計算類套件之實算對拍**(統計、內插、座標轉換、工程分析等;自有與非自有皆然):
   - 輸入取使用端之真實全量資料(含缺值、空層、邊界值),並**走到把輸出交給之下一個函數或套件為止**:上游新增之空值與下游收嚴之輸入檢查各自測試都過,接起來可能整批失敗.
   - 舊版連同其當期相依整組替換,不新舊混搭;起法與比對見 [references/old-set-and-diff.md](references/old-set-and-diff.md).

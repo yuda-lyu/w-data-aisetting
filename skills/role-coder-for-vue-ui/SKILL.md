@@ -87,4 +87,4 @@ Vue 2 編譯器不認得 `async` 開頭之行內函數:`@click="async (msg) => {
 
 ## 5. 以宿主給之 id 作響應式物件之鍵:加前綴
 
-鍵寫成 `'f:' + id`.未加前綴時 id 為 `constructor`、`toString` 會讀到原型成員而被當成已有資料,`__proto__`、`__ob__`、`_isVue` 會破壞 Vue 2 之響應式.測試以這些 id 各跑一次.
+鍵寫成 `'f:' + id`.未加前綴時 id 為 `constructor`、`toString` 會讀到原型成員而被當成已有資料,`__proto__`、`__ob__`、`_isVue` 會破壞 Vue 2 之響應式.`v-for` 之 `:key` 亦同:Vue 2 以一般物件作 key 表,id 為 `constructor`、`toString` 時報假的 `Duplicate keys`,整批更換清單時可能拋錯(後者由讀 Vue 2.7 原始碼推得,未實跑).測試以這些 id 各跑一次.

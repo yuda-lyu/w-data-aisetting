@@ -91,6 +91,7 @@
 ### 8.2 搜尋
 
 - 用 Grep 與 Glob;不用 `grep -r`,`find`,`ls -R` 掃專案(不看 `.gitignore`,遇大型資料夾會逾時;只加 `--include` 仍會走遍全樹).
+- Grep 與 Glob 略過被 `.gitignore`(含上層倉庫者)排除之路徑:查 `node_modules` 或暫存區時,把 `path` 直接指到該資料夾.`\b` 對緊鄰中文之識別字不命中.下[沒有]之結論前,先以同一範圍與樣式搜一個確定存在之字串.
 
 ### 8.3 Windows
 
@@ -143,4 +144,4 @@
 - 根目錄 `CLAUDE.md` 為進入點,`./sgud/` 放:`exp/experience.md`(經驗),`proc/process.md`(處理要點),`rule/rulebook.md`(規則帳本,應該長成什麼樣),`state/state.md`(現況),`feedback/feedback.md`(回饋).
 - 接續工作先讀 `state.md`;完成一項功能或一輪工作就更新它,只記現況,過程寫入經驗.
 - 專案或套件之使用者裁示,規則,經驗,現況寫進 sgud,不寫自動記憶(`~/.claude/projects/…/memory/`,資料夾一搬移就失聯);自動記憶裡有而 sgud 沒有者,先搬到 sgud.
-- 只有 `sgud/` 入版控並隨 npm 包發布;`CLAUDE*.md` 維持不入版控(`.gitignore` 保留 `CLAUDE*.md`,不加 `!CLAUDE.md`).公開庫之 `sgud/` 不寫金鑰,權杖,內網位址,帳號,本機路徑,使用端專案之名稱與案情.
+- 只有 `sgud/` 入版控並隨 npm 包發布;`CLAUDE*.md` 維持不入版控(`.gitignore` 保留 `CLAUDE*.md`,不加 `!CLAUDE.md`).公開庫之整個發布內容(`sgud/`,原始碼註解,JSDoc 之 `@example`,`docs/`)不寫金鑰,權杖,內網位址,帳號,本機路徑,使用端專案之名稱與案情.

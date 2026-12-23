@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
     DEFAULT_EXCLUDES, parseArgs, usageExit, readJson, posix, isOwnName, declaredNames, walkNodeModules,
-    scanProject, classifySpec, tokenize, cliReasons, isBrowserOnly, browserEntryOf, nearestPackageDir, staticCheck, samePath,
+    scanProject, classifySpec, tokenize, cliReasons, isBrowserOnly, browserEntryOf, nearestPackageDir, staticCheck, samePath, resolveFileLike,
 } from './_lib.mjs'
 
 let USAGE = `用法: node check-imports.mjs [--root <專案根,預設 cwd>] [--before <snapshot.json>] [--out <結果.json>]
@@ -16,7 +16,7 @@ let USAGE = `用法: node check-imports.mjs [--root <專案根,預設 cwd>] [--b
   分類(每個 specifier 一類):
     ok        匯入成功
     excluded  命令列進入點或含直接執行判定,只確認檔案存在、不匯入: 檔頭有 #!、列於所屬套件 bin、讀 process.argv(從嚴)、isDirectRun(、import.meta.main、import.meta.url 與他值之相等或不等比對、以 import.meta(.url) 為唯一引數之函數呼叫(fileURLToPath、createRequire、new URL 除外)
-    browser   瀏覽器模組,Node 直接匯入會誤報失敗,不計為消失,須改以打包器或靜態檢查: 匯入失敗為 ERR_UNKNOWN_FILE_EXTENSION(.css .scss .sass .less .styl .pcss,或 .vue、圖、字型等資產)、載入時存取 window、document 等瀏覽器全域、套件只有 browser 入口(browser 欄位而無 main、exports,或 exports 之條件無 import、require、node、default),或 specifier 本身指向樣式、資產檔; 本腳本另做靜態檢查(展開相對 import 閉包,確認其中套件目錄與相對檔存在,不執行)
+    browser   瀏覽器模組,Node 直接匯入會誤報失敗,不計為消失,須改以打包器或靜態檢查: 匯入失敗為 ERR_UNKNOWN_FILE_EXTENSION(.css .scss .sass .less .styl .pcss,或 .vue、圖、字型等資產)、載入時存取 window、document 等瀏覽器全域、套件只有 browser 入口(browser 欄位而無 main、exports,或 exports 之條件無 import、require、node、default),specifier 本身指向樣式、資產檔,或省略副檔名而補上後找得到檔(Node 之 import 不補副檔名,打包器與 require 會補); 本腳本另做靜態檢查(展開相對 import 閉包,確認其中套件目錄與相對檔存在,不執行)
     browser-missing  瀏覽器模組之靜態檢查發現缺套件或缺檔,計為失敗
     file      .json .node .wasm 等 Node 不能無屬性直接匯入者,只確認解析且檔案存在
     fail      匯入失敗、解析失敗或逾時(載入即懸置); 有 --before 時標出「安裝前頂層存在、現已消失」之套件
@@ -308,6 +308,13 @@ let main = () => {
         }
         if (fp) {
             if (!fs.existsSync(fp)) {
+                let full = resolveFileLike(path.dirname(fp), path.basename(fp))
+                if (full) {
+                    res.category = 'browser'
+                    res.reason = `省略副檔名(實為 ${rel(full)}),須由打包器解析`
+                    finalizeBrowser(res, full)
+                    return res
+                }
                 res.category = 'fail'
                 res.reason = `解析至 ${rel(fp)},但檔案不存在`
                 return res

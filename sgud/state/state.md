@@ -21,7 +21,7 @@
 - 量測:`node tools/count-core.mjs --refs`(第一行 `COUNT-CORE over=0 refsOver=0`);參考檔全部在 12,000 內。
 - 新規則先查全庫是否已有等價者;屬特定情境者寫入該情境之參考檔,並確認核心之表有一列能以任務書或程式碼內之字眼命中它。
 - e2e 之套件行為敘述已對 w-package-tools-e2e 1.0.97、w-playwright 之原始碼核對。範例集中在 `references/e2e-setup-example.md`(取代原最小骨架);範例未以真瀏覽器整份實跑,`createBaselineGate` 之拋錯次序已單獨實跑。
-- validate 內附 `scripts/audit-own-pkg.mjs`(自有套件使用界線掃描,自驗 `audit-own-pkg.selftest.mjs`);`B1_PUBLIC` 已含 w-component-vue 2.5.111 之公開輔助函數。
+- validate 內附 `scripts/audit-own-pkg.mjs`(自有套件使用界線掃描,自驗 `audit-own-pkg.selftest.mjs`);`B1_PUBLIC` 已含 w-component-vue 2.5.111 之公開輔助函數。 規則 F1(檔案函數之回傳值未使用,待判讀)於 8 個自有套件實跑 14 處皆屬實,無誤報(2026-12-23).
 
 ## 交給使用者直接開啟之 HTML(`file://`)
 

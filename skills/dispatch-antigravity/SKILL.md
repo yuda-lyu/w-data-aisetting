@@ -98,6 +98,8 @@ d=./tmp/<案名>; end=$(( $(date +%s) + 6900 )); while [ ! -f "$d/result.json" ]
 
 派審計、複審、規劃審核前，讀 [dispatch-common.md](../dispatch-claude/references/dispatch-common.md)〈派什麼、怎麼驗收〉：先建輸入空間表再派、提示詞依「找表的缺格 → 對標 → 審方案」的順序要求、任務書列出不得讀取的檔、收回後逐條對照原始碼才採納。
 
+收回後查有沒有讀過憑證檔時，一併查 `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/` 的 transcript 檔：agy 可能自行再起子代理，其工具呼叫不在父代理的事件流內。
+
 ## 模型與強度
 
 型錄由伺服器供給，隨時會變，與 agy 版本無關。指定模型前先查（不呼叫模型）：

@@ -41,7 +41,7 @@ description: 委派任務給 OpenCode CLI(opencode run):經 w-dispatch-ai 執行
 | 寫測試、重現問題、實作 | `{ edit: 'allow', bash: 'allow', doom_loop: 'allow' }` | `true` |
 
 - `cwd` 須涵蓋任務要讀寫的全部路徑，含報告落點；「專案外」以 git 倉庫根為界，不是 `cwd`。
-- 不想放權、或唯讀審查需要跑查證指令，就把目標複製或 `git worktree` 到獨立目錄，在裡面給完整權限，事後審 diff。
+- 不想放權、或唯讀審查需要跑查證指令，就把目標複製或 `git worktree` 到獨立目錄，在裡面給完整權限，事後審 diff。複製到某個 git 倉庫之內（如 `./tmp/`）者先在副本根 `git init`，見〈專案外路徑〉。
 - 不准上網者加 `webfetch: 'deny', websearch: 'deny'`。
 
 ## 逾時與等待：正式派工一律 4 小時，以 detached 行程執行
@@ -141,6 +141,7 @@ d=./tmp/<案名>; end=$(( $(date +%s) + 6900 )); while [ ! -f "$d/result.json" ]
 ### 專案外路徑（`external_directory`）
 
 - 能不放行就不放行：改 `cwd`，或把資料複製進來。
+- 審查副本放在某個 git 倉庫之內（如 `./tmp/`）時，先在副本根執行 `git init` 再以它為 `cwd`：否則 opencode 以外層倉庫為專案根，審查者讀得到整個工作樹（未追蹤的待辦檔、審查期間的改動）。收回後以拒絕紀錄或工具呼叫紀錄確認沒有讀到副本之外。
 - 要放行就用物件形，只列要放行的夾：`external_directory: { '<夾之絕對路徑>/*': 'allow' }`。放行讀即同時放行寫。
 - 不寫字串 `'allow'`：專案外任何位置都能寫，模型打錯路徑時檔案靜默落在別處。
 - 不寫字串 `'deny'`，物件形也不加 `'*': 'deny'`：規則取最後一筆符合者，會蓋掉 opencode 預設放行的暫存夾。

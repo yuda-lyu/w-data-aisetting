@@ -1,4 +1,4 @@
-# 會起外部程式或送外部請求之測試,與「不外連、不開安裝版瀏覽器」之證明
+# 會起外部程式、送外部請求或動到家目錄之測試,與「不外連、不開安裝版瀏覽器」之證明
 
 ## 1. 守門(SKILL.md §5.2)
 
@@ -12,8 +12,8 @@
 6. 假外部程式(Windows):可用 `process.execPath` 跑固定腳本;被測物不經 shell 起指定之 `.exe` 而本機沒有者,以 .NET Framework 之 `csc.exe` 編一支小 exe,無 `csc.exe` 時 `this.skip()` 並於訊息明示.不用 `cmd.exe` 充當:stdin 為管道時它不結束,孤兒行程使 mocha 不退出.
 7. 以真實外部 CLI 實測後,依命令列核對本次起過之整棵行程皆已結束(skill[role-handler-for-command-windows] §3),寫入回報.
 8. 會導覽頁面之真瀏覽器案跑修前版或變異時,啟動選項加死代理(`proxy: { server: 'http://127.0.0.1:9' }`),使未接好之版本快速失敗而不連外網.
-
 9. 為取夾具而跑付費或會外送資料之程式時,只用其離線子命令(`--version`、`--help`),並依第 1 點守門.
+10. **被測物未給路徑或埠即用家目錄、預設服務者**,每個測試檔之第一個匯入先把 `HOME`、`USERPROFILE`、`APPDATA`、`LOCALAPPDATA`(及 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 等)指到自建空夾,並有一案斷言 `os.homedir()` 不等於 `os.userInfo().homedir`.只靠逐案傳隔離參數,引數位置寫錯一次就動到真實資料.`./tmp/` 之探測、對拍腳本先匯入同一守門,並以暫存夾為工作目錄.測試另會起受管瀏覽器或 `npm` 者,先定住其快取位置(skill[role-handler-for-command-windows] §5).
 
 ## 2. 證明預設全套不開有頭或安裝版瀏覽器、不外連(SKILL.md §5.4)
 
@@ -29,4 +29,6 @@
 
 ## 3. 改寫內建模組以注入故障
 
-暫時改寫 `fs`、`child_process` 等之方法時,條件只命中本案夾具之路徑,每案斷言注入確實命中(否則斷言可能因他故成立).`syncBuiltinESMExports()` 於改寫與還原後各呼叫一次;依賴套件載入時已解構取走原函數者(`const { renameSync } = require('fs')`)不受影響.
+1. 暫時改寫 `fs`、`child_process` 等之方法時,條件只命中本案夾具之路徑,每案斷言注入確實命中(否則斷言可能因他故成立).`syncBuiltinESMExports()` 於改寫與還原後各呼叫一次;依賴套件載入時已解構取走原函數者(`const { renameSync } = require('fs')`)不受影響.
+2. **模擬讀取、列舉、取狀態失敗時,除持續失敗外,另以「第 k 次呼叫失敗一次」逐一掃過全部呼叫序號**,斷言不變式(不刪資料、不假成功).持續失敗常被下一道檢查先擋下,一次性失敗才會走到「列舉當成空、接著刪除」.
+3. `node:test` 之 `mock.method` 對同一方法疊加兩個以上替身時,依建立之反序逐一 `restore()`:`mock.restoreAll()` 依建立順序還原,做完後第一個替身仍留在原處(Node 26 實測).

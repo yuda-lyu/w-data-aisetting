@@ -133,6 +133,18 @@ try {
     t('D1 corsOrigins 陣列與回應標頭', { 'a.mjs': `let corsOrigins = ['*']\nres.setHeader('Access-Control-Allow-Origin', '*')\n` }, { D1: 2 }, 0)
     t('D1 本機位址、註解內之預設值說明、資料值不算', { 'a.mjs': `let s = { host: '127.0.0.1' }\n/**\n * @param {String} [opt.host='0.0.0.0'] 預設值說明\n */\nlet v = get(p, '0.0.0.0', null)\n` }, { D1: 0 }, 0)
 
+    //F1 檔案函數之回傳值未使用
+    t('F1 五類函數之敘述式呼叫(含 Safe、Atomic 與 await)', { 'a.mjs': `fsWriteText(fp, s)\nfsDeleteFileSafe(fp)\nfsRenameFile(a, b)\nawait fsCopyFile(a, b, { useSync: false })\nfsCreateFolder(fd);\nfsWriteTextAtomic(fp, s)\n` }, { F1: 6 }, 0)
+    t('F1 經命名空間呼叫、區塊內、單列 if 與 else、try 內', { 'a.mjs': `wsemi.fsDeleteFile(fp)\ntry { fsDeleteFolder(fd) } catch (e) {}\nif (b) fsDeleteFile(fp)\nelse fsWriteJson(fp, o)\nif (b)\n    fsCreateFile(fp)\n` }, { F1: 5 }, 0)
+    t('F1 引數跨列而回傳值未使用', { 'a.mjs': `fsWriteText(\n    fp,\n    JSON.stringify(f(o))\n)\nlet a = 1\n` }, { F1: 1 }, 0)
+    t('F1 回傳值有使用者不算(賦值、return、條件、引數、.error、.then)', { 'a.mjs': `let r = fsWriteText(fp, s)\nlet g = () => fsDeleteFile(fp)\nif (fsRenameFile(a, b).error) {\n    stop()\n}\nchk(fsCreateFolder(fd))\nfsWriteText(fp, s).error\nfsCopyFile(a, b, {\n    useSync: false,\n}).then(f)\nfsCopyFile(a, b)\n    //說明\n    .then(f)\nlet h = (fp) => {\n    return fsDeleteFile(fp)\n}\n` }, { F1: 0 }, 0)
+    t('F1 接續前一列之運算式者不算', { 'a.mjs': `let r =\n    fsWriteText(fp, s)\nchk(\n    //說明\n    fsDeleteFile(fp),\n    fsDeleteFile(fq)\n)\nlet g = () =>\n    fsCreateFolder(fd)\nlet h = ok &&\n    fsDeleteFile(fp)\n` }, { F1: 0 }, 0)
+    t('F1 方法與函式之定義、匯入、註解、字串、他類函數不算', { 'a.mjs': `import { fsWriteText, fsDeleteFile } from 'wsemi'\nfunction fsWriteLog(a) {\n}\nclass A {\n    fsWriteText(a) {\n    }\n}\n//fsDeleteFile(fp)\nlet s = 'x; fsDeleteFile(fp)'\nfs.writeFileSync(fp, s)\nfsIsFile(fp)\nfsWriter(fp)\nmyfsDeleteFile(fp)\n` }, { F1: 0 }, 0)
+    t('F1 同一列有使用者與未使用者並存仍列出', { 'a.mjs': `fsDeleteFile(fp).error; fsDeleteFile(fq)\n` }, { F1: 1 }, 0)
+    t('F1 註明理由者計入已註明', { 'a.mjs': `//audit-own-pkg: allow 清理暫存, 失敗不影響結果\nfsDeleteFolderSafe(fdTmp)\n` }, { F1: 0 }, 0, { has: ['已註明 1'] })
+    t('F1 套件自身倉庫亦掃', { 'a.mjs': `fsDeleteFile(fp)\n`, 'package.json': pkgJson({ name: 'w-foo' }) }, { F1: 1, C2: -1 }, 0)
+    t('F1 測試檔不掃', { 'test/a.mjs': `fsDeleteFile(fp)\n`, 'ok.mjs': 'let a = 1\n' }, { F1: 0 }, 0)
+
     //C3 修補或改用副本(必修)
     t('C3 file: 副本依賴', { 'a.mjs': 'let a = 1\n', 'package.json': pkgJson({ name: 'app', dependencies: { 'w-foo': 'file:../w-foo' } }) }, { C3: 1 }, 1)
     t('C3 git+、tgz、npm: 別名', { 'a.mjs': 'let a = 1\n', 'package.json': pkgJson({ name: 'app', dependencies: { 'w-foo': 'git+https://example.com/w-foo.git', wsemi: './wsemi.tgz', 'w-bar': 'npm:w-bar-fork@1.0.0' } }) }, { C3: 3 }, 1)

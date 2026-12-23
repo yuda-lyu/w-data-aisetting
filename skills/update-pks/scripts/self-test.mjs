@@ -359,6 +359,25 @@ let main = () => {
     r = run('check-imports.mjs', ['--root', P('p9'), '--timeout-ms', '1500'])
     ok('F16 偵測到: 載入即懸置之套件 -> 逾時視為 fail,離開碼 1', r.status === 1 && r.out.includes('逾時'), `${r.status} ${r.out}`)
 
+    //省略副檔名: 補得到檔者歸 browser(附靜態檢查)而不執行; 補不到者仍為 fail
+    wj('p10/package.json', { name: 'p10', type: 'module', dependencies: { 'ext-pkg': '^1.0.0' } })
+    pkg('p10', 'ext-pkg', { name: 'ext-pkg', version: '1.0.0', type: 'module', main: 'index.mjs' }, {
+        'index.mjs': 'export default 1\n',
+        'src/noext.mjs': `import fs from 'node:fs'\nimport './dep.mjs'\n${marker}\n`,
+        'src/dep.mjs': 'export default 1\n',
+        'src/lack.js': "import 'not-installed-in-browser'\n",
+    })
+    w('p10/src/main.mjs', "import 'ext-pkg/src/noext'\n")
+    r = run('check-imports.mjs', ['--root', P('p10'), '--out', P('out/ci10.json')])
+    let c10 = fs.existsSync(P('out/ci10.json')) ? rj('out/ci10.json') : { specs: [] }
+    let s10 = c10.specs[0] || {}
+    ok('F22 省略副檔名而補得到檔者歸 browser 並附靜態檢查,不執行、不計為失敗', r.status === 0 && s10.category === 'browser' && /省略副檔名/.test(s10.reason) && s10.reason.includes('src/noext.mjs') && (s10.static || {}).files === 2 && !fs.existsSync(P('p10/node_modules/ext-pkg/src/ran.marker')), `${r.status} ${r.out}`)
+    w('p10/src/main.mjs', "import 'ext-pkg/src/none'\nimport 'ext-pkg/src/lack'\n")
+    r = run('check-imports.mjs', ['--root', P('p10'), '--out', P('out/ci10b.json')])
+    let c10b = fs.existsSync(P('out/ci10b.json')) ? rj('out/ci10b.json') : { specs: [] }
+    let cat10 = (spec) => (c10b.specs.find((x) => x.spec === spec) || {}).category
+    ok('F23 反例: 補副檔名仍找不到者為 fail; 補得到而缺相依者為 browser-missing', r.status === 1 && cat10('ext-pkg/src/none') === 'fail' && cat10('ext-pkg/src/lack') === 'browser-missing', `${r.status} ${r.out}`)
+
     r = run('check-imports.mjs', ['--bogus'])
     ok('F17 反例: 不認得之參數 -> 印用法、離開碼 2', r.status === 2 && hasUsage(r), `${r.status}`)
     r = run('check-imports.mjs', ['--help'])

@@ -224,7 +224,46 @@ let b1Verdict = (pkg, sub) => {
 }
 let reImport = new RegExp(`(?:\\bfrom\\s+|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)['"](${OWN})(?:/([^'"]*))?['"]`, 'g')
 
-//rules: on 為比對之視圖(bare 為字串內容清空、code 保留字串, 皆已去註解); testRaw 對原列(含註解)比對; own 為 false 時套件自身倉庫不掃; need 為全檔須符合之條件
+//F1 敘述式呼叫 wsemi 回 { success } 或 { error } 之檔案函數: 失敗時不拋錯, 回傳值未使用即是吞錯; 於字串內容清空之視圖判定, 只比對函數名(不查來源)
+//  敘述位置: 接在 ; { } ) else 之後, 或列首而前一非空列不是未完之運算式(以 = ( [ , ? => && || return yield throw 結尾者)
+//  成對之右括號(可跨列)之後接 . 或 ?. 者(取 .error、接 .then)為已使用, 接 { 者為方法定義, 皆不列
+const F1_SPAN = 200 //找右括號至多往下之列數
+let reF1 = /(^|[;{})]|\belse\b)\s*(?:(?:await|void)\s+)*(?:[\w$]+\s*\??\.\s*)*fs(?:Write|Delete|Rename|Copy|Create)[A-Z]\w*\s*\(/g
+let reF1Cont = /(?:[=([,?]|=>|&&|\|\||\b(?:return|yield|throw))\s*$/
+let afterCall = (views, row, col) => {
+    let depth = 0
+    for (let r = row; r < views.length && r <= row + F1_SPAN; r++) {
+        let l = views[r].bare
+        for (let c = r === row ? col : 0; c < l.length; c++) {
+            depth += l[c] === '(' ? 1 : l[c] === ')' ? -1 : 0
+            if (depth === 0) {
+                let rest = l.slice(c + 1).trim()
+                for (let k = r + 1; rest === '' && k < views.length; k++) {
+                    rest = views[k].bare.trim()
+                }
+                return rest
+            }
+        }
+    }
+    return ''
+}
+let f1Hit = (views, i) => {
+    for (let m of views[i].bare.matchAll(reF1)) {
+        let k = i - 1
+        while (k >= 0 && views[k].bare.trim() === '') {
+            k--
+        }
+        if (m[1] === '' && k >= 0 && reF1Cont.test(views[k].bare)) {
+            continue
+        }
+        if (!/^(\?\.|\.|\{)/.test(afterCall(views, i, m.index + m[0].length - 1))) {
+            return true
+        }
+    }
+    return false
+}
+
+//rules: on 為比對之視圖(bare 為字串內容清空、code 保留字串, 皆已去註解); testRaw 對原列(含註解)比對; own 為 false 時套件自身倉庫不掃; need 為全檔須符合之條件; hit 為自訂判定(views, 列索引)=>布林值, 有給即不用 on 與 test
 let rules = [
     { id: 'A1', name: '動態執行字串', hard: true, on: 'bare', test: /(^|[^$\w.])(Function|eval)\s*\(|\(\s*0\s*,\s*eval\s*\)|\bvm\.compileFunction\s*\(|\b(runInContext|runInNewContext|runInThisContext)\s*\(/ },
     { id: 'A2', name: '函式序列化', on: 'bare', test: /\b(fun[A-Z]\w*|fn[A-Z]?\w*|cb[A-Z]?\w*|callback\w*|handler\w*)\.toString\(\)|\bString\(\s*(fun[A-Z]\w*|fn[A-Z]\w*)\s*\)/ },
@@ -234,6 +273,7 @@ let rules = [
     { id: 'C2', name: '自寫套件已有之功能', own: false, on: 'code', test: /\bwmic(\.exe)?\b|\btaskkill(\.exe)?\b|\bchild\w*\.kill\(|\b(chromium|firefox|webkit|puppeteer)\.launch\(/ },
     { id: 'D1', name: '服務對外界線', own: false, on: 'code', testRaw: /^\s*\/\/\s*(host|address)\s*:\s*['"]/, test: /\b(host|address|hostname|bind)\s*[:=]\s*['"](0\.0\.0\.0|::)['"]|\.listen\([^)]*['"]0\.0\.0\.0['"]|\borigin\s*:\s*\[?\s*['"`]\*['"`]|\bcors\w*\s*[:=]\s*\[\s*['"`]\*['"`]|Access-Control-Allow-Origin['"]?\s*[,:]\s*['"]\*|\bcors\s*:\s*true\b/i },
 ]
+rules.push({ id: 'F1', name: '檔案函數之回傳值未使用', hit: f1Hit })
 let ruleE1 = { id: 'E1', name: '關閉套件預設功能', own: false, on: 'code', need: /['"]w-(maplibregl|leaflet)-vue/, test: /\bshow:\s*false\b/, near: /\bpanel[A-Z]\w*\s*:\s*\{[^}]*$/ }
 if (showInfo) {
     rules.push(ruleE1)
@@ -305,6 +345,9 @@ for (let rel of files) {
                         note = ` (${why})`
                     }
                 }
+            }
+            else if (r.hit) {
+                isHit = r.hit(views, i)
             }
             else {
                 let text = r.on === 'bare' ? v.bare : v.code

@@ -17,13 +17,13 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 |---|---|
 | 以腳本判定 mocha 是否通過;用 `--grep`、`--timeout`、`--dry-run`、`--reporter json`;有離開碼 0 而無摘要 | [mocha-cli-quirks.md](references/mocha-cli-quirks.md) |
 | 跑另一個套件之複本、沙箱、發布包解開目錄之測試;以下游測試預跑改後之套件 | [sandbox-run.md](references/sandbox-run.md) |
-| 被測物會起外部程式或送外部請求(AI CLI、付費 API、寄信);證明不外連、不開安裝版瀏覽器;改寫內建模組注入故障 | [external-cli-requests.md](references/external-cli-requests.md) |
+| 被測物會起外部程式或送外部請求(AI CLI、付費 API、寄信),或預設讀寫家目錄;證明不外連、不開安裝版瀏覽器;改寫內建模組注入故障 | [external-cli-requests.md](references/external-cli-requests.md) |
 | 測試時下載執行檔、瀏覽器或資料;頁面載入 CDN;以真瀏覽器測函式庫 | [external-fetch-in-tests.md](references/external-fetch-in-tests.md) |
 | 造合成資料;核對統計量;門檻、並列;只用當下以前之資料 | [synthetic-data.md](references/synthetic-data.md) |
-| 無效選項、Proxy 等敵意輸入;主鍵;刪除或清空類函數之保護 | [hostile-input-options-identity.md](references/hostile-input-options-identity.md) |
+| 無效選項、Proxy 等敵意輸入;主鍵;刪除、清空、殺行程類函數之保護 | [hostile-input-options-identity.md](references/hostile-input-options-identity.md) |
 | 輪詢、重試、節流、防抖、逾時、關閉類函數;`sleep` 後斷言;假時鐘;偶發紅、負載試驗 | [timer-tests.md](references/timer-tests.md) |
-| 鎖、互斥檔、占用、他行程競爭、強制終止後還原 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
-| 變異驗證與存活者;未處理之拒絕;驗收委派撰寫之測試 | [mutation.md](references/mutation.md) |
+| 鎖、互斥檔、占用、他行程競爭、強制終止後還原、判定子行程已結束 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
+| 變異驗證與存活者(含以 `getOptReader` 讀選項者);未處理之拒絕;驗收委派撰寫之測試 | [mutation.md](references/mutation.md) |
 | 取修前版作先紅後綠或對拍 | [pre-red-baseline.md](references/pre-red-baseline.md) |
 | 掃描原始碼之守門測試;去識別檢查 | [source-scan-tests.md](references/source-scan-tests.md) |
 | 取今日或現在、時區換算、多時區 | [timezone-now.md](references/timezone-now.md) |
@@ -40,7 +40,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 8. 斷言「已通過某道檢查」用下一道之固定訊息或副作用,不用「離開碼不是 N」「不含某訊息」.改訊息字樣前,先 Grep 舊字樣於本套件**與下游套件**之測試:負向斷言會假綠.
 9. 事件序列不逐位釘住協定未保證之先後(改集合斷言或有因果之偏序);互發請求以「訂閱已確認」為閘門;「沒有收到」以同一通道之哨兵為屏障,不用 `sleep`.請求與回覆另計重複回覆並斷言為 0(用戶端收第一份即刪待處理項,第二份被默默吞掉);「已退訂」須分辨登記已移除與只是被 `readyState` 檢查擋下(覆寫 `readyState`、對 `send` 計次);無效輸入另驗登記表未增加.
 10. 「不發生」類斷言附對照:同一輸入走不受攔截之路徑時該事確會發生.
-11. `assert` 換成 `assert/strict` 後,負向斷言(`notEqual`、`notDeepEqual`)會**變弱**而照樣全綠:`notEqual(x, null)` 不再擋 `undefined`.逐一改為明確斷言.另 `-0` 與 `0` 改判不等:依可觀察之輸出決定,不為通過而改產品.
+11. **新測試一律用 `assert/strict`**:寬鬆之 `assert.deepEqual` 完全不比期望陣列內之 `null` 元素(`deepEqual([5], [null])` 通過,巢狀亦同;Node 26 實測).既有測試以 Grep 找期望值含 `null` 之 `assert.deepEqual(`,改為 `deepStrictEqual`.但既有之 `assert` 換成 `assert/strict` 後,負向斷言(`notEqual`、`notDeepEqual`)會**變弱**而照樣全綠:`notEqual(x, null)` 不再擋 `undefined`.逐一改為明確斷言.另 `-0` 與 `0` 改判不等:依可觀察之輸出決定,不為通過而改產品.
 
 ## 2. 語意斷言為主,pixel baseline 為補強層(雙向約束)
 
@@ -92,9 +92,9 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 一律以該複本之根為工作目錄,沙箱自建 `node_modules`(不建目錄連結),並掛解析守門:否則向上讀到上層專案之設定與相依,測試照過而無訊息.見 [sandbox-run.md](references/sandbox-run.md).
 
-### 5.2 會起外部程式或送外部請求之測試(外部 CLI、付費 API)
+### 5.2 會起外部程式、送外部請求(外部 CLI、付費 API)或動到家目錄之測試
 
-守門寫在測試內:PATH 移除真實 CLI 並驗證、`fetch` 換替身.修前版與變異可能退回預設執行檔或官方端點而真的計費.見 [external-cli-requests.md](references/external-cli-requests.md) §1.
+守門寫在測試內:PATH 移除真實 CLI 並驗證、`fetch` 換替身.修前版與變異可能退回預設執行檔或官方端點而真的計費.被測物未給路徑或埠即用家目錄、預設服務者,每個測試檔之第一個匯入先把家目錄之環境變數指到自建空夾,`./tmp/` 之探測腳本亦同:只靠逐案傳隔離參數,寫錯一次就動到真實資料.見 [external-cli-requests.md](references/external-cli-requests.md) §1.
 
 ### 5.3 測試時取得外部執行檔、資料或 CDN 函式庫
 
@@ -116,7 +116,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 ### 6.3 敵意輸入、選配選項與身分欄位之測試
 
-刪除、清空類函數之保護案(磁碟根、`.`、`..`)一律以只記錄之 fs 替身跑,替身涵蓋全部寫入類方法.其餘見 [hostile-input-options-identity.md](references/hostile-input-options-identity.md).
+刪除、清空、殺行程類函數之保護案(磁碟根、`.`、`..`、無效 PID)一律以只記錄之替身跑,替身涵蓋全部寫入類或殺行程類方法.其餘見 [hostile-input-options-identity.md](references/hostile-input-options-identity.md).
 
 ## 7. 完成前勾選
 
@@ -147,9 +147,12 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 固定種子或注入亂數源,斷言不變量(在邊界內、回傳值為紀錄中最佳).抓到一案時盤點同目錄內同形之假設.
 
+- 固定種子前先列出該流程全部隨機來源,並斷言同種子兩次之抽樣序列相同.lodash(`sample`、`sampleSize`、`shuffle`)與 jStat 於載入時就取走 `Math.random`,事後覆寫無效而測試照綠:改用該套件之接縫(如 `jStat.setRandom`),或於子行程以 `--import` 先換掉再載入被測碼.
+- 以亂數合成資料而斷言統計量或門檻者,交付前換數十個種子各跑一次,門檻取在其分布之外.
+
 ### 9.2 鎖、互斥檔、單例資源之測試
 
-除逾時與殘留清除外,須有[另一方持有後釋放,等候者成功]之案;競態以事件閘門重現,不以加壓;同一案內並行者用 `Promise.allSettled`.見 [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md).
+除逾時與殘留清除外,須有[另一方持有後釋放,等候者成功]之案;競態以事件閘門重現,不以加壓;改了鎖之協定者,另跑多行程隨機中止之探測;同一案內並行者用 `Promise.allSettled`.見 [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md).
 
 ### 9.3 交付前之重跑與另一種配置
 
