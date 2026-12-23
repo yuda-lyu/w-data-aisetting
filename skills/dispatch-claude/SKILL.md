@@ -17,9 +17,9 @@ description: 委派任務給 Claude Code CLI(claude -p):經 w-dispatch-ai 之 di
 
 ## 必要預設值
 
-使用者、全域設定或專案設定已有派工規範者（模型、強度）照規範。沒有規範時用 `claude-fable-5-2` 加 `--effort max`，並在回報提醒這是額度消耗最大的組合。
+使用者、全域設定或專案設定已有派工規範者（模型、強度）照規範。沒有規範時用 `claude-fable-5-2` 加 `effort: 'max'`，並在回報提醒這是額度消耗最大的組合。
 
-- 強度只能經 `extraArgs` 傳（`low`、`medium`、`high`、`xhigh`、`max`）；不傳時 `-p` 曾測得只用 `medium`。
+- 強度以 `effort` 給（`low`、`medium`、`high`、`xhigh`、`max`）；不給時 `-p` 曾測得只用 `medium`。`effort` 與 `readOnly` 須 `w-dispatch-ai` 1.0.172 以上，較舊者會默默忽略（唯讀失效），版本不足先請使用者更新技能根。
 - 模型寫完整名稱（如 `claude-opus-5-6`、`claude-sonnet-5-6`），不用 `opus` 等別名。
 - 指定的模型不能用時回報，不自行換模型。使用者同意替代時才加 `--fallback-model <完整模型名>`。
 
@@ -44,7 +44,8 @@ try {
     const wda = createRequire(import.meta.url)(path.join(skillsRoot, 'node_modules', 'w-dispatch-ai'));
     result = await wda.dispatchClaude(fs.readFileSync(out('prompt.md'), 'utf8'), {
         model: 'claude-fable-5-2',
-        extraArgs: ['--effort', 'max'],            //權限旗標依〈權限〉之表一併放入
+        effort: 'max',
+        extraArgs: [],                             //權限旗標依〈權限〉之表放入；唯讀任務改給 readOnly: true
         // skipPermissions: false,                 //預設 true；要收斂權限時才給 false
         cwd: '<被派對象工作目錄之絕對路徑>',
         timeoutMs: 14_400_000,
@@ -82,20 +83,20 @@ d=./tmp/<案名>; end=$(( $(date +%s) + 6900 )); while [ ! -f "$d/result.json" ]
 
 先問這個任務少了哪項能力就做不出來，那是下限。收斂只收範圍（目錄、工具、指令樣式），不低於下限；不想放權就把目標複製或 `git worktree` 到獨立目錄，在裡面給完整權限，事後審 diff。
 
-| 任務 | 給法（旗標放 `extraArgs`；末列以外都加 `skipPermissions: false`） |
+| 任務 | 給法（旗標是 `extraArgs` 的內容；末列以外都加 `skipPermissions: false`） |
 |---|---|
 | 純生成、翻譯（素材全在提示詞） | `'--tools', ''` |
-| 讀碼回答、唯讀審查（結果走 stdout） | `'--tools', 'Read,Glob,Grep', '--strict-mcp-config'`；目標在 `cwd` 外加 `--add-dir` |
+| 讀碼回答、唯讀審查（結果走 stdout） | 選項 `readOnly: true`；目標在 `cwd` 外以 `extraArgs` 加 `--add-dir` |
 | 審計、複審、調查（要落檔報告） | `'--allowedTools', 'Read,Glob,Grep,Write,Bash(git *)'`；產出目錄以 `--add-dir` 開放 |
 | 寫測試、重現問題 | `'--allowedTools', 'Read,Glob,Grep,Edit,Write,Bash'` |
 | 修改、實作 | 預設的 `skipPermissions: true`；工作區與提示詞都可信才用 |
 
-- 唯讀用上表的 `--tools` 白名單，不用 `--disallowedTools` 列黑名單（Windows 上模型會改用 PowerShell 工具寫檔）。
+- 唯讀用 `readOnly: true`（只開放讀檔三工具並排除 MCP 工具），不用 `--disallowedTools` 列黑名單（Windows 上模型會改用 PowerShell 工具寫檔）。
 - 權限一律明寫在旗標，不靠本機使用者設定的 `permissions.allow`；探測時加 `--setting-sources project` 排除它。
-- 內建條目（`claude:sonnet`、`claude:opus-5.6`、`claude:haiku-5.5` 等）自帶唯讀白名單與 `--effort high`，直接拿去派要落檔的任務會交白卷。覆寫 `extraArgs` 是整組取代，唯讀白名單與強度都要重寫。
+- 內建條目（`claude:sonnet`、`claude:opus-5.6`、`claude:haiku-5.5` 等）自帶 `readOnly: true` 與 `effort: 'high'`，直接拿去派要落檔的任務會交白卷；要落檔就明給 `readOnly: false`，再依上表給旗標。`extraArgs` 不可再帶 `--effort`，`readOnly: true` 時也不可帶 `--tools`、`--allowedTools` 等工具範圍旗標，否則以 `params` 失敗。
 - 走工作流函數（`dispatchAiWkf`）要落檔時加 `promptPrefix: ''`：預設會在提示詞前加禁止寫檔的句子，症狀與權限不足相同，改權限修不好。
 
-**能力探測**：長任務或新的權限組合，先以相同權限選項跑一次最小任務（前景、`timeoutMs: 100_000`、`--effort low`）：讀某檔第 1 行原文輸出，在產出目錄建 `probe-out.txt`，最後回一行 `READ=<第1行> WRITE=<DONE 或 FAILED>`；再確認檔案真的在。失敗時修權限，不改提示詞重試。
+**能力探測**：長任務或新的權限組合，先以相同權限選項跑一次最小任務（前景、`timeoutMs: 100_000`、`effort: 'low'`）：讀某檔第 1 行原文輸出，在產出目錄建 `probe-out.txt`，最後回一行 `READ=<第1行> WRITE=<DONE 或 FAILED>`；再確認檔案真的在。失敗時修權限，不改提示詞重試。
 
 ## 派什麼、怎麼驗收
 
@@ -114,7 +115,7 @@ d=./tmp/<案名>; end=$(( $(date +%s) + 6900 )); while [ ! -f "$d/result.json" ]
 ```javascript
 const key = String(wda.readEnvFile('./.env').ANTHROPIC_KEYS || '').split(',').map((s) => s.trim()).filter(Boolean)[0];
 if (!key) throw new Error('本專案 .env 未提供 ANTHROPIC_KEYS');
-result = await wda.dispatchClaude(prompt, { key, model, extraArgs: [/* 權限、強度 */ '--output-format', 'stream-json', '--verbose'], cwd, timeoutMs: 14_400_000 });
+result = await wda.dispatchClaude(prompt, { key, model, effort, extraArgs: [/* 權限 */ '--output-format', 'stream-json', '--verbose'], cwd, timeoutMs: 14_400_000 });
 ```
 
 - 一律用 `key` 選項。在 Claude Code 工作階段內只以 `env` 傳 `ANTHROPIC_API_KEY`，子程序會沿用父工作階段的登入，仍走訂閱而呼叫照樣成功。
@@ -139,8 +140,8 @@ result = await wda.dispatchClaude(prompt, { key, model, extraArgs: [/* 權限、
 
 ## 轉接器契約
 
-- 固定旗標順序：`-p`、`--dangerously-skip-permissions`（`skipPermissions` 為 `true` 時）、`--model`、`extraArgs`。自用選項有 `exe`、`model`、`key`、`skipPermissions`、`extraArgs`、`crossCheck`、`fetch`；`timeoutMs`、`cwd`、`env`、`validate`、`maxRetries`、`onStdout` 等四家相同。
-- 影響安全或計費的選項（`exe`、`cwd`、`env`、`model`、`key`、`skipPermissions`）給了無效值，回 `errorType: 'params'`、不啟動；要用預設就不給該欄。`skipPermissions` 只收布林，`env` 的值只收字串（要移除某變數給 `undefined`，不給 `null`）。
+- 固定旗標順序：`-p`、`--dangerously-skip-permissions`（`skipPermissions` 為 `true` 時）、`--model`、`readOnly` 與 `effort` 之旗標、`extraArgs`。自用選項有 `exe`、`model`、`key`、`skipPermissions`、`readOnly`、`effort`、`extraArgs`、`crossCheck`、`fetch`；`timeoutMs`、`cwd`、`env`、`validate`、`maxRetries`、`onStdout` 等四家相同。
+- 影響安全或計費的選項（`exe`、`cwd`、`env`、`model`、`key`、`skipPermissions`、`readOnly`、`effort`、`extraArgs`）給了無效值，回 `errorType: 'params'`、不啟動；要用預設就不給該欄。`skipPermissions`、`readOnly` 只收布林，`extraArgs` 只收字串陣列，`env` 的值只收字串（要移除某變數給 `undefined`，不給 `null`）。
 - `timeoutMs`、`maxRetries` 等給了無效值不報錯，直接用預設（5 分鐘、0 次）。`validate: 'json'` 只能配 `--output-format json`，不能配 `stream-json`。
 - 結果為 `{ ok, stdout, stderr, code, error, errorType, durationMs, pid, attempts }`。失敗時 `error` 帶輸出尾段，不以全等比對，看 `errorType` 與 `errorDetail.exitCode`。逾時為 `errorType: 'timeout'`；訂閱額度用盡為 `errorType: 'quota'`（`w-dispatch-ai` 1.0.168 起），算得出重置時刻時另帶 `limitUntil`，此時產物可能只做了一半，不要拿來驗收，等重置後重派；權限不足不會有 `errorType`。
 - `dispatchAiFallback(prompt, opt)` 只收兩個引數，選項誤放第三引數會被靜默忽略，派工以 5 分鐘逾時執行。`resolveProviders` 的回傳要檢查 `missing`（條目名打錯）與 `skipped`（缺金鑰）。
