@@ -32,12 +32,12 @@ description: "管理本機 Claude Code 之多個訂閱帳號(w-manage-ai):列出
 
 ## 1. 套件與版本
 
-- 程式在自有套件 `w-manage-ai`,裝於技能根(`~/.claude/skills`),不在專案內安裝.須 **1.0.21 以上**;查法:`node -p "require(require('os').homedir() + '/.claude/skills/node_modules/w-manage-ai/package.json').version"`.找不到或較舊,請使用者於該台執行 `sync.bat`.
+- 程式在自有套件 `w-manage-ai`,裝於技能根(`~/.claude/skills`),不在專案內安裝.須 **1.0.24 以上**;查法:`node -p "require(require('os').homedir() + '/.claude/skills/node_modules/w-manage-ai/package.json').version"`.找不到或較舊,請使用者於該台執行 `sync.bat`.
 - 命令列只認已載明之參數,其餘(含 `--help`)視為參數錯誤;完整參數見套件 README〈命令列〉.
 
 ## 2. 前置:本機須已登入至少 2 個帳號
 
-先跑 `claudeList.mjs`.可用帳號(使用中者,或憑證完整、登入未過期且未標 `[可能過期]` 之槽位)不足 2 個時,切換與輪換都不動作(離開碼 4,說明寫明槽位數與可用數),請使用者補登:
+先跑 `claudeList.mjs`.可用帳號(使用中者,或憑證完整、登入未過期且未標 `[可能過期]` 之槽位)不足 2 個時,切換與輪換都不動作(離開碼 4,說明寫明槽位數與可用數;前一次切換未完成者例外,`claudeSwitch.mjs` 照常執行),請使用者補登:
 
 - 使用中帳號尚未存成槽位:`node <M>/claudeCapture.mjs`(不需重登).
 - 加入另一個帳號:`node <M>/claudeLogin.mjs <該帳號 email>`,於開出之瀏覽器登入;不影響使用中之帳號.
@@ -46,7 +46,7 @@ description: "管理本機 Claude Code 之多個訂閱帳號(w-manage-ai):列出
 
 ## 3. 列出帳號與額度
 
-`--quota` 為唯讀查詢,不耗額度.非使用中帳號之 access token 過期時額度顯示未知,屬正常(切過去後由 Claude Code 自行刷新),不是帳號失效.標 `[可能過期]` 者見 §4.
+`--quota` 為唯讀查詢,不耗額度.非使用中帳號之 access token 過期時額度顯示未知,屬正常(切過去後由 Claude Code 自行刷新),不是帳號失效.標 `[可能過期]` 者見 §4.標 `[讀不到 <檔名>]` 者:該帳號使用中即執行 `claudeCapture.mjs` 重建,否則請使用者以 `claudeLogin.mjs` 重登.
 
 ## 4. 切換到指定帳號
 
@@ -58,6 +58,19 @@ description: "管理本機 Claude Code 之多個訂閱帳號(w-manage-ai):列出
 
 - 手動切換前先執行 `claudeCapture.mjs`.
 - 套件偵測到外部切換時把該槽位標為 `[可能過期]`,`claudeSwitch` 拒切、`claudeRotate` 略過.處置:請使用者以 `claudeLogin.mjs` 重登該帳號,或於它使用中時 `claudeCapture.mjs`.切走又切回(A→B→A)偵測不到.
+
+**切換失敗(離開碼 1)時,依訊息內之代碼處置**,不反覆重試,不自行刪改槽位根目錄之檔:
+
+| 代碼或情形 | 處置 |
+|---|---|
+| `SWITCH_INCOMPLETE`、`LOCK_LOST` | 對同一目標再切換一次 |
+| 切換途中行程被強制結束 | 等約 1 分鐘後對同一目標再切換一次;立即重試會得 `lock busy` |
+| `SWITCH_UNVERIFIED`、`verify failed` | 先以 `claudeList.mjs` 看使用中帳號,前者通常已換好 |
+| `SWITCH_MARKER_UNREADABLE` | 照套件 README〈切換失敗與重試〉該列之順序做,第一步是請使用者重新登入;次序錯會存進錯的槽位 |
+| 其他(兩份檔皆未動或已還原) | 依訊息排除原因後再切換 |
+
+- 成功或失敗後列出之「注意: …」當次就處置並告知使用者,重試時不一定再出現.其中所指之備份檔(槽位根之 `_backup/`)含憑證原文,只報路徑,不讀不印.
+- 監看或輪換回報 `switch-incomplete`(日誌為「輪換暫停」):前一次切換未完成,它不查額度也不切換,須先手動切換一次.
 
 與 w-dispatch-ai 之訂閱額度閘門並用時,其額度帳於換帳號後最長 30 分鐘才作廢;要立即生效呼叫其 `forgetQuota(store, 'claude')`.
 
@@ -77,7 +90,7 @@ node <M>/claudeRotate.mjs --status
 - 換到已確認未達門檻之帳號即結束;全部帳號都達門檻時留在原帳號,續等至有帳號重置.
 - 提前停止用 `--stop`,不要殺行程:殺在切換中途會使憑證與帳號資訊不一致.
 
-離開碼(`claudeRotate`):0 完成(含未達門檻、已有監看者);1 查不到額度、`--stop` 逾時或執行失敗;2 參數錯誤;3 使用中帳號已達門檻而無可用帳號;4 可用帳號不足 2 個.
+離開碼(`claudeRotate`):0 完成(含未達門檻、已有監看者);1 查不到額度、前一次切換未完成、`--stop` 逾時或執行失敗;2 參數錯誤;3 使用中帳號已達門檻而無可用帳號;4 可用帳號不足 2 個.
 
 ## 6. 開機自動監看(常駐;使用者於各機自決)
 
