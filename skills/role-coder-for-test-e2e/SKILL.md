@@ -42,8 +42,8 @@ description: "凡接觸 e2e 測試檔（檔名含 `e2e-`）——寫、改、審
 | 截圖不穩、偶發失敗、負載高才紅、提示訊息或 hover 殘留、`fullPage` 版面翻動 | `capture-stability.md` |
 | 改固定等待、`networkidle`、轉址途中讀取、過場遮罩、虛擬捲動 | `waits-and-sync.md` |
 | 點擊逾時、座標點擊、輸入漏字、鍵盤焦點、`elementFromPoint` 判可點範圍 | `selector-pitfalls.md` |
-| 觸控、`hasTouch`、捲動後 hover、拖曳選字、原生捲軸、拖曳捲軸 | `touch-and-scroll.md` |
-| 頻率限制、client IP、console 斷言、`dist/`、注入語系、新分頁、地圖、圖片瀏覽器、彈窗分頁 | `scenario-playbook.md` |
+| 觸控、多指、`hasTouch`、捲動後 hover、拖曳（選字、捲軸、少最後一步）、原生捲軸 | `touch-and-scroll.md` |
+| 頻率限制、client IP、快取、WebSocket、console 斷言、`dist/`、注入語系、新分頁、地圖、圖片瀏覽器、彈窗分頁 | `scenario-playbook.md` |
 | 收信驗證 | `mail-roundtrip-verification.md` |
 | 跑 mocha、長跑、全量執行、多開臨時實例 | `full-run-and-instances.md` |
 | 多系統派工、審子代理之圖、外部 AI 複審 | `dispatch-and-review-workflow.md` |
@@ -264,7 +264,7 @@ description: "凡接觸 e2e 測試檔（檔名含 `e2e-`）——寫、改、審
 
 ### 8.4 確定性渲染
 
-啟動旗標由套件 `chromiumLaunchArgs` 供給，不各自手寫。英文語系才出現之零散字形差異，先查旗標。
+啟動旗標由套件 `chromiumLaunchArgs` 供給，不手寫。
 
 ### 8.5 全頁截圖或視窗截圖
 

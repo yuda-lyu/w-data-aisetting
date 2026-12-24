@@ -12,13 +12,14 @@ SKILL.md §10 第 4 點之細則,亦為 skill[role-coder-for-validate] Step 2 �
 
 ## 2. 取原位元組
 
-Windows 之 `core.autocrlf=true` 下,`git archive`、`git show`、checkout、`git apply` 之換行轉換各不相同,皆可能不等於工作樹之原位元組(逐字比對假失敗;以 `$` 錨定之逐行處理因行尾 `\r` 落空).取得後一律以雜湊或逐檔比對回驗,不憑指令推定.
+Windows 之 `core.autocrlf=true` 下,`git archive`、`git show`、checkout、`git apply` 之換行轉換各不相同,皆可能不等於工作樹之原位元組(逐字比對假失敗;逐行比對之工具把整檔當成改動行;以 `$` 錨定之逐行處理因行尾 `\r` 落空).取得後一律以雜湊或逐檔比對回驗,不憑指令推定.
 
 1. **工作樹現況**:`git ls-files -z | tar --null -T - -cf - | tar -xf - -C <目的>`(未追蹤者另複製;不含 `node_modules`、`tmp`).
 2. **HEAD 之內容**:`git -c core.autocrlf=false archive HEAD`(得 blob 之位元組,多為 LF).
 3. **工作樹減本輪差異**:對複本以 `patch -R --binary` 反向套用本輪差異,回驗去 CR 後與 `git show HEAD:<檔>` 相同.
 4. **不以 `git apply -R` 再 `git apply` 往返**:它會改掉整檔換行而 `git diff` 看不出;須往返者先以法 1 快照,事後自快照逐位覆回.
 5. 複本位於另一個 git 倉庫之內(如 `./tmp/`)時,`git apply` 把落在目前目錄外之路徑靜默略過而離開碼 0:加 `--directory=<自倉庫根起之相對路徑>`,並以 `-v` 之 Applied 行數核對.
+6. **取基準之指令會排隊(測試鎖、佇列)時,不可下了指令就改碼**:輪到它時碼已改到一半,得到的不是基準.一律對改前快照所建之鏡像根跑,或確認它已跑完才動手.
 
 ## 3. 接續輪而未留快照
 
@@ -30,7 +31,7 @@ Windows 之 `core.autocrlf=true` 下,`git archive`、`git show`、checkout、`gi
 
 1. 同一套件之複本置於自己之 `./tmp/` 下,只複製 `src`、`test`、`sgud`、`package.json`,裸名匯入會向上解析到自己之 `node_modules`,不建連結.他套件之複本須自建 `node_modules`([sandbox-run.md](sandbox-run.md)).**本輪改了相依版本者不適用此法**:複本共用已升級之 `node_modules`,修前碼跑在新版相依上,不是真的修前;以檔名列舉判存在之檔不建替身.
 2. 新增之具名匯出以 `import * as X` 取用,整檔新增之模組於案內 `await import(…)`;具名匯入使整檔載入失敗,不算修前紅.
-3. **紅案數少於預期時先查掛鉤**:`before`／`beforeEach` 內呼叫新 API 者於舊碼拋錯,mocha 略過該 `describe` 其餘案.鏡像內之掛鉤改為容忍新 API 缺席.
+3. **紅案數少於預期時先查掛鉤**:`before`／`beforeEach` 內呼叫新 API 者於舊碼拋錯,mocha 略過該 `describe` 其餘案.鏡像內之掛鉤改為容忍新 API 缺席.「某事不再發生」之案於修前碼仍綠者,先查觀察點看不看得到該事(以連線次數判定有無再連線,不以「已登錄清單」判定).
 4. **分列報告**:紅(斷言失敗)、載入失敗、行為保持而綠、逾時、崩潰、鏡像所致之假紅.最後一類為依 README、設定檔、`dist` 等根層檔或 `<根>/node_modules/…` 明指路徑之案,以同法建之修後鏡像亦紅者即是.一個 `it` 內以迴圈或連續斷言驗多格者,修前紅只證明第一個失敗之格有鑑別力,其後各格沒有執行:逐格列出新舊兩版之結果,或拆成各自一案.
 5. 會載入即失敗或崩潰之測試檔逐檔分別跑,否則整批中止.修前版與手寫變異之 mocha 一律加 `--exit`(現行碼之全套不加,以免遮住漏清之資源):失敗案沒走到收尾,伺服器或計時器撐住行程,結果印完而不退出,占住測試鎖.結束後依命令列確認無殘留行程.
 6. **以鏡像根為工作目錄起 runner**:`npm --prefix <鏡像> exec` 不改工作目錄(只有 `test` 之類 script 會),測試內以相對路徑匯入之子行程也依工作目錄解析,兩者都會跑到原工作樹而全綠.修前紅為 0 時先查這一項.

@@ -46,7 +46,7 @@ description: "使用者或客戶明確要求下列任一項時，疊加在 role-
 - `<html data-theme>` 取 `light`、`dark`、`system`，預設 `system`；選擇存 `localStorage` 之 `theme`；切換放在 Tweaks 面板。
 - 所有顏色走 CSS custom properties，JS 端不維護色碼。`system` 時由 `@media (prefers-color-scheme: dark)` 決定，作業系統切換時即時跟隨。
 - `<head>` 內以同步腳本先讀 `localStorage` 設好 `data-theme`，避免開頁閃一下亮色。
-- 圖表（canvas）不讀 CSS 變數，切換後重讀 token 重畫（prototype 之 `references/app-screens.md` §6.4）。
+- 圖表（canvas）不讀 CSS 變數，切換後重讀 token 重畫（skill[role-designer-for-web-prototype] 之 `references/app-screens.md` §6.4）。
 - 每個變體在亮、暗兩面都截圖看過。
 
 ## 無障礙合規 ※

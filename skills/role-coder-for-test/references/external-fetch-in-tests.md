@@ -9,6 +9,8 @@ SKILL.md §5.3 之細則.`mocha --parallel` 之 worker 是各自獨立之行程:
 5. **測試不連 CDN**:以 w-package-tools-e2e 之 `createCdnLocal` 把外部網址導到本地副本,未列入清單者拋錯;不為此把前端依賴加回 `dependencies`.使用要點:
    - 本機回送位址須放行;使用端自己之路由用 `route.fallback()`,不用 `route.continue()`(會繞過攔截而直達真實來源,只有斷網才現形,驗收須含斷網情境).
    - 違規以「有無」斷言,不斷言筆數.
+   - 頁面之 WebSocket 不經 `route`,也不發 `request` 事件,只有頁面之 `websocket` 事件;`route.fetch()` 由測試端(Node)直接取回,頁面之 `request` 事件只見原網址.證明不外連時兩者另行監看.
+   - 掛了 `route` 即沒有 HTTP 快取,與快取有關之案見 [stand-ins.md](stand-ins.md) 第 1 點.
    - 自測「載入失敗處置」時對 `fetch()` 以錯誤狀態回應會被記為違規,該段不掛違規斷言.
 6. **驗收**:清空該快取後以 `npm test` 跑一次全套並只下載一次,另單檔執行一次.全機共用之快取(如 Playwright 使用者層級)不可清,改以環境變數指到暫存空夾(`PLAYWRIGHT_BROWSERS_PATH`).斷網情境:頁面端用 `--host-resolver-rules=MAP * ~NOTFOUND`,Node 端包覆 `fetch`(內建 `fetch` 不遵守代理環境變數).
 7. **「不得下載」之保險**須兩個變數皆設為不可連之位址(`http://127.0.0.1:9`):`PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST` 與 `PLAYWRIGHT_DOWNLOAD_HOST`;只設後者會被前者蓋過.

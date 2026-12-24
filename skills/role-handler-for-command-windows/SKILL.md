@@ -10,12 +10,12 @@ description: "Windows 上殺行程、查行程命令列或父行程,刪除或複
 | 情境 | 節 |
 |---|---|
 | 寫 `.bat`;用 PowerShell | §1 |
-| 路徑、`/` 開頭之引數、`TZ`、`cmd /c`、`tar` 在 Git Bash 與原生程式之間傳遞 | §2.3 |
-| 判斷換行 CRLF／LF;`git apply` 或整檔重寫之後 | §2.5 |
+| 路徑、`/` 開頭之引數、`node -e`／`-p` 之行內程式碼、`TZ`、`cmd /c`、`tar` 在 Git Bash 與原生程式之間傳遞 | §2.3 |
+| 判斷換行 CRLF／LF;`sed -i`、`git apply` 或整檔重寫之後 | §2.5 |
 | 寫檔要防寫到一半;`rename` 得 `EPERM` | §2.6 |
 | 建乾淨資料夾驗證安裝 | §2.7 |
 | 取 PID、查命令列與父行程、結束行程樹 | §3 |
-| 刪除、結束行程、重啟之後;刪除被開著之檔;鎖檔 | §4 |
+| 刪除、結束行程、重啟之後;刪除被開著之檔;檔名怪異而刪不掉之檔;鎖檔 | §4 |
 | 以 node 起 Chromium;清殘留瀏覽器;測試中要使系統 Chrome 找不到 | §5 |
 | 刪大資料夾;目錄連結;robocopy 部署;離開碼 | §6 |
 | 背景腳本再起子行程;`spawn UNKNOWN`;環境變數讀不到;背景計算變慢 | §7 |
@@ -48,6 +48,7 @@ description: "Windows 上殺行程、查行程命令列或父行程,刪除或複
 
 - `/c/…` 只在 Git Bash 內有效.寫進 `.mjs` 或行內程式碼者用 `C:/…`,否則 node 會當成 `C:\c\…`.
 - **`/` 開頭之引數與環境變數值會被改寫成 `C:/Program Files/Git/…`,常常沒有錯誤**:`mocha --grep "/login/"` 得 0 案而離開碼 0.對策:指令前加 `MSYS_NO_PATHCONV=1`,或改寫引數.
+- **引數中間之路徑也會被改寫,同樣沒有錯誤**:`node -p 's.split("/")'` 收到 `s.split("C:/Program Files/Git/")`(雙引號字串以 `/` 開頭者多會被改寫,單引號 `'/'` 則不變);把數個引數合成一個字串傳入時,`test/a.mjs --cwd C:/work/x` 成為 `test\a.mjs --cwd C;C:\Program Files\Git\work\x`,測試沒跑到而看不出來.對策同上,或把行內程式碼寫成 `.mjs` 檔.
 - `cmd /c "…"` 不會執行指令:輸入已關閉時只印橫幅並回 0,未關閉時停住等輸入.寫 `cmd //c "…"`.
 - **`TZ=America/New_York node …` 傳不到 node**(值含 `/` 之 `TZ` 都會不見,`export` 與 `MSYS_NO_PATHCONV=1` 也無效),程式仍以本機時區執行.改由 node 起子行程並給 `env: { ...process.env, TZ: '…' }`,再於子行程內斷言 `getTimezoneOffset()`.
 - Git Bash 之 `tar`:`-f C:/…` 會被當成遠端主機(`Cannot connect to C:`),加 `--force-local` 或用 `/c/…`;`-C` 之路徑不可含反斜線(`Cannot open`).node 之 `path.join` 產出反斜線,交給 `tar` 前先換成 `/`;同一支腳本從 PowerShell 起則因用到系統之 `tar` 而正常.
@@ -58,7 +59,9 @@ description: "Windows 上殺行程、查行程命令列或父行程,刪除或複
 
 ### 2.5 判斷換行
 
-不用 `grep` 找 CR:Git Bash 之 `grep` 會先去掉行尾之 CR,CRLF 檔得 0.改用 `git ls-files --eol -- <檔>`(未追蹤者加 `--others`),或 `tr -cd '\r' < <檔> | wc -c`,或在 node 內 `includes('\r\n')`.
+不用 `grep` 找 CR:Git Bash 之 `grep` 會先去掉行尾之 CR,CRLF 檔得 0(加 `-U` 才看得到).改用 `git ls-files --eol -- <檔>`(未追蹤者加 `--others`),或 `tr -cd '\r' < <檔> | wc -c`,或在 node 內 `includes('\r\n')`.
+
+**Git Bash 之 `sed -i` 會把 CRLF 檔整檔改成 LF,沒有訊息,樣式一處都沒命中時亦然**;`awk` 重印同此.改 CRLF 檔用 Edit;要用 `sed` 時加 `-b`(保留 CR,但樣式之 `$` 前面多一個 CR,`c$` 不會命中).
 
 `core.autocrlf=true` 下,`git apply` 會把 LF 檔寫成 CRLF,Write 重寫 CRLF 檔或在 CRLF 庫新增檔則得 LF,`git diff` 看不出整檔換行變動.做完這些動作後以 `git ls-files --eol`(未追蹤者加 `--others`)比對 `w/` 欄,不符者轉回;能用 Edit 就不整檔重寫.
 
@@ -95,9 +98,11 @@ cscript //nologo <技能目錄>/scripts/proc-cmdline.vbs node.exe 1234 | node -p
 
 - **結束行程**:確認 PID 消失、埠已釋放.以埠找 PID 只找得到正在監聽者,卡住之舊實例會漏掉.
 - **停掉背景工作後要重起同一工作**:先依命令列(§3)確認上一次之子行程全部結束.日誌停了或鎖可回收都不算,留下之子行程會與新的寫同一檔、搶同一埠.
-- **重啟服務**:確認監聽該埠之 PID 就是這次起的行程.健康檢查分不出新舊;新實例常因埠被占而已退出,回應的是舊的.
+- **重啟服務**:確認監聽該埠之 PID 就是這次起的行程.健康檢查分不出新舊;新實例常因埠被占而已退出,回應的是舊的.同一埠可同時有兩個監聽者(綁 `0.0.0.0` 與綁 `127.0.0.1` 者並存,連 `127.0.0.1` 得後者),兩個 PID 都要查.
 - **刪除**:確認路徑真的不存在.刪除目標由變數組成時寫 `"${VAR:?}"`.
-- **刪除被別的程式開著之檔**:`unlinkSync` 得 `EBUSY`,`rmSync` 得 `EPERM`,兩者與 `EACCES` 都當成占用而有上限地重試.用 `wsemi` 之 `fsDeleteFileSafe`、`fsDeleteFolderSafe`(已含重試,不存在視為成功).自寫重試而用 `rmSync` 者明給 `maxRetries: 0, retryDelay: 0`,否則它自己還會等一次.
+- **檔名為空白、`NUL`、`con` 或以點、空白結尾之檔**:node 會照樣建立而不報錯,`cmd` 之 `del` 刪不掉(使用端回報檔案總管亦然).以 Git Bash 之 `rm -f -- "<檔名>"`,或 node 之 `fs.unlinkSync('\\\\?\\<絕對路徑>')` 刪除.拿這類檔名試寫檔之腳本,第一步先 `process.chdir()` 到專用之暫存夾,否則檔案落在專案根目錄.
+- **曾作子行程工作目錄之夾**:子行程未完全結束前,`fs.rmSync` 立即得 `EPERM`,`fsDeleteFolderSafe` 之預設重試(共約 0.3 秒)也常不夠.測試收尾用 `fs.rmSync(夾, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })`,或給 `fsDeleteFolderSafe` 之 `retries`(8 次共約 1.8 秒).
+- **刪除被別的程式開著之檔**:`unlinkSync` 得 `EBUSY`,`rmSync` 得 `EPERM`,兩者與 `EACCES` 都當成占用而有上限地重試.用 `wsemi` 之 `fsDeleteFileSafe`、`fsDeleteFolderSafe`(已含重試,不存在視為成功).自寫重試而用 `rmSync` 者明給 `maxRetries: 0, retryDelay: 0`,否則它自己還會等一次.**刪不掉時不可退而清空內容**:Chromium 使用中之設定檔夾有多個檔案刪除與改名得 `EBUSY`,開檔截斷卻會成功(實測),會弄壞使用中之資料.
 - **記憶體對映之檔**(如 LMDB 之 `.mdb`):刪掉後,仍在跑之舊行程會繼續用舊資料而不報錯.先停行程再刪.
 - **鎖檔**:別的行程正在刪同名檔時,`link`、`unlink` 可能得 `EPERM` 或 `EBUSY`,與 `EEXIST` 一樣當成他人占用而重試,要有次數與期限.其餘設計見 skill[role-coder-for-validate] Step 6〈標記與鎖〉.
 

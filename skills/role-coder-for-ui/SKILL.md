@@ -62,7 +62,7 @@ description: "任何動到前端畫面、元件、互動之任務都先用,即�
 13. **依 HTML 原型實作**:以原型之 `getComputedStyle` 與實際尺寸為準,不抄 CSS 文字,逐類元素以腳本比對兩頁(同瀏覽器、同寬度;腳本先拿原型比原型,須 0 項不同).原型中寫了卻沒生效之宣告,定稿以畫面為準,不自行改回;疑為筆誤先問使用者.
 14. **放進有縮放過場之容器**:框內有自行量寬之元件時,等開啟完成才掛載.完成狀態優先取元件庫之回報(`w-component-vue` 之 WDialog 根節點 `state` 屬性為 `opened`);用 `transitionend` 須比對 `event.target` 並備逾時.
 15. **以元件庫之元件取代自寫元件**:外觀相同不代表行為相同.改前改後以同一支腳本比對四項,差異逐項列出;原設計刻意之行為(停留延遲、只限滑鼠)先問使用者要保留哪一種.
-    - 鍵盤:逐一 Tab 之停點、焦點外框、Enter 與空白鍵.時序:顯示延遲、淡入淡出.
+    - 鍵盤:逐一 Tab 之停點、焦點外框、Enter 與空白鍵;換掉底層繪圖庫者亦同,並先點一下畫面再按鍵(帶 `tabindex="-1"` 之 canvas 也會在點擊時取得焦點).時序:顯示延遲、淡入淡出.
     - 觸控:點選後、換頁後、捲動經過時提示是否殘留(模擬之限制見 skill[role-coder-for-test-e2e] 之 `references/touch-and-scroll.md`).
     - 文字選取:框內文字以真滑鼠拖曳與雙擊,斷言 `getSelection().toString()`.
     - 斷定「不會顯示」「選不到」之前,同一支腳本先跑一個應會顯示、應選得到之對照.
@@ -75,7 +75,7 @@ description: "任何動到前端畫面、元件、互動之任務都先用,即�
     - 瀏覽器把文字、svg、底色各自取整到整數 px,差值隨頁面位置跳 1px:以 `margin` 或 `padding` 下移 0、0.25、0.5、0.75px 各量一次,平均差 0.5px 內、每次 ±1px 內即可.微調以 `transform` 給,不用 `top`、`margin`.
     - Playwright 之 `deviceScaleFactor` 放大截圖,取整仍同 1 倍;使用者螢幕有縮放時,另以啟動參數 `--force-device-scale-factor` 加 context `viewport: null` 量.
 20. **藏住溢出內容之外殼用 `overflow: clip`**(加 `display: flow-root`),不用 `hidden`:`hidden` 仍會被聚焦、`scrollIntoView`、錨點捲動而使內容錯位.要退回 `hidden` 給舊瀏覽器時以 `CSS.supports` 擇一,不在 Vue 2 之 `:style` 字串重複寫同一屬性(只取後者).驗收:各種捲動後外殼之 `scrollTop`、`scrollLeft` 皆為 0.
-21. **容器新增會形成堆疊層之樣式**(`isolation`、`transform`、`filter`、`contain`、`will-change`、`position` 加 `z-index`):於其內放一個對話框與一個下拉實看.放在格內之 `position: fixed` 對話框,其 `z-index` 出不了該格,會被後面之鄰格蓋住;`transform`、`filter`、`contain` 另使它改以該容器定位.
+21. **容器新增會形成堆疊層之樣式**(`isolation`、`opacity` 小於 1、`transform`、`translate`／`scale`／`rotate`、`filter`、`backdrop-filter`、`perspective`、`clip-path`、`mask`、`will-change`、`contain: layout` 或 `paint`、`content-visibility: auto`、`mix-blend-mode`、`position` 加 `z-index`、flex 或 grid 子元素之 `z-index`;Chromium 159 之 `container-type` 不會):於其內放一個對話框與一個下拉實看.放在格內之 `position: fixed` 對話框,其 `z-index` 出不了該格,會被後面之鄰格蓋住;`transform`、`translate`／`scale`／`rotate`、`filter`、`backdrop-filter`、`perspective`、`contain`、`content-visibility: auto`、`will-change: transform` 另使它改以該容器定位.
 
 ## 5. 可編輯之清單或表單收到資料更新
 

@@ -15,7 +15,7 @@
 
 ## 2. 確定性渲染旗標
 
-- 旗標由套件 `chromiumLaunchArgs` 統一供給，不各自手寫；另加者經 `launchBrowser` 之 `args`，並在映射表寫依據。GPU 光柵化與次像素抗鋸齒不固定時，差異通常只出現在拉丁字，所以常只有英文語系中招。
+- 旗標由套件 `chromiumLaunchArgs` 統一供給，不各自手寫；另加者經 `launchBrowser` 之 `args`，並在映射表寫依據。GPU 光柵化與次像素抗鋸齒不固定時，差異通常只出現在拉丁字，所以常只有英文語系中招；英文語系才出現之零散字形差異，先查旗標。
 - `--font-render-hinting=none` 不能代替 `--disable-font-subpixel-positioning`。旗標有沒有生效用 CDP `SystemInfo.getInfo` 之 `featureStatus` 確認，不用猜。
 - 共用設定若關了動畫（`reducedMotion: 'reduce'`、注入 `animation: none`），不可拿它判斷動畫在不在動；另開 `reducedMotion: 'no-preference'` 且不注入樣式之 context。
 

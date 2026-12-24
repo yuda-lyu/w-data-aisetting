@@ -22,7 +22,7 @@ description: "使用者說「重新設計」「重做」「redesign」「要有�
 | 一律 | skill[role-coder-for-ui](欄位型別 §3、排版與小元件 §4 仍適用) |
 | 儀表板、後台、清單、設定等工作畫面 | skill[role-designer-for-web-prototype] 之 `references/app-screens.md`(KPI、圖表、表格、零值與三態、手機) |
 | 判定要不要做無障礙 | 同技能〈受眾分級〉:只有甲級、以及乙級經要求時做;不明就問使用者 |
-| 評審截圖 | 同技能 `references/critique.md` |
+| 評審截圖 | skill[role-designer-for-web-prototype] 之 `references/critique.md` |
 
 該技能之預設禁令與既有系統之設計語言衝突時(如既有之深色玻璃主題),以既有系統為準.
 

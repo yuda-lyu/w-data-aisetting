@@ -15,14 +15,15 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 | 情境 | 參考檔 |
 |---|---|
-| 以腳本判定 mocha 是否通過;用 `--grep`、`--timeout`、`--dry-run`、`--reporter json`;有離開碼 0 而無摘要 | [mocha-cli-quirks.md](references/mocha-cli-quirks.md) |
-| 跑另一個套件之複本、沙箱、發布包解開目錄之測試;以下游測試預跑改後之套件 | [sandbox-run.md](references/sandbox-run.md) |
+| 以腳本判定 mocha 是否通過;用 `--grep`、`--timeout`、`--dry-run`、`--reporter json`;有離開碼 0 而無摘要;一批紅案原因不明 | [mocha-cli-quirks.md](references/mocha-cli-quirks.md) |
+| 跑另一個套件之複本、沙箱、發布包解開目錄之測試;把測試拆成數份同時跑;以下游測試預跑改後之套件 | [sandbox-run.md](references/sandbox-run.md) |
 | 被測物會起外部程式或送外部請求(AI CLI、付費 API、寄信),或預設讀寫家目錄;證明不外連、不開安裝版瀏覽器;改寫內建模組注入故障 | [external-cli-requests.md](references/external-cli-requests.md) |
 | 測試時下載執行檔、瀏覽器或資料;頁面載入 CDN;以真瀏覽器測函式庫 | [external-fetch-in-tests.md](references/external-fetch-in-tests.md) |
 | 造合成資料;核對統計量;門檻、並列;只用當下以前之資料 | [synthetic-data.md](references/synthetic-data.md) |
-| 無效選項、Proxy 等敵意輸入;主鍵;刪除、清空、殺行程類函數之保護 | [hostile-input-options-identity.md](references/hostile-input-options-identity.md) |
-| 輪詢、重試、節流、防抖、逾時、關閉類函數;`sleep` 後斷言;假時鐘;偶發紅、負載試驗 | [timer-tests.md](references/timer-tests.md) |
-| 鎖、互斥檔、占用、他行程競爭、強制終止後還原、判定子行程已結束 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
+| 寫替身、`route` 攔截、假伺服器、假客戶端、假模型;以 Node 模擬瀏覽器;造斷線、傳到一半中止、連線被拒 | [stand-ins.md](references/stand-ins.md) |
+| 無效選項、Proxy、異常檔名等敵意輸入;斷言輸出不含某內容;主鍵;刪除、清空、殺行程類函數之保護 | [hostile-input-options-identity.md](references/hostile-input-options-identity.md) |
+| 輪詢、重試、節流、防抖、逾時、關閉類函數;`sleep` 後斷言;依整機負載決定等待;訂閱、退訂、互發請求;假時鐘、時鐘撥回;偶發紅、負載試驗 | [timer-tests.md](references/timer-tests.md) |
+| 亂數種子;鎖、互斥檔、占用、先讀後寫、他行程競爭、強制終止後還原、判定子行程已結束;收尾刪不掉暫存夾 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
 | 變異驗證與存活者(含以 `getOptReader` 讀選項者);未處理之拒絕;驗收委派撰寫之測試 | [mutation.md](references/mutation.md) |
 | 取修前版作先紅後綠或對拍 | [pre-red-baseline.md](references/pre-red-baseline.md) |
 | 掃描原始碼之守門測試;去識別檢查 | [source-scan-tests.md](references/source-scan-tests.md) |
@@ -35,10 +36,10 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 3. 能驗端到端不變式(外部應用實際查到之結果)就驗它,不只驗中間資料.
 4. 實作把 N 種狀態併成 M 種訊息時,依 skill[role-coder-for-spec] §3 處置,不改測試將就.
 5. 走到產品缺陷之步驟:依 skill[role-coder-for-spec] §3 記入〈已知落差〉,該步拋帶已知缺陷標記之錯誤使 runner 標 pending;不用旗標放行,也不把壞畫面凍結成 baseline.
-6. 同一規則集中為單一包裝、套到 N 個呼叫點時,N 個呼叫點各有接線案(或逐點改回舊寫法確認轉紅),接縫至少一案不用替身.同一觸發有兩條綁定加去重者(`pointerenter`／`mouseenter`),逐條以合成事件釘住並計次.「`after` 已還原」由未登記該鉤子之後續 `describe` 量測,並斷言前提已發生.兩處重複之常數合併後,變異改植於各使用處.
+6. 同一規則集中為單一包裝、套到 N 個呼叫點時,N 個呼叫點各有接線案(或逐點改回舊寫法確認轉紅),接縫至少一案不用替身;寫替身時列出它比真實環境少了什麼,少掉者各有一案走真的.同一觸發有兩條綁定加去重者(`pointerenter`／`mouseenter`),逐條以合成事件釘住並計次.「`after` 已還原」由未登記該鉤子之後續 `describe` 量測,並斷言前提已發生.兩處重複之常數合併後,變異改植於各使用處.
 7. 被驗之物為截止版、過濾後之子集等導出視圖時,oracle 取「以同一份源頭另行建構之同一物」,含界線案與下游讀到之總數.
 8. 斷言「已通過某道檢查」用下一道之固定訊息或副作用,不用「離開碼不是 N」「不含某訊息」.改訊息字樣前,先 Grep 舊字樣於本套件**與下游套件**之測試:負向斷言會假綠.
-9. 事件序列不逐位釘住協定未保證之先後(改集合斷言或有因果之偏序);互發請求以「訂閱已確認」為閘門;「沒有收到」以同一通道之哨兵為屏障,不用 `sleep`.請求與回覆另計重複回覆並斷言為 0(用戶端收第一份即刪待處理項,第二份被默默吞掉);「已退訂」須分辨登記已移除與只是被 `readyState` 檢查擋下(覆寫 `readyState`、對 `send` 計次);無效輸入另驗登記表未增加.
+9. 事件序列不逐位釘住協定未保證之先後;「沒有收到」以同一通道之哨兵為屏障,不用 `sleep`.訂閱、退訂、請求與回覆之配對見 [timer-tests.md](references/timer-tests.md) §1.
 10. 「不發生」類斷言附對照:同一輸入走不受攔截之路徑時該事確會發生.
 11. **新測試一律用 `assert/strict`**:寬鬆之 `assert.deepEqual` 完全不比期望陣列內之 `null` 元素(`deepEqual([5], [null])` 通過,巢狀亦同;Node 26 實測).既有測試以 Grep 找期望值含 `null` 之 `assert.deepEqual(`,改為 `deepStrictEqual`.但既有之 `assert` 換成 `assert/strict` 後,負向斷言(`notEqual`、`notDeepEqual`)會**變弱**而照樣全綠:`notEqual(x, null)` 不再擋 `undefined`.逐一改為明確斷言.另 `-0` 與 `0` 改判不等:依可觀察之輸出決定,不為通過而改產品.
 
@@ -145,10 +146,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 ### 9.1 斷言不得依賴隨機搜尋之產出數、輪數或次序
 
-固定種子或注入亂數源,斷言不變量(在邊界內、回傳值為紀錄中最佳).抓到一案時盤點同目錄內同形之假設.
-
-- 固定種子前先列出該流程全部隨機來源,並斷言同種子兩次之抽樣序列相同.lodash(`sample`、`sampleSize`、`shuffle`)與 jStat 於載入時就取走 `Math.random`,事後覆寫無效而測試照綠:改用該套件之接縫(如 `jStat.setRandom`),或於子行程以 `--import` 先換掉再載入被測碼.
-- 以亂數合成資料而斷言統計量或門檻者,交付前換數十個種子各跑一次,門檻取在其分布之外.
+固定種子或注入亂數源,斷言不變量(在邊界內、回傳值為紀錄中最佳).抓到一案時盤點同目錄內同形之假設.事後覆寫 `Math.random` 對部分套件無效而測試照綠,見 `randomness-locks-concurrency.md`〈亂數〉.
 
 ### 9.2 鎖、互斥檔、單例資源之測試
 

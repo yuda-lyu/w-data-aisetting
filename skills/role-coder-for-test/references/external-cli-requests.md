@@ -13,14 +13,14 @@
 7. 以真實外部 CLI 實測後,依命令列核對本次起過之整棵行程皆已結束(skill[role-handler-for-command-windows] §3),寫入回報.
 8. 會導覽頁面之真瀏覽器案跑修前版或變異時,啟動選項加死代理(`proxy: { server: 'http://127.0.0.1:9' }`),使未接好之版本快速失敗而不連外網.
 9. 為取夾具而跑付費或會外送資料之程式時,只用其離線子命令(`--version`、`--help`),並依第 1 點守門.
-10. **被測物未給路徑或埠即用家目錄、預設服務者**,每個測試檔之第一個匯入先把 `HOME`、`USERPROFILE`、`APPDATA`、`LOCALAPPDATA`(及 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 等)指到自建空夾,並有一案斷言 `os.homedir()` 不等於 `os.userInfo().homedir`.只靠逐案傳隔離參數,引數位置寫錯一次就動到真實資料.`./tmp/` 之探測、對拍腳本先匯入同一守門,並以暫存夾為工作目錄.測試另會起受管瀏覽器或 `npm` 者,先定住其快取位置(skill[role-handler-for-command-windows] §5).
+10. **被測物未給路徑或埠即用家目錄、預設服務者**,每個測試檔之第一個匯入先把 `HOME`、`USERPROFILE`、`APPDATA`、`LOCALAPPDATA`(及 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 等)指到自建空夾,並有一案斷言 `os.homedir()` 不等於 `os.userInfo().homedir`.只靠逐案傳隔離參數,引數位置寫錯一次就動到真實資料.家目錄之隔離擋不住 PATH 上之真實 CLI(未給執行檔時仍會執行它而全綠):同一匯入內一併依第 1 點處理 PATH.`./tmp/` 之探測、對拍腳本先匯入同一守門,並以暫存夾為工作目錄.測試另會起受管瀏覽器或 `npm` 者,先定住其快取位置(skill[role-handler-for-command-windows] §5).
 
 ## 2. 證明預設全套不開有頭或安裝版瀏覽器、不外連(SKILL.md §5.4)
 
 讀碼與全綠都證不了:產品可能吞掉啟動錯誤.以預載攔截器取得執行期紀錄:
 
 1. `NODE_OPTIONS=--import=<攔截器之 file URL>`,違規即**拒絕並記錄**.直接起 runner,或經 `npm test` 時改用 `npm_config_node_options`:否則外層 npm 自己之連線會混入紀錄.易漏之攔截點:`child_process.fork`(不經已包之 `spawn`);連線須包 `net.Socket.prototype.connect`(只包 `net.connect` 攔不到 `tls.connect`);查名須同時包 `dns` 與 `dns.promises`;`exec`／`execFile` 之 `util.promisify.custom`.包完呼叫 `module.syncBuiltinESMExports()`,具名匯入才生效.
-2. 除同步拋錯外,另以 `setImmediate` 拋未捕捉例外使當前案失敗;不用 `process.nextTick`(於 Playwright 啟動路徑內不觸發 `uncaughtException`,案例照樣通過).
+2. 除同步拋錯外,另以 `setImmediate` 拋未捕捉例外使當前案失敗(被測物常把查名、連線之錯誤轉成失敗結果,只拋錯時案例照樣綠);不用 `process.nextTick`(於 Playwright 啟動路徑內不觸發 `uncaughtException`,案例照樣通過).
 3. 先以正例自驗攔得到:不存在路徑之 `chrome`／`msedge`、`.invalid` 主機.
 4. 瀏覽器自身之連線 node 端看不到:放行之 headless shell 另加 `--host-resolver-rules` 與 `--log-net-log`,或以 `--proxy-server` 指向本機記錄代理,各附正向對照.
 5. 使系統瀏覽器找不到之作法(`PROGRAMFILES` 須與 `ProgramW6432` 一併改)見 skill[role-handler-for-command-windows] §5.

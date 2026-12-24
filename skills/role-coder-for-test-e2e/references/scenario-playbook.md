@@ -12,6 +12,11 @@
 - **伺服器注入語系之初始畫面**：要打後端供應之建置產物，不是 dev server；網址不帶 `?lang=`。注入會改寫入口檔，要保留不變之模板（或可重複還原之佔位符），打包順序為 build → 產模板 → 打包。至少涵蓋「連線中」（`page.route` 攔截而不回應；用 abort 會變斷線畫面）與登入或主畫面。
 - **畫面含版本雜湊、產製日期**：正規化或比對端覆蓋，不因它變動而重產。
 
+## HTTP 快取與 WebSocket
+
+- **快取類流程（失敗後重試、更新後重取）不掛 `route`**：頁面或情境掛了任一個 `route` 就停用 HTTP 快取，全部移除（`unroute`）後才恢復。驗法見 skill[role-coder-for-test] 之 `references/stand-ins.md` §1。
+- **頁面之 WebSocket 與測試端之 `route.fetch()`** 都不出現在 `route`、`request` 之監看內：WebSocket 另掛頁面之 `websocket` 事件。證明「不外連」之作法見 skill[role-coder-for-test] 之 `references/external-fetch-in-tests.md` 第 5 點。
+
 ## 瀏覽器 console 之斷言
 
 - 以 `msg.args()[i].jsonValue()` 之內容判定。`msg.text()` 對物件之寫法隨 Playwright 版本改變；字串引數在 `text()` 與 `args()` 都會出現一次，合併比對時注意重複。

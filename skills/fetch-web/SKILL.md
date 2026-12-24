@@ -35,7 +35,7 @@ node ~/.claude/skills/fetch-web/scripts/fetch_web.mjs "<url>" ./tmp/result.json 
 | `playwright-error` 且 `message` 為 `unsupported environment: …`、版本不符或登入守門拒絕 | 啟動前之安全檢查所擋,重試無效;依訊息清除該環境變數或重裝套件 |
 | `camofox-not-found` | 技能根安裝不全,請使用者執行 `sync.bat` |
 | 任一列帶 `launchCode`(1.0.103 起),或 `camofox-error` 且 `message` 為 `tab creation failed: …`(其後不是 `page.goto`) | 本機之瀏覽器起不來,與網址無關:改用其他方法或回報環境問題,不判該站抓不到 |
-| `internal-address` | 轉址後之位址在內網而擋下,不重試.常見成因:本機 DNS 或 hosts 把該網域指到本機、公用網路之登入頁,故不代表網址無效;確認就是要抓之內網頁面者,以結果之 `finalUrl || url` 再抓一次 |
+| `internal-address` | 轉址後之位址(1.0.103 起含主機名之 DNS)在內網而擋下,不重試.常見成因:本機 DNS 或 hosts 把該網域指到本機、公用網路之登入頁,故不代表網址無效;確認就是要抓之內網頁面者,以結果之 `finalUrl || url` 再抓一次;轉址服務之參數直接帶內網位址者,兩欄都不是它,位址見 `message` |
 | 各階都是 `captcha`、`verify`、`http-error` | 該站擋自動抓取;使用者在場且同意時才以 `--allow-headed` 重試,否則換來源 |
 
 付費牆只取得免費段落,`status` 仍可能是 `success`:引用前確認 `content` 是全文.需登入之頁面抓不到.
@@ -44,3 +44,4 @@ node ~/.claude/skills/fetch-web/scripts/fetch_web.mjs "<url>" ./tmp/result.json 
 
 - `w-fetch-web` 裝於技能根,須 **1.0.94 以上**(更舊者會直接開出有頭視窗,或由 Camofox 把當機回報送往第三方).查法:`node -p "require(require('os').homedir() + '/.claude/skills/node_modules/w-fetch-web/package.json').version"`.找不到或較舊,請使用者執行 `sync.bat`,不要裝進專案.
 - 自己寫程式呼叫:`import wfw from 'w-fetch-web'`(只能 default import),`await wfw.fetchWeb(url, { allowHeaded: false })`,不 reject.**套件之 `allowHeaded` 預設為 `true`**,無人值守時須給布林 `false`(字串 `'false'` 視為未給).
+- 要帶標頭(如 API 金鑰)以程式給 `opt.headers`(1.0.103 起,更舊者不報錯而直接略過;本技能之指令列沒有此參數):只有 curl 階會帶,且只送往與起點同來源之各跳;任一名稱或值不合(如 `Host`、非 ASCII 之值)即整個選項視為未給,也不報錯.
