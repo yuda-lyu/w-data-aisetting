@@ -14,7 +14,6 @@
 | `hy4-flash-free` | high（none、high） | 1M／64K | 文字、圖 | 不保留、不訓練 |
 | `mimo-v2.6-flash-free` | 無 | 200K／32K | 文字、圖、音、影 | 不保留、不訓練 |
 | `muse-ember-1.1-free` | high（minimal～max） | 1M／270K | 文字、圖、影、PDF | 不訓練；保留 30 天。限部分地區，有每日次數上限 |
-| `subq-savant-1.4-free` | high（low、high、max） | 4M／4M（只測到約 1M） | 文字、圖、PDF | 不訓練；保留且可能人工審查。有每日次數上限 |
 | `nemotron-3.5-super-vl-free` | high（none～xhigh，沒有 max） | 1M／128K | 文字、圖 | 官方載明僅供試用、「do not submit personal or confidential data」；會記錄並用於改進 |
 | `nemotron-3.5-lightning-free` | 無 | 256K／256K | 文字 | 同上 |
 | `big-pickle` | 無 | 200K（輸入 160K）／32K | 文字 | 可能用於改進模型 |
@@ -37,7 +36,6 @@
 |---|---|---|---|---|
 | `deepseek-v4.1-flash` | high（low、high、max） | 1M／384K | $100 | 不保留、不訓練（零保留協議逐月續約，所載期限 2026-12-31，之後先重查官方 Go 頁） |
 | `glm-5.3-flash` | high（low、high、max） | 1M／128K | $60 | 不保留 |
-| `subq-savant-1.4-free` | high（low、high、max） | 4M／4M | 限時不計 | 不訓練；保留且可能人工審查 |
 | `beam-contributor` | high（low～max） | 1M／128K | 限時不計 | 以請求內容訓練；保留 30 天 |
 | `iceman-contributor-free` | 無 | 1M／128K（實際輸入上限約 23 萬） | 限時不計 | 以請求內容訓練 |
 
