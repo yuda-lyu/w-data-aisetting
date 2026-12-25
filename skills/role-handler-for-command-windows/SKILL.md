@@ -75,7 +75,7 @@ description: "Windows 上殺行程、查行程命令列或父行程,刪除或複
 
 ### 2.7 乾淨資料夾之 `package.json` 用寫檔建立
 
-`npm --prefix <夾> init -y` 改到的是目前資料夾之 `package.json`,不是 `<夾>`.先以 Write 寫 `<夾>/package.json`(`{ "name": "…", "version": "0.0.1", "private": true }`),再 `npm --prefix <夾> i <套件或 tgz 之絕對路徑>`.`npm exec -- node …` 會去安裝名為 `node` 之套件,驗證時直接 `node <夾>/x.mjs`.
+`npm --prefix <夾> init -y` 改到的是目前資料夾之 `package.json`,不是 `<夾>`.先以 Write 寫 `<夾>/package.json`(`{ "name": "…", "version": "0.0.1", "private": true }`),再 `npm --prefix <夾> i <套件或 tgz 之絕對路徑>`;`--prefix` 只讀該夾之 `.npmrc`,專案以根目錄 `.npmrc` 指定倉庫者須另加 `--registry=<倉庫位址>`,裝後核對版本.`npm exec -- node …` 會去安裝名為 `node` 之套件,驗證時直接 `node <夾>/x.mjs`.
 
 ## 3. 查行程與結束行程
 

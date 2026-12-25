@@ -71,7 +71,7 @@
 ### 5.1 使用
 
 - 自有套件帶入之第三方套件一律免宣告,可直接 import(如 `wsemi` 帶入之 `lodash-es`,`dayjs`);不要提醒[未安裝直接依賴].只由非自有套件帶入者才要宣告.
-- 只發布在私有倉庫 `http://100.120.70.67:4873/`(須在 Tailscale 網內);npmjs 上停在 2026-10-25 前後之舊版.查不到新版或 `ETARGET` 時,先看 `npm config get registry`;專案用根目錄 `.npmrc` 之 `registry=` 切換,公開 repo 改設本機 `npm config set registry`;`package.json` 與套件名不必改,第三方套件由該倉庫轉抓.
+- 只發布在私有倉庫 `http://100.120.70.67:4873/`(須在 Tailscale 網內);npmjs 上停在 2026-10-25 前後之舊版.查不到新版或 `ETARGET` 時,先看 `npm config get registry`;專案用根目錄 `.npmrc` 之 `registry=` 切換(`npm --prefix <夾>` 只讀該夾之 `.npmrc`,須另加 `--registry=<私有倉庫>`,否則得 npmjs 之舊版而不報錯),公開 repo 改設本機 `npm config set registry`;`package.json` 與套件名不必改,第三方套件由該倉庫轉抓.
 - 依賴有問題時由該自有套件改版解決,不在專案端補裝或繞道.
 - 發布是使用者之工作:不要發布,也不要把[待發布][`dist` 未更新]列為待辦;要用 `dist` 測試就自行編譯.
 
