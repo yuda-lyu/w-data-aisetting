@@ -126,7 +126,11 @@ result = await wda.dispatchClaude(prompt, { key, model, effort, extraArgs: [/* �
 
 ### 失敗判讀：以 API 回應為準，不查餘額
 
-沒有查剩餘額度的端點；使用者裁示以 API 回應為判斷基準。帶金鑰的失敗結果另有 `failureKind`：
+沒有查剩餘額度的端點；使用者裁示以 API 回應為判斷基準。
+
+Max、Ultra、Team 方案每月贈送 API 額度，須先在 claude.ai 的 Billing 設定連結一個 Console 組織才會入帳；先於自購額度扣抵，每個計費週期重置，不累積。以 `key` 執行的 `claude -p` 算在內，由 GitHub Action、IDE 擴充、桌面版起的不算。剩餘金額只顯示在 Console 的 Billing 頁；要自己估算，派工加 `--output-format json`，從已知餘額扣掉各次的 `total_cost_usd`（整個工作階段的累計，續接時先減去前次的值）。
+
+帶金鑰的失敗結果另有 `failureKind`：
 
 | `failureKind` | 意義與處置 |
 |---|---|
