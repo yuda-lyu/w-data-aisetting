@@ -50,7 +50,7 @@
 
 ### 2.2 語言與工具
 
-- 腳本寫 `.mjs`,其次 `.py`;優先用專案已安裝之套件.
+- 腳本寫 `.mjs`,其次 `.py`;優先用專案已安裝之套件.Windows 之 Python 以 `py -3` 執行(專案有虛擬環境者用其 `python.exe`):`python`,`python3` 可能只是 Microsoft Store 之導向程式,不執行腳本而離開碼為 49,不一定有訊息.
 - 避免 PowerShell;不得已要用時先徵詢使用者(Windows 內建為 5.1,不是 7).查行程命令列與父行程不需要它,用 role-handler-for-command-windows 所附腳本.
 - 含中文之 `.bat` 用 Big5(cp950);不要把既有之 Big5 檔重存成 UTF-8.
 
