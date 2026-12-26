@@ -187,7 +187,7 @@ MSYS_NO_PATHCONV=1 wevtutil qe Application /q:"*[System[Provider[@Name='SideBySi
 依序查,不先加工作者數:
 
 1. 該程式自己之節流或暫停紀錄.是資源閘門造成者,不調高上限,不動別人的行程.
-2. 各邏輯處理器之負載:`MSYS_NO_PATHCONV=1 typeperf "\Processor(*)\% Processor Time" -sc 3`.一組滿載、另一組閒置,是無視窗之行程被排到節能核心;解法為對該行程(每個子行程各自)以 `SetProcessInformation` 關閉 `ProcessPowerThrottling`(類別 4,`ControlMask` 1,`StateMask` 0),會影響前景操作,是否採用由專案決定.
+2. 各邏輯處理器之負載:`MSYS_NO_PATHCONV=1 typeperf "\Processor(*)\% Processor Time" -sc 3`.一組滿載、另一組閒置,是無視窗之行程(背景 node、無頭瀏覽器)被排到節能核心,可能時有時無;此時整機讀數可能只有約 50%,不代表還能加並行數.先減少並行數:工作者或測試路數多於節能核心數時只會互相拖慢(實例:20 個邏輯處理器、4 個為節能核心之機器,e2e 由 4 路減為 2 路後不再逾時;把優先權由低於一般調回一般則沒有改善).仍不夠快才對該行程(每個子行程各自)以 `SetProcessInformation` 關閉 `ProcessPowerThrottling`(類別 4,`ControlMask` 1,`StateMask` 0),會影響前景操作,是否採用由專案決定.
 3. 整機都滿載者,查是哪些行程(§3).
 
 估時:試跑須與長跑同工作者數、同執行方式(背景、無視窗);不以暫停期間之速率外推完成時刻.
