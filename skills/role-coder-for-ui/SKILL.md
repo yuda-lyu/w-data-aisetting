@@ -25,6 +25,7 @@ description: "任何動到前端畫面、元件、互動之任務都先用,即�
 | 可編輯之清單或表單,資料會因推播、輪詢、store 更新而重建 | §5 |
 | 使用者說動畫或過場不見了 | §6 |
 | 定時重取資料;資料停在舊時刻 | §7 |
+| 圖台、底圖、套圖、第三方圖磚或開放資料之呈現與來源標示;地圖截圖放進報告或手冊 | [references/map-attribution.md](references/map-attribution.md) |
 
 另加技能:重新設計或對美感不滿用 skill[role-designer-for-web-redesign];Vue 送出流程、`@event`、`promiseUnlock` 用 skill[role-coder-for-vue-ui];e2e 與標準圖用 skill[role-coder-for-test-e2e].
 
@@ -109,4 +110,5 @@ description: "任何動到前端畫面、元件、互動之任務都先用,即�
 - [ ] 窄寬度與寬版都看過:沒有多一列、截字、拆詞、溢出
 - [ ] 讀取中、空、失敗、hover、選取、停用各狀態都看過;每個互動符號都有對應行為
 - [ ] 展示欄位已逐欄自掃
+- [ ] 有圖台者:各圖層之來源與可否收合已依 `references/map-attribution.md` 逐一對過,最窄圖台已出圖
 - [ ] 自寫之檢查腳本已用改前或故意弄壞之版本跑過,確認判得出不合格
