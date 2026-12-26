@@ -63,7 +63,7 @@ update-pks 步驟 6 之安裝腳本處置在 `references/install-scripts.md`,沒
 | 工具 | 用途 | 測試 |
 |---|---|---|
 | `check-skills.mjs` | 技能與設定稿之自檢:命名、引用、連結、節號、說明長度、全域設定大小與情境表、中立用語、不可見字元 | `test-check-skills.mjs` |
-| `verify-move.mjs` | 「只搬移」之機械驗證(精簡輪不適用,見 R2 例外) | `test-verify-move.mjs` |
+| `verify-move.mjs` | 「只搬移」之機械驗證(精簡輪不適用,見 R2 例外);`--strict` 供一檔拆成數檔:另驗次數、段落、行尾,並分出索引改指(`REPOINT`) | `test-verify-move.mjs` |
 | `count-core.mjs` | 三個大型編碼技能之核心與參考檔字數 | `test-count-core.mjs` |
 | `install-settings.mjs` | 由 `settings_global.json` 產生各台之設定 | `test-install-settings.mjs` |
 | `set-officecli.mjs` | 由 `sync.bat` 執行:關閉該台 officecli 之自動升版並核對版本 | `test-set-officecli.mjs` |

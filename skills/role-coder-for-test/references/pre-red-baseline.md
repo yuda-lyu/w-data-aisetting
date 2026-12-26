@@ -41,6 +41,7 @@ Windows 之 `core.autocrlf=true` 下,`git archive`、`git show`、checkout、`gi
 1. 可能退回預設而起真實外部呼叫者,在 [external-cli-requests.md](external-cli-requests.md) §1 之守門下跑.
 2. 同步無窮迴圈:mocha 之逾時無效,該案改以子行程執行並給逾時(大於最慢之合法輸入).
 3. 耗盡記憶體或無限遞迴:逐案以子行程跑並記離開碼;或不列入修前紅,改以變異證明.
+4. 跑可能跳出視窗之版本(尤其修前版)前,先起可見視窗看門狗.
 
 ## 7. 並發類案之確定性修前紅
 

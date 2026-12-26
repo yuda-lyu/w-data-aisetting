@@ -1,6 +1,6 @@
 ---
 name: role-coder-for-vue-ui
-description: "撰寫、修改或審查 Vue 2(w-component-vue 系)UI 時使用:呼叫後端之非同步送出流程與 loading、送出鈕與 Enter 之防連發、promiseUnlock 按鈕、template 之 @event handler、確認框與訊息框等單例對話框、按鈕自訂底色、slot 依選取狀態換元素、以宿主給之 id 作響應式物件之鍵."
+description: "撰寫、修改或審查 Vue 2(w-component-vue 系)UI 時使用:呼叫後端之非同步送出流程與 loading、送出鈕與 Enter 之防連發、promiseUnlock 按鈕、template 之 @event handler、確認框與訊息框等單例對話框、按鈕自訂底色、slot 依選取狀態換元素、以宿主給之 id 作響應式物件之鍵、監看物件屬性而延後更新."
 ---
 
 # Vue UI 程式規範
@@ -88,3 +88,11 @@ Vue 2 編譯器不認得 `async` 開頭之行內函數:`@click="async (msg) => {
 ## 5. 以宿主給之 id 作響應式物件之鍵:加前綴
 
 鍵寫成 `'f:' + id`.未加前綴時 id 為 `constructor`、`toString` 會讀到原型成員而被當成已有資料,`__proto__`、`__ob__`、`_isVue` 會破壞 Vue 2 之響應式.`v-for` 之 `:key` 亦同:Vue 2 以一般物件作 key 表,id 為 `constructor`、`toString` 時報假的 `Duplicate keys`,整批更換清單時可能拋錯(後者由讀 Vue 2.7 原始碼推得,未實跑).測試以這些 id 各跑一次.
+
+## 6. 監看物件屬性、延後更新與 `$emit` 之後
+
+Vue 2.7 實測:
+
+1. **父層在模板內寫物件或陣列字面值(`:opt="{ a: 1 }"`)者,每次重繪都是新參照**,`watch` 每次都觸發:以內容比對決定是否更新,不以參照不同即重建.
+2. **以 debounce 延後更新者,遇父層頻繁重繪會永不執行**(每 30 毫秒重繪、延後 100 毫秒,1 秒內執行 0 次):已排定者不重新計時,執行時才讀最新值.測試含「父層持續重繪,而值只改一次」一案.
+3. **`$emit` 返回時,元件可能已被父層之處理函數銷毀**,其後之步驟(建立引擎、掛監聽)先判是否已銷毀.父層呼叫 `$destroy()` 者返回時已銷毀;以 `v-if` 移除者返回時**尚未**銷毀,到下次更新才銷毀,故非同步完成後還要再判一次.兩種各測一案.

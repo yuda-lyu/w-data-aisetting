@@ -16,7 +16,7 @@ description: "Windows 上殺行程、查行程命令列或父行程,刪除或複
 | 建乾淨資料夾驗證安裝 | §2.7 |
 | 取 PID、查命令列與父行程、結束行程樹 | §3 |
 | 刪除、結束行程、重啟之後;刪除被開著之檔;檔名怪異而刪不掉之檔;鎖檔 | §4 |
-| 以 node 起 Chromium;清殘留瀏覽器;測試中要使系統 Chrome 找不到 | §5 |
+| 以 node 起 Chromium;以它開外部網頁;清殘留瀏覽器;測試中要使系統 Chrome 找不到 | §5 |
 | 刪大資料夾;目錄連結;robocopy 部署;離開碼 | §6 |
 | 背景腳本再起子行程;`spawn UNKNOWN`;環境變數讀不到;背景計算變慢 | §7 |
 | 量資料夾大小 | §8 |
@@ -115,6 +115,11 @@ cscript //nologo <技能目錄>/scripts/proc-cmdline.vbs node.exe 1234 | node -p
 - 由自有套件(如 `w-html2png`)代起瀏覽器者,照該套件之介面,不改寫.
 - 不直接用 `playwright`、`playwright-core`,不用 `npx playwright install`(會裝到別的版本),不以 `executablePath` 指向他版瀏覽器.
 - 原因:Chromium 153 起每次啟動會以錯誤密碼嘗試登入目前使用者,次數多了帳號會被鎖;`w-playwright` 會加防護參數(有頭模式未驗).
+- **開外部網頁前先移除 WebRTC**:網頁一建立 `RTCPeerConnection`,Chromium 即在全部網路介面監聽 UDP 5353 與臨時埠(無頭亦然);執行檔沒有防火牆規則者(受管之 `chrome-headless-shell.exe` 通常沒有),使用者桌面會跳出防火牆授權視窗.
+  - 開頁前執行 `await context.addInitScript(() => { delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection })`,主頁與內嵌框架都不再監聽(實測 0 個).
+  - `--webrtc-ip-handling-policy`、`--force-webrtc-ip-handling-policy`、`--disable-features=WebRtcHideLocalIpsWithMdns`、`--disable-blink-features=RTCPeerConnection` 都擋不住.
+  - 已安裝之 Google Chrome(`channel: 'chrome'`)自帶 UDP 5353 之放行規則.只讀文字者用不開瀏覽器之抓取.
+  - 使用者仍看到視窗時,請其按「取消」,不影響截圖.不為驗證而重現該視窗.
 
 **回收**:node 被強制結束時,瀏覽器會整組留下.常駐服務要自建回收:
 
@@ -142,7 +147,7 @@ cscript //nologo <技能目錄>/scripts/proc-cmdline.vbs node.exe 1234 | node -p
    - 不用 robocopy `/MIR` 鏡像空資料夾來清空:它會穿過任何目錄連結(加 `/XJ` 亦同),實測也比上列兩者慢.
    - 不用檔案總管或 `Remove-Item -Recurse` 刪數萬檔以上.
 
-常見之連結:測試用專案複本之 `node_modules` 連回原專案.直接清 `./tmp` 會把原專案之 `node_modules` 清空.
+常見之連結:測試用專案複本之 `node_modules` 連回原專案.直接清 `./tmp` 會把原專案之 `node_modules` 清空.**不建立指向磁碟區根(如 `C:\`)之目錄連結**,測試夾具亦然:任何一次誤穿過它之刪除都以整個磁碟為對象;須測此情形者以只記錄之替身代替.
 
 ### (2) 部署用 `/E`
 
@@ -161,7 +166,7 @@ cscript //nologo <技能目錄>/scripts/proc-cmdline.vbs node.exe 1234 | node -p
 ### 7.1 背景腳本再起之子行程一律 `windowsHide: true`
 
 - 適用以 detached、`nohup`、排程、常駐服務執行之腳本.`spawn`、`spawnSync`、`exec`、`execSync`、`execFile`、`execFileSync`、`fork` 每一處都要設;只在最外層設沒有用,漏一處就每起一次跳一個終端機視窗.
-- 從前景終端機執行時看不出來,要以背景方式起一次才驗得到:起跑前,以及它已起過子行程之後,各列一次有視窗之行程,確認沒有新增之 `WindowsTerminal`、`cmd`、`conhost`、`node`:`tasklist /v`(Git Bash 寫 `//v`,輸出為 Big5)末欄為視窗標題(`不適用`、`N/A` 為佔位字,不算有視窗),以 PID 比對前後兩份.
+- 從前景終端機執行時看不出來,要以背景方式起一次才驗得到:起跑前,以及它已起過子行程之後,各列一次有視窗之行程,確認沒有新增之 `WindowsTerminal`、`cmd`、`conhost`、`node`:`tasklist /v`(Git Bash 寫 `//v`,輸出為 Big5)末欄為視窗標題(`不適用`、`N/A` 為佔位字,不算有視窗),以 PID 比對前後兩份.逐一映像名加 `/fi "IMAGENAME eq node.exe"`(Git Bash 寫 `//fi`):全列實測 14 秒,加篩選 0.3 秒.
 - 盤點程式碼時搜尋整個 `child_process` 家族,不只 `spawn`.
 
 ### 7.2 `spawn UNKNOWN`(`errno: -4094`)

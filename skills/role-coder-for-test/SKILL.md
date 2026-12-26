@@ -21,8 +21,8 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 | 測試時下載執行檔、瀏覽器或資料;頁面載入 CDN;以真瀏覽器測函式庫 | [external-fetch-in-tests.md](references/external-fetch-in-tests.md) |
 | 造合成資料;核對統計量;門檻、並列;只用當下以前之資料 | [synthetic-data.md](references/synthetic-data.md) |
 | 寫替身、`route` 攔截、假伺服器、假客戶端、假模型;以 Node 模擬瀏覽器;造斷線、傳到一半中止、連線被拒 | [stand-ins.md](references/stand-ins.md) |
-| 無效選項、Proxy、異常檔名等敵意輸入;斷言輸出不含某內容;主鍵;刪除、清空、殺行程類函數之保護 | [hostile-input-options-identity.md](references/hostile-input-options-identity.md) |
-| 輪詢、重試、節流、防抖、逾時、關閉類函數;`sleep` 後斷言;依整機負載決定等待;訂閱、退訂、互發請求;假時鐘、時鐘撥回;偶發紅、負載試驗 | [timer-tests.md](references/timer-tests.md) |
+| 無效選項、Proxy、異常檔名、損毀之檔案等敵意輸入;斷言輸出不含某內容;主鍵;刪除、清空、殺行程類函數之保護 | [hostile-input-options-identity.md](references/hostile-input-options-identity.md) |
+| 輪詢、重試、節流、防抖、逾時、關閉類函數;`sleep` 後斷言;依整機負載決定等待;訂閱、退訂、互發請求;假時鐘、時鐘撥回;偶發紅、負載試驗;中止;耗時上限、平方走訪、記憶體釋放 | [timer-tests.md](references/timer-tests.md) |
 | 亂數種子;鎖、互斥檔、占用、先讀後寫、他行程競爭、強制終止後還原、判定子行程已結束;收尾刪不掉暫存夾 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
 | 變異驗證與存活者(含以 `getOptReader` 讀選項者);未處理之拒絕;驗收委派撰寫之測試 | [mutation.md](references/mutation.md) |
 | 取修前版作先紅後綠或對拍 | [pre-red-baseline.md](references/pre-red-baseline.md) |
@@ -85,8 +85,8 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
   - 有 parallel:`mocha --parallel \"test/*.test.mjs\" --timeout 180000`
   - 無 parallel:`mocha --no-parallel \"test/*.test.mjs\" --timeout 180000`
 - **離開碼 0 不等於通過**:須見摘要行(`N passing`)、失敗為 0、案數相符.`--parallel` 之工作者崩潰時離開碼仍為 0 而沒有摘要;發布腳本與變異工具亦依此判.
-- 埠:對外服務與 e2e 用固定基準埠 ≥ 8000 且低於本機臨時埠範圍之起點(預設 49152,可能已被改低;查法見 skill[role-handler-for-network-windows] §4),寫死不隨機,e2e 以 w-package-tools-e2e 之 `reserveE2ePorts` 依占用位移;測試自用之夾具伺服器用 `listen(0)`;被測物只收固定埠時用 ≥ 8000 且與他套件錯開者,不用 8080、8091 等常見埠.
-- 用到全機單一資源者(Office COM、桌面滑鼠鍵盤、螢幕截圖)集中於同一測試檔依序執行;殘留檢查只認本測試建立者(PID 或專屬前綴).跑可能跳出視窗之版本(尤其修前版)前,先起可見視窗看門狗;Office 另見 skill[role-coder-for-office-com].
+- 埠:對外服務與 e2e 用固定基準埠 ≥ 8000 且低於本機臨時埠範圍之起點(預設 49152,可能已被改低;查法見 skill[role-handler-for-network-windows] §4),寫死不隨機,e2e 以 w-package-tools-e2e 之 `reserveE2ePorts` 依占用位移;測試自用之夾具伺服器用 `listen(0, '127.0.0.1')`(不給位址即聽全部介面);被測物只收固定埠時用 ≥ 8000 且與他套件錯開者,不用 8080、8091 等常見埠.
+- 用到全機單一資源者(Office COM、桌面滑鼠鍵盤、螢幕截圖)集中於同一測試檔依序執行;殘留檢查只認本測試建立者(PID 或專屬前綴).Office 另見 skill[role-coder-for-office-com].
 - 逾 2 分鐘之執行依 skill[role-handler-for-schedule-session].
 
 ### 5.1 跑他套件(複本、沙箱、發布包解開之目錄)之測試
@@ -150,7 +150,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 ### 9.2 鎖、互斥檔、單例資源之測試
 
-除逾時與殘留清除外,須有[另一方持有後釋放,等候者成功]之案;競態以事件閘門重現,不以加壓;改了鎖之協定者,另跑多行程隨機中止之探測;同一案內並行者用 `Promise.allSettled`.見 [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md).
+除逾時與殘留清除外,須有[另一方持有後釋放,等候者成功]之案;競態以事件閘門重現,不以加壓;改了鎖之協定者,另跑多行程隨機中止之探測.見 [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md).
 
 ### 9.3 交付前之重跑與另一種配置
 

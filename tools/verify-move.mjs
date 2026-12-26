@@ -1,7 +1,7 @@
 //技能或文件「只搬移」之機械驗證(取代每輪自寫之一次性腳本)
 //用法:
-//  node <本 repo>/tools/verify-move.mjs <改前資料夾> <改後資料夾> [--notes <註記檔.json>] [--refs] [--root <repo 根>]
-//  node <本 repo>/tools/verify-move.mjs --base <git 參照> <改後資料夾> [--notes <註記檔.json>] [--refs] [--root <repo 根>]
+//  node <本 repo>/tools/verify-move.mjs <改前資料夾> <改後資料夾> [--strict] [--notes <註記檔.json>] [--refs] [--root <repo 根>]
+//  node <本 repo>/tools/verify-move.mjs --base <git 參照> <改後資料夾> [--strict] [--notes <註記檔.json>] [--refs] [--root <repo 根>]
 //      --base: 改前＝該改後資料夾(相對其 git 頂層)之同一路徑於該參照之內容(以 git -c core.quotepath=off 取檔名與內容)
 //檢查:
 //  [①逐字保留] 遞迴取兩邊全部 .md(略過 node_modules、.git); 每行去 \r、去首尾空白、去行首清單符號(- * + 1. 1))後再去首尾空白, 空行略過;
@@ -14,19 +14,28 @@
 //             緊接其後之反引號裸檔名(skill[名] 之 `<檔>.md`)須為該技能內某份 .md 之檔名, §N／§N.M 須對得到該技能內某份 .md 之數字編號標題(標題 6.2.1 使 §6.2 與 §6 皆算存在); 技能資料夾不存在即報;
 //         (c) 技能內 .md 之反引號 references/<檔>.md(位於 skill[ 範圍之外者)與其 SKILL.md 表格中表頭含「參考檔」之欄內僅寫 <檔>.md 之儲存格, 須存在於該技能之 references/
 //             (其他欄之 <檔>.md 多為產出物名稱, 不查)
-//結果: 第一行為 VERIFY-MOVE missing=<未註記缺漏數> noted=<已註記數> stale=<過期註記數> refs=<問題數|off>; 其後依序列 MISSING／NOTED／STALE／REFS 各行
-//離開碼: 0=無未註記缺漏且(有 --refs 時)無引用問題; 1=有未註記缺漏或引用問題; 2=用法或註記檔格式錯誤, 或改前沒有任何 .md(只印用法或說明, 不執行任何檢查)
-//已知限制: ①以 Set 比對,同一行於改前出現多次而改後只剩一次者不報(只驗每一種行仍存在,不驗次數); ②--refs 之 § 只驗標題編號存在,不核對該節內容
+//  [④拆檔] --strict 用於把一檔拆成數檔(只去 \r, 縮排與行內空白皆計; 空行略過):
+//         (a) 次數: 每一種行於改後之出現次數須與改前相同(少者與多者皆列 COUNT); 表格之表頭列與分隔列可因跨冊而重複, 只不可減少;
+//         (b) 連續段: 改後各檔去掉多出之行後, 須為改前各檔之連續區段, 每段起於標題行、改前檔之第一行、註記檔 cut 所列之行,
+//             或不縮排之條目(- 1. | 與粗體起首)且接續同檔前一段之後(次序未倒置); 不符者列 BREAK(段落被從中切開、子項離開其父項或次序改變);
+//         (c) 行尾: 改後各檔之 CRLF／LF 須一致且同改前(改前兩種皆有者與 --base 模式不查), 不符者列 EOL;
+//         (d) 改後多出之行另列 ADDED 供人判讀(應只有索引、標題與說明), 不影響離開碼;
+//         (e) 續拆時索引或引用改指新分冊: 與改前之行只差反引號內之 .md 檔名(所改之名須皆為本次新增之檔)與一處加註之〔…續拆…〕者, 視為原行, 另列 REPOINT, 不算缺漏(未給 --strict 時仍列 MISSING);
+//             其他文字亦有改者不在此限, 須逐行註記
+//         註記檔 allow 所列之行不計次數, 亦不截斷區段; {"cut":[{"line":"區段可由此行起始","reason":"理由"}]} 只用於 (b)
+//結果: 第一行為 VERIFY-MOVE missing=<未註記缺漏數> noted=<已註記數> stale=<過期註記數> refs=<問題數|off>, 有 --strict 時末尾加 strict=<問題數>; 其後依序列 MISSING／NOTED／STALE／REFS／COUNT／BREAK／EOL／ADDED／REPOINT 各行
+//離開碼: 0=無未註記缺漏且(有 --refs 時)無引用問題、(有 --strict 時)無拆檔問題; 1=有其中任一; 2=用法或註記檔格式錯誤, 或改前沒有任何 .md(只印用法或說明, 不執行任何檢查)
+//已知限制: ①未給 --strict 時以 Set 比對,同一行於改前出現多次而改後只剩一次者不報(只驗每一種行仍存在,不驗次數與次序); ②--refs 之 § 只驗標題編號存在,不核對該節內容
 import fs from 'fs'
 import path from 'path'
 import { spawnSync } from 'child_process'
 
 const USAGE = [
     '用法:',
-    '  node tools/verify-move.mjs <改前資料夾> <改後資料夾> [--notes <註記檔.json>] [--refs] [--root <repo 根>]',
-    '  node tools/verify-move.mjs --base <git 參照> <改後資料夾> [--notes <註記檔.json>] [--refs] [--root <repo 根>]',
-    '註記檔: {"allow":[{"line":"准許不逐字保留之原行","reason":"理由(不可空)"}]}',
-    '離開碼: 0=通過; 1=有未註記之缺漏或引用問題; 2=用法或註記檔格式錯誤(不執行檢查)',
+    '  node tools/verify-move.mjs <改前資料夾> <改後資料夾> [--strict] [--notes <註記檔.json>] [--refs] [--root <repo 根>]',
+    '  node tools/verify-move.mjs --base <git 參照> <改後資料夾> [--strict] [--notes <註記檔.json>] [--refs] [--root <repo 根>]',
+    '註記檔: {"allow":[{"line":"准許不逐字保留之原行","reason":"理由(不可空)"}],"cut":[{"line":"--strict 時區段可由此行起始","reason":"理由"}]}(cut 可省)',
+    '離開碼: 0=通過; 1=有未註記之缺漏、引用問題或拆檔問題(--strict); 2=用法或註記檔格式錯誤(不執行檢查)',
 ].join('\n')
 
 const SKIP_DIRS = new Set(['node_modules', '.git'])
@@ -43,13 +52,16 @@ let usageError = (msg) => {
     return 2
 }
 
-//parseArgs, 回傳 { err } 或 { pos, base, notes, refs, root }
+//parseArgs, 回傳 { err } 或 { pos, base, notes, refs, strict, root }
 let parseArgs = (argv) => {
-    let o = { pos: [], base: null, notes: null, refs: false, root: null }
+    let o = { pos: [], base: null, notes: null, refs: false, strict: false, root: null }
     for (let i = 0; i < argv.length; i++) {
         let a = argv[i]
         if (a === '--refs') {
             o.refs = true
+        }
+        else if (a === '--strict') {
+            o.strict = true
         }
         else if (a === '--notes' || a === '--root' || a === '--base') {
             let v = argv[i + 1]
@@ -181,7 +193,7 @@ let entriesOf = (files) => {
     return r
 }
 
-//loadNotes, 讀註記檔 → Map(正規化行 → { line, reason }); 格式不合拋 Error
+//loadNotes, 讀註記檔 → { allow: Map(正規化行 → { line, reason }), cut: Set(原行) }; 格式不合拋 Error
 let loadNotes = (fp) => {
     if (!fs.existsSync(fp)) {
         throw new Error(`註記檔不存在: ${fp}`)
@@ -196,17 +208,175 @@ let loadNotes = (fp) => {
     if (!j || typeof j !== 'object' || !Array.isArray(j.allow)) {
         throw new Error('註記檔格式不合: 須為 {"allow":[{"line":"…","reason":"…"}]}')
     }
-    let m = new Map()
-    j.allow.forEach((it, i) => {
+    if (j.cut !== undefined && !Array.isArray(j.cut)) {
+        throw new Error('註記檔格式不合: cut 須為 [{"line":"…","reason":"…"}]')
+    }
+    let chk = (key, it, i) => {
         if (!it || typeof it.line !== 'string' || norm(it.line) === '') {
-            throw new Error(`註記檔格式不合: allow[${i}] 缺 line(須為非空字串)`)
+            throw new Error(`註記檔格式不合: ${key}[${i}] 缺 line(須為非空字串)`)
         }
         if (typeof it.reason !== 'string' || it.reason.trim() === '') {
-            throw new Error(`註記檔格式不合: allow[${i}] 缺 reason(理由不可空)`)
+            throw new Error(`註記檔格式不合: ${key}[${i}] 缺 reason(理由不可空)`)
         }
-        m.set(norm(it.line), { line: it.line, reason: it.reason.trim() })
+    }
+    let allow = new Map()
+    j.allow.forEach((it, i) => {
+        chk('allow', it, i)
+        allow.set(norm(it.line), { line: it.line, reason: it.reason.trim() })
     })
+    let cut = new Set()
+    for (let [i, it] of (j.cut || []).entries()) {
+        chk('cut', it, i)
+        cut.add(it.line)
+    }
+    return { allow, cut }
+}
+
+//rawLines, 展開為逐行紀錄 { rel, no, t, n, head, frame, first }(t 只去 \r; 空行略過; head 為圍欄外之標題行; frame 為圍欄外之表頭列與分隔列; first 為該檔第一個非空行)
+let isTableSep = (t) => /^\s*\|[-:| ]*-[-:| ]*$/.test(t || '')
+let rawLines = (files) => {
+    let r = []
+    for (let f of files) {
+        let lines = f.text.split('\n').map((s) => s.replace(/\r$/, ''))
+        let ids = markFences(lines)
+        let first = true
+        lines.forEach((t, i) => {
+            if (t.trim() !== '') {
+                r.push({ rel: f.rel, no: i + 1, t, n: norm(t), head: ids[i] === 0 && /^#{1,6} /.test(t), frame: ids[i] === 0 && (isTableSep(t) || (/^\s*\|/.test(t) && isTableSep(lines[i + 1]))), first })
+                first = false
+            }
+        })
+    }
+    return r
+}
+let countBy = (rows) => {
+    let m = new Map()
+    for (let e of rows) {
+        m.set(e.t, (m.get(e.t) || 0) + 1)
+    }
     return m
+}
+//eolOf, 回傳 { crlf, lf } 兩種行尾之個數
+let eolOf = (files) => {
+    let crlf = 0
+    let lf = 0
+    for (let f of files) {
+        let c = (f.text.match(/\r\n/g) || []).length
+        crlf += c
+        lf += (f.text.match(/\n/g) || []).length - c
+    }
+    return { crlf, lf }
+}
+
+//restoreIndex, 把只改指新分冊(或另加一處〔…續拆…〕)之行於 afterFiles 內還原為改前之行(就地改 text); 回傳 REPOINT 各行
+let reMdName = /`([^`\s]+\.md)`/g
+let restoreIndex = (beforeFiles, afterFiles) => {
+    let out = []
+    let base = (rel) => rel.split('/').pop()
+    let namesOf = (t) => [...t.matchAll(reMdName)].map((m) => m[1])
+    let mask = (t) => t.replace(reMdName, '`*.md`')
+    let olds = new Set(beforeFiles.map((f) => base(f.rel)))
+    let news = new Set(afterFiles.map((f) => base(f.rel)).filter((s) => !olds.has(s)))
+    let A = rawLines(beforeFiles)
+    let inA = countBy(A)
+    let inB = countBy(rawLines(afterFiles))
+    let gone = A.filter((e) => !inB.has(e.t))
+    let isSame = (old, now) => mask(old) === mask(now) && namesOf(old).every((x, j) => x === namesOf(now)[j] || news.has(base(namesOf(now)[j])))
+    for (let f of afterFiles) {
+        let lines = f.text.split('\n')
+        lines.forEach((s, i) => {
+            let t = s.replace(/\r$/, '')
+            if (inA.has(t)) {
+                return
+            }
+            let forms = [t, ...[...t.matchAll(/〔[^〕]*續拆[^〕]*〕/g)].map((m) => t.slice(0, m.index) + t.slice(m.index + m[0].length))]
+            let k = gone.findIndex((e) => forms.some((s) => isSame(e.t, s)))
+            if (k < 0) {
+                return
+            }
+            let [e] = gone.splice(k, 1)
+            out.push(`REPOINT ${f.rel}:${i + 1}: ${clip(t)}(改前 ${e.rel}:${e.no} 指向 ${namesOf(e.t).join('、')})`)
+            lines[i] = e.t + s.slice(t.length)
+        })
+        f.text = lines.join('\n')
+    }
+    return out
+}
+
+//checkStrict, 拆檔之檢查(次數、連續段、行尾); 回傳 { problems, added }
+let checkStrict = (beforeFiles, afterFiles, notes, chkEol) => {
+    let problems = []
+    let added = []
+    let A = rawLines(beforeFiles).filter((e) => !notes.allow.has(e.n))
+    let B = rawLines(afterFiles).filter((e) => !notes.allow.has(e.n))
+    //(a) 次數
+    let ca = countBy(A)
+    let cb = countBy(B)
+    let seen = new Set()
+    for (let e of A) {
+        let nb = cb.get(e.t) || 0
+        if (!seen.has(e.t) && (e.frame ? ca.get(e.t) > nb : ca.get(e.t) !== nb)) {
+            problems.push(`COUNT ${e.rel}:${e.no}: 改前 ${ca.get(e.t)} 次, 改後 ${nb} 次: ${clip(e.t)}`)
+        }
+        seen.add(e.t)
+    }
+    //(b) 連續段: 逐檔由前往後, 每次取改前尚未用過之最長相同區段; 不在改前之行為多出之行, 不截斷區段; 表頭列與分隔列不參與
+    A = A.filter((e) => !e.frame)
+    let pos = new Map()
+    A.forEach((e, k) => {
+        pos.has(e.t) ? pos.get(e.t).push(k) : pos.set(e.t, [k])
+    })
+    let used = new Array(A.length).fill(false)
+    let byFile = new Map()
+    for (let e of B) {
+        if (e.frame && ca.has(e.t)) {
+            continue
+        }
+        if (!pos.has(e.t)) {
+            added.push(`ADDED ${e.rel}:${e.no}: ${clip(e.t)}`)
+            continue
+        }
+        byFile.has(e.rel) ? byFile.get(e.rel).push(e) : byFile.set(e.rel, [e])
+    }
+    for (let body of byFile.values()) {
+        let p = 0
+        let end = 0
+        while (p < body.length) {
+            let best = null
+            for (let k of pos.get(body[p].t)) {
+                let len = 0
+                while (p + len < body.length && k + len < A.length && !used[k + len] && body[p + len].t === A[k + len].t) {
+                    len++
+                }
+                if (len > 0 && (!best || len > best.len)) {
+                    best = { k, len }
+                }
+            }
+            //改前之同一行皆已用過: 為多出之重複行, 已由次數列出
+            if (!best) {
+                p++
+                continue
+            }
+            let a = A[best.k]
+            if (!a.first && !a.head && !notes.cut.has(a.t) && !(best.k >= end && /^([-*+] |\d+[.)] |\||\*\*)/.test(a.t))) {
+                problems.push(`BREAK ${body[p].rel}:${body[p].no}: 區段不起於標題或條目, 或次序倒置(改前 ${a.rel}:${a.no}): ${clip(a.t)}`)
+            }
+            end = best.k + best.len
+            used.fill(true, best.k, end)
+            p += best.len
+        }
+    }
+    //(c) 行尾
+    let eb = eolOf(beforeFiles)
+    if (chkEol) {
+        for (let f of afterFiles) {
+            let e = eolOf([f])
+            if ((eb.crlf === 0 && e.crlf > 0) || (eb.lf === 0 && e.lf > 0)) {
+                problems.push(`EOL ${f.rel}: 行尾與改前不同(CRLF ${e.crlf}, LF ${e.lf}; 改前皆為 ${eb.crlf === 0 ? 'LF' : 'CRLF'})`)
+            }
+        }
+    }
+    return { problems, added }
 }
 
 //markFences, 回傳每行所屬之圍欄程式碼區塊編號(0 為不在圍欄內; 含圍欄行本身; 未結束之圍欄延伸至檔尾)
@@ -412,7 +582,7 @@ let main = () => {
     if (beforeFiles.length === 0) {
         return usageError(a.base !== null ? `改前(參照 ${a.base})於此資料夾沒有任何 .md, 無從比對; 請確認參照與資料夾(新建之資料夾不適用 --base): ${afterDir}` : `改前資料夾沒有任何 .md, 無從比對: ${path.resolve(a.pos[0])}`)
     }
-    let notes = new Map()
+    let notes = { allow: new Map(), cut: new Set() }
     if (a.notes !== null) {
         try {
             notes = loadNotes(path.resolve(a.notes))
@@ -430,6 +600,7 @@ let main = () => {
     }
     //以下才開始檢查
     let afterFiles = loadFolder(afterDir)
+    let repoint = a.strict ? restoreIndex(beforeFiles, afterFiles) : []
     let before = entriesOf(beforeFiles)
     let after = entriesOf(afterFiles)
     let afterSet = new Set(after.map((e) => e.n))
@@ -440,15 +611,20 @@ let main = () => {
         if (afterSet.has(e.n)) {
             continue
         }
-        if (notes.has(e.n)) {
-            noted.push({ ...e, reason: notes.get(e.n).reason })
+        if (notes.allow.has(e.n)) {
+            noted.push({ ...e, reason: notes.allow.get(e.n).reason })
         }
         else {
             missing.push(e)
         }
     }
     let stale = []
-    for (let [n, it] of notes) {
+    let times = (rows, n) => rows.filter((e) => e.n === n).length
+    for (let [n, it] of notes.allow) {
+        //--strict 時註記亦用於次數不同之行(改前兩次而改後一次者仍在改後, 不算過期)
+        if (a.strict && beforeSet.has(n) && times(before, n) !== times(after, n)) {
+            continue
+        }
         if (afterSet.has(n)) {
             stale.push(`STALE 註記過期(該行在改後仍逐字存在): ${clip(n)}(註記理由: ${it.reason})`)
         }
@@ -457,8 +633,9 @@ let main = () => {
         }
     }
     let refsProblems = a.refs ? checkRefs(root) : null
+    let strict = a.strict ? checkStrict(beforeFiles, afterFiles, notes, a.base === null) : null
     let out = []
-    out.push(`VERIFY-MOVE missing=${missing.length} noted=${noted.length} stale=${stale.length} refs=${a.refs ? refsProblems.length : 'off'}`)
+    out.push(`VERIFY-MOVE missing=${missing.length} noted=${noted.length} stale=${stale.length} refs=${a.refs ? refsProblems.length : 'off'}${strict ? ` strict=${strict.problems.length}` : ''}`)
     out.push(`INFO 改前 ${beforeFiles.length} 份 .md(${before.length} 行); 改後 ${afterFiles.length} 份 .md(${after.length} 行); 以去空行與清單符號後之行逐字比對`)
     for (let e of missing) {
         out.push(`MISSING ${e.rel}:${e.no}: ${clip(e.n)}`)
@@ -470,8 +647,11 @@ let main = () => {
     for (let p of refsProblems || []) {
         out.push(`REFS ${p.where}: ${p.msg}`)
     }
+    if (strict) {
+        out.push(...strict.problems, ...strict.added, ...repoint)
+    }
     console.log(out.join('\n'))
-    return missing.length > 0 || (refsProblems && refsProblems.length > 0) ? 1 : 0
+    return missing.length > 0 || (refsProblems && refsProblems.length > 0) || (strict && strict.problems.length > 0) ? 1 : 0
 }
 
 process.exitCode = main()

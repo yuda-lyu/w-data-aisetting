@@ -84,6 +84,7 @@ let r = await WMd2docx.cvMdToDocx('./report/報告.md', './report/報告.docx', 
 - `health()` 在權杖錯誤時仍 resolve，內容為 `{ success: false, … }`，須看 `success`。`docxReady` 只表示環境條件符合；要確認 Word 真的可用，查 `GET /api/selftest`。
 - 用戶端之 `optMd2html`、`optHtml2docx` 只有白名單內之鍵生效，其餘靜默忽略。
 - md 內之圖須為相對路徑且在 md 資料夾之下；網址、絕對路徑與 `..` 被拒（400）。
+- 錯誤為 `too many conversions are waiting` 或 `the conversion did not start in time`（HTTP 503）者，是排隊已滿或等候 Word 逾時，該件沒有執行：隔幾分鐘再送，不判為轉檔失敗。
 - 逾時（預設 10 分鐘，含排隊）不重試；失敗之詳情在服務端日誌，回應只有固定訊息。
 - `r.docx.size` 是用戶端量自己寫出之檔，不能佐證服務端成功；同樣依 §6 驗證。
 

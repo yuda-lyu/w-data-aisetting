@@ -35,10 +35,12 @@ node ~/.claude/skills/fetch-web/scripts/fetch_web.mjs "<url>" ./tmp/result.json 
 | `playwright-error` 且 `message` 為 `unsupported environment: …`、版本不符或登入守門拒絕 | 啟動前之安全檢查所擋,重試無效;依訊息清除該環境變數或重裝套件 |
 | `camofox-not-found` | 技能根安裝不全,請使用者執行 `sync.bat` |
 | 任一列帶 `launchCode`(1.0.103 起),或 `camofox-error` 且 `message` 為 `tab creation failed: …`(其後不是 `page.goto`) | 本機之瀏覽器起不來,與網址無關:改用其他方法或回報環境問題,不判該站抓不到 |
+| `camofox-empty` | 1.0.105 起表示頁面已取得而正文字數不足(需登入、付費或本來就短),不重試 |
+| `camofox-error` 且 `message` 含 `content not fully retrieved` | 大頁面沒有取完,稍後再抓一次;另含 `more than 70 segments`(約 520 萬字)者重抓無益 |
 | `internal-address` | 轉址後之位址(1.0.103 起含主機名之 DNS)在內網而擋下,不重試.常見成因:本機 DNS 或 hosts 把該網域指到本機、公用網路之登入頁,故不代表網址無效;確認就是要抓之內網頁面者,以結果之 `finalUrl || url` 再抓一次;轉址服務之參數直接帶內網位址者,兩欄都不是它,位址見 `message` |
 | 各階都是 `captcha`、`verify`、`http-error` | 該站擋自動抓取;使用者在場且同意時才以 `--allow-headed` 重試,否則換來源 |
 
-付費牆只取得免費段落,`status` 仍可能是 `success`:引用前確認 `content` 是全文.需登入之頁面抓不到.
+付費牆只取得免費段落,`status` 仍可能是 `success`:引用前確認 `content` 是全文.1.0.104 以前之 Camofox 階遇逾 80,000 字之頁面只取得頭尾而仍回 `success`,`content` 內夾有 `[... truncated at char` 者即是.需登入之頁面抓不到.
 
 ## 套件
 

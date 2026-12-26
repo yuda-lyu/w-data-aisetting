@@ -128,6 +128,7 @@
 | `check-skills.mjs` | `node tools/check-skills.mjs` | `CHECK-SKILLS errors=0 warnings=<不增>` |
 | `count-core.mjs` | `node tools/count-core.mjs [--refs]` | `COUNT-CORE over=0` |
 | `verify-move.mjs` | `node tools/verify-move.mjs --base HEAD skills/<技能> --refs [--notes <註記檔>]` | `VERIFY-MOVE missing=0 stale=0 refs=0` |
+| `verify-move.mjs --strict`(一檔拆成數檔) | `node tools/verify-move.mjs <改前夾> <改後夾> --strict [--notes <註記檔>]` | `missing=0 strict=0`;`REPOINT`、`ADDED` 逐行過目 |
 | `install-settings.mjs` | 各台同步時執行;預覽 `--dry` | 見其測試 |
 | 各測試 | `node tools/test-<工具>.mjs` | 末行 `RESULT cases=N fail=0` |
 | 反引號守門鉤子 | `node tools/test-bash-inline-backtick-guard.mjs` | 末行 `RESULT cases=N fail=0` |
