@@ -89,7 +89,9 @@ description: "製作網頁、登陸頁、互動原型、儀表板或後台畫面
 
 交給使用者之 HTML 雙擊（`file://`）就要能用，不架本機伺服器。
 
-- **預設單檔**：CSS、JS、資料、圖片（data URI）都內嵌；CDN 照用。內嵌字串含 `</script` 時寫成 `<\/script`。約 1000 行以上、難以維護才拆。
+- **預設單檔**：CSS、JS、資料、圖片（data URI）都內嵌；CDN 照用。約 1000 行以上、難以維護才拆。
+- **內嵌之 JS 以明文置於 `<script>` 內**，不用 `<script src="data:…">`：程式達 MB 級時每次滑鼠事件都停頓，且沒有錯誤訊息。要寄給他人者也不把程式存成 base64 或壓縮內容、開啟時才解開執行（與惡意附件之特徵相同）。
+- 內嵌之程式或資料含 `</script`、`<!--` 時，把其「<」寫成 `\x3C`（JSON 區塊內寫 `\u003C`）。只處理 `</script` 不夠：`<!--` 與 `<script` 並存時整段程式不執行，其後之頁面消失，也沒有錯誤。
 - **拆檔只用**：一般 `<script src>`（每檔包 IIFE，只經 `window` 匯出；兩檔頂層同名 `const` 會使後一檔整個不執行）、`data.js`（`window.DATA = …`）、`<link rel="stylesheet">`、`<img>`、CSS `background-image` 與 `@font-face`。本機檔不加 `crossorigin`，加了就被擋。
 - **`file://` 下不可用**：`type="module"` 之 `src` 與匯入本機檔、動態 `import()`、`Worker`、`fetch`／XHR 讀本機檔、`<script type="text/babel" src>`、`vue3-sfc-loader`、讀 `<iframe>` 子頁 DOM、把本機圖畫進 canvas 後匯出。SVG 外部 `<use>` 與 CSS `mask-image` 指向本機檔時不拋 `pageerror`，只在主控台留訊息而圖不見。
 - **交付前以 `file://` 開一次**：無頭瀏覽器收主控台訊息與 `pageerror`，並看截圖。
@@ -128,7 +130,7 @@ description: "製作網頁、登陸頁、互動原型、儀表板或後台畫面
 
 ## 交付前檢查
 
-- [ ] 以 `file://` 開啟：畫面已渲染、圖示與圖片都在，主控台無錯誤無警告（Babel standalone 固定發出之一則除外）
+- [ ] 以 `file://` 開啟：畫面已渲染、圖示與圖片都在，主控台無錯誤無警告（Babel standalone 固定發出之一則除外）；內嵌大型程式者另移動滑鼠與捲動一次，確認無停頓
 - [ ] 1440、768、390 截圖每張看過（工作畫面另加 1920×1080 與目標系統視窗），評審以 `ROUND n` 寫下，前三個問題已修
 - [ ] 預設禁令逐條過；任何寬度的標題都在兩行內；破例已寫理由
 - [ ] 沒有編造之資料，沒有灰框圖，缺的內容有標明
