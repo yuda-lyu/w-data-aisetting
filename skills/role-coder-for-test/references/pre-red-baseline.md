@@ -36,6 +36,13 @@ Windows 之 `core.autocrlf=true` 下,`git archive`、`git show`、checkout、`gi
 5. 會載入即失敗或崩潰之測試檔逐檔分別跑,否則整批中止.修前版與手寫變異之 mocha 一律加 `--exit`(現行碼之全套不加,以免遮住漏清之資源):失敗案沒走到收尾,伺服器或計時器撐住行程,結果印完而不退出,占住測試鎖.結束後依命令列確認無殘留行程.
 6. **以鏡像根為工作目錄起 runner**:`npm --prefix <鏡像> exec` 不改工作目錄(只有 `test` 之類 script 會),測試內以相對路徑匯入之子行程也依工作目錄解析,兩者都會跑到原工作樹而全綠.修前紅為 0 時先查這一項.
 
+## 5. 不動工作樹:以解析掛鉤把 `src/` 換成另一份
+
+同一支測試或對拍腳本要跑修前版、變異版時,可不建鏡像、不改工作樹:以 `--import` 預載 `registerHooks`(形式見 [sandbox-run.md](sandbox-run.md) §3),解析結果落在套件 `src/` 者改回副本之同一相對路徑.
+
+1. 副本位於套件樹外時,由副本發出之裸名匯入找不到相依:把 `context.parentURL` 換回原 `src/` 之對應檔再呼叫 `nextResolve`.**這只對 ESM 有效**:`require` 與 `createRequire(…).resolve` 仍自副本起算而得 `MODULE_NOT_FOUND`,須以 `createRequire(<原檔>).resolve(<名稱>)` 算出後回 `{ url, shortCircuit: true }`,並以旗標避免該次解析再進同一掛鉤(Node 26 實測).
+2. 行程結束時把實際換入之檔記入紀錄檔並核對:路徑樣式寫錯時沒有任何錯誤,修前版全綠、各變異皆「存活」.
+
 ## 6. 修前版之副作用、懸置與崩潰
 
 1. 可能退回預設而起真實外部呼叫者,在 [external-cli-requests.md](external-cli-requests.md) §1 之守門下跑.
@@ -51,3 +58,7 @@ Windows 之 `core.autocrlf=true` 下,`git archive`、`git show`、checkout、`gi
 
 1. 在 JSDoc、README、帳本寫「舊版如何」之前,先以修前樹實跑同一輸入,不憑讀碼.
 2. 收到外審之缺陷清單,先以修前樹實跑,分為本輪引入、既有、契約待裁三類;後兩類列為待裁示,不於本輪改.
+
+## 9. 比對改前改後之 lint 錯誤
+
+不直接 lint 改前副本:eslint 8 依檔案位置找設定,副本夾內之 `package.json`(含 `eslintConfig`)會蓋過專案之設定(實測報找不到解析器),副本位於被忽略之夾時則回 0 錯誤、離開碼 0.改以標準輸入給改前內容、以現檔路徑作檔名,兩邊即用同一份設定:`git show HEAD:<檔> | npx eslint --stdin --stdin-filename <檔>`(未入版控者以 `< pre/<檔>` 給).

@@ -82,6 +82,8 @@ SKILL.md §8 之細則,只列易漏者;節號為他處所引,勿重排.
 
 證明「大字串已釋放」:**量之前先以一個短字串做一次成功之正則比對**.最後一次比對成功之整份字串由 `RegExp` 之靜態屬性留住(Node 26 實測),正確之實作也會量到未釋放.用量取 `heapUsed + external`:自 Buffer 轉出之大字串不在 `heapUsed` 內.
 
+**暫時替換 `RegExp.prototype.exec`、`flags` 或 `RegExp[Symbol.species]` 之案改以子行程跑**:即使還原,同一行程其後之 `split(regex)` 與 `replace(regex)` 仍永久變慢(Node 26 實測:120 萬字元之 `split` 由 6 毫秒變 130 毫秒),使不相干之耗時斷言轉紅,且只在整套執行時發生.
+
 ## 13. 關閉或清理函式
 
 每個 `close`／`clear`／`stop` 另補一案:獨立子行程跑「建立 → 使用 → 關閉 → 印結果行」,不呼叫 `process.exit`,父行程斷言印出後在上限內自然結束.全套測試與離開碼都看不出漏清之計時器.

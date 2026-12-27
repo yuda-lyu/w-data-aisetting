@@ -15,6 +15,7 @@
 ## HTTP 快取與 WebSocket
 
 - **快取類流程（失敗後重試、更新後重取）不掛 `route`**：頁面或情境掛了任一個 `route` 就停用 HTTP 快取，全部移除（`unroute`）後才恢復。驗法見 skill[role-coder-for-test] 之 `references/stand-ins.md` §1。
+- **以請求次數作斷言**：伺服器筆數、頁面事件、`route` 攔到之次數互不相等（連線中斷時瀏覽器會自動重送），選法見同檔 §4。
 - **頁面之 WebSocket 與測試端之 `route.fetch()`** 都不出現在 `route`、`request` 之監看內：WebSocket 另掛頁面之 `websocket` 事件。證明「不外連」之作法見 skill[role-coder-for-test] 之 `references/external-fetch-in-tests.md` 第 5 點。
 
 ## 瀏覽器 console 之斷言

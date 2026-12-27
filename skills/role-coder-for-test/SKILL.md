@@ -17,15 +17,15 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 |---|---|
 | 以腳本判定 mocha 是否通過;用 `--grep`、`--timeout`、`--dry-run`、`--reporter json`;有離開碼 0 而無摘要;一批紅案原因不明 | [mocha-cli-quirks.md](references/mocha-cli-quirks.md) |
 | 跑另一個套件之複本、沙箱、發布包解開目錄之測試;把測試拆成數份同時跑;以下游測試預跑改後之套件 | [sandbox-run.md](references/sandbox-run.md) |
-| 被測物會起外部程式或送外部請求(AI CLI、付費 API、寄信),或預設讀寫家目錄;證明不外連、不開安裝版瀏覽器;改寫內建模組注入故障 | [external-cli-requests.md](references/external-cli-requests.md) |
-| 測試時下載執行檔、瀏覽器或資料;頁面載入 CDN;以真瀏覽器測函式庫 | [external-fetch-in-tests.md](references/external-fetch-in-tests.md) |
+| 被測物會起外部程式或送外部請求(AI CLI、付費 API、寄信),或預設讀寫家目錄;證明不外連、不開安裝版瀏覽器;操作真實桌面;改寫內建模組注入故障 | [external-cli-requests.md](references/external-cli-requests.md) |
+| 測試時下載執行檔、瀏覽器或資料;頁面載入 CDN;以真瀏覽器測函式庫;測試載入 `dist` | [external-fetch-in-tests.md](references/external-fetch-in-tests.md) |
 | 造合成資料;核對統計量;門檻、並列;只用當下以前之資料 | [synthetic-data.md](references/synthetic-data.md) |
-| 寫替身、`route` 攔截、假伺服器、假客戶端、假模型;以 Node 模擬瀏覽器;造斷線、傳到一半中止、連線被拒 | [stand-ins.md](references/stand-ins.md) |
+| 寫替身、`route` 攔截、假伺服器、假客戶端、假模型;以 Node 模擬瀏覽器;造斷線、傳到一半中止、連線被拒;斷言請求次數 | [stand-ins.md](references/stand-ins.md) |
 | 無效選項、Proxy、異常檔名、損毀之檔案等敵意輸入;斷言之值為元件實例、DOM 節點、場景等互相參照之物件或很大;斷言輸出不含某內容;主鍵;刪除、清空、殺行程類函數之保護 | [hostile-input-options-identity.md](references/hostile-input-options-identity.md) |
 | 輪詢、重試、節流、防抖、逾時、關閉類函數;`sleep` 後斷言;依整機負載決定等待;訂閱、退訂、互發請求;假時鐘、時鐘撥回;偶發紅、負載試驗;中止;耗時上限、平方走訪、記憶體釋放 | [timer-tests.md](references/timer-tests.md) |
 | 亂數種子;鎖、互斥檔、占用、先讀後寫、他行程競爭、強制終止後還原、判定子行程已結束;收尾刪不掉暫存夾 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
 | 變異驗證與存活者(含以 `getOptReader` 讀選項者);未處理之拒絕;驗收委派撰寫之測試 | [mutation.md](references/mutation.md) |
-| 取修前版作先紅後綠或對拍 | [pre-red-baseline.md](references/pre-red-baseline.md) |
+| 取修前版作先紅後綠、對拍或比對 lint;以解析掛鉤把 `src` 換成修前版、變異版 | [pre-red-baseline.md](references/pre-red-baseline.md) |
 | 掃描原始碼之守門測試;去識別檢查 | [source-scan-tests.md](references/source-scan-tests.md) |
 | 取今日或現在、時區換算、多時區 | [timezone-now.md](references/timezone-now.md) |
 

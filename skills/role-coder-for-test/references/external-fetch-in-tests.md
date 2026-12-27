@@ -8,7 +8,7 @@ SKILL.md §5.3 之細則.`mocha --parallel` 之 worker 是各自獨立之行程:
 4. **`before` 啟動瀏覽器(可能遇首次安裝)之時限**取啟動套件之建議常數(w-playwright `LAUNCH_HOOK_TIMEOUT_MS`),先驗為有限正整數(`this.timeout(undefined)` 會變成無上限);只寫在一檔一次之 `before`,不寫在 `beforeEach`.同一 `before` 先後做兩件事者,時限相加.
 5. **測試不連 CDN**:以 w-package-tools-e2e 之 `createCdnLocal` 把外部網址導到本地副本,未列入清單者拋錯;不為此把前端依賴加回 `dependencies`.使用要點:
    - 本機回送位址須放行;使用端自己之路由用 `route.fallback()`,不用 `route.continue()`(會繞過攔截而直達真實來源,只有斷網才現形,驗收須含斷網情境).
-   - 違規以「有無」斷言,不斷言筆數.
+   - 違規以「有無」斷言,不斷言筆數.證明頁面已導向本地副本者,以 `onTrace` 之 `served` 事件收集網址,去重後與清單比對,同樣不比次數:同一網址請求幾次由瀏覽器決定,且隨版本而變(同頁兩個同網址之 `<img>`,掛著 `route` 時 Chromium 159 實測 1 次,161 有使用端回報 2 次).清單內之網址未經副本而連線失敗或被中止者不記為違規,故網址清單與違規兩項都要斷言.
    - 頁面之 WebSocket 不經 `route`,也不發 `request` 事件,只有頁面之 `websocket` 事件;`route.fetch()` 由測試端(Node)直接取回,頁面之 `request` 事件只見原網址.證明不外連時兩者另行監看.
    - 掛了 `route` 即沒有 HTTP 快取,與快取有關之案見 [stand-ins.md](stand-ins.md) 第 1 點.
    - 自測「載入失敗處置」時對 `fetch()` 以錯誤狀態回應會被記為違規,該段不掛違規斷言.
@@ -19,7 +19,7 @@ SKILL.md §5.3 之細則.`mocha --parallel` 之 worker 是各自獨立之行程:
 
 ## 以真瀏覽器測函式庫行為(非 e2e 流程)
 
-- 被測碼以 `page.route` 之虛擬主機加 import map 自 `src` 載入,不開埠、不經 `dist`(可能過期,且變異工具改 `src` 對它無效).`/node_modules/` 之請求依 Node 解析慣例逐層向上找:發布包配置中依賴被提升到上層.
+- 被測碼以 `page.route` 之虛擬主機加 import map 自 `src` 載入,不開埠、不經 `dist`(可能過期,且變異工具改 `src` 對它無效).須打包才載得進頁面者(如 `.vue`),於 `before` 自 `src` 打包到 `test/_tmp/<案名>/`:發布流程多為先測試後建置,載入既有之 `dist` 時全綠也沒驗到本次修改.`/node_modules/` 之請求依 Node 解析慣例逐層向上找:發布包配置中依賴被提升到上層.
 - 斷言用行為量測(尺寸、色塊、同次兩次輸出相等),不與固定標準圖逐像素比.
 - 修前紅與變異以環境變數令路由改供另一份被測檔,並以一案證明換檔生效.
 - 斷言瀏覽器自有之行為(聚焦後之捲動、`scrollIntoView` 落點)時,以同頁同內容之原生元素為 oracle,不自行假設「目標整個可見」.

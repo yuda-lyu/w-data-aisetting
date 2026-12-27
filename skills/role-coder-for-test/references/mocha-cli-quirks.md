@@ -6,6 +6,7 @@
    - `--parallel` 下,案例結束後才拋之例外或拒絕(未清之計時器、未等待之 Promise)使工作者崩潰:他檔仍在跑時,照列各案後即結束,查輸出中段之錯誤堆疊.各檔皆已跑完時則照常印出摘要、離開碼 0 而錯誤完全不見:有摘要也不保證沒有遲到之例外,須由測試自行收集([mutation.md](mutation.md) 第 7 點).無摘要時先前各案之失敗細節也不印出:逐檔單獨、不帶 `--parallel` 重跑,或用於 `fail` 事件當下即印錯誤之 reporter.
    - 循序執行且 `--reporter json` 時,錯誤物件帶 BigInt 之自有屬性:無結果檔、無輸出.
    - 循序執行時案內呼叫 `process.exit(0)`.
+   - 循序執行時,案內以替身換掉 `process.exit` 驗停止程序,而斷言先失敗:`finally` 還原後,仍在進行之停止程序呼叫到真的 `process.exit(0)`,失敗摘要不印、其後各案不跑.平時全綠,只在該案失敗時發生:還原之前先等停止程序結束,並使該案失敗一次,確認看得到失敗摘要.
    - 循序執行時,非同步案之斷言失敗,而 `actual` 與 `expected` 之標籤(`Symbol.toStringTag`)皆為 `Array`、其中至少一側不是真陣列:產生差異文字時拋 `value.map is not a function`,其後各案不跑.測這類物件以布林斷言(`assert.equal(r === row, true)`).
 2. 案內之 `unhandledRejection` 不使該案失敗,見 [mutation.md](mutation.md) 第 7 點.
 3. 檔內之 `this.timeout(N)`(`describe` 或 `it`)蓋過命令列 `--timeout`;以命令列縮短等待前先 Grep `this.timeout(`.`this.timeout(undefined)` 與 `NaN` 不報錯,也不沿用命令列值,而是**變成無上限**:由常數給值者先驗為有限正整數.

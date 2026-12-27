@@ -14,13 +14,14 @@
 
 | 技能 | 核心字數上限(code point) | 現值 |
 |---|---|---|
-| role-coder-for-test | 9,500 | 約 8,700 |
-| role-coder-for-validate | 11,000 | 約 10,700 |
+| role-coder-for-test | 9,500 | 約 8,840 |
+| role-coder-for-validate | 11,000 | 約 10,720 |
 | role-coder-for-test-e2e | 14,000 | 約 11,900 |
 
 - 量測:`node tools/count-core.mjs --refs`(第一行 `COUNT-CORE over=0 refsOver=0`);參考檔全部在 12,000 內。
 - 新規則先查全庫是否已有等價者;屬特定情境者寫入該情境之參考檔,並確認核心之表有一列能以任務書或程式碼內之字眼命中它。
-- 替身、攔截、假伺服器之通則在 `role-coder-for-test/references/stand-ins.md`;服務端點、外部值、序列化、重試之產品端規則在 `role-coder-for-validate/references/服務與外部值.md`.同一主題兩檔各寫一端(測試端、產品端),改其一時核對另一.
+- 替身、攔截、假伺服器與請求次數之斷言在 `role-coder-for-test/references/stand-ins.md`;服務端點、外部值、序列化、重試之產品端規則在 `role-coder-for-validate/references/服務與外部值.md`.同一主題兩檔各寫一端(測試端、產品端),改其一時核對另一.
+- 修前版與變異版之取得有兩法:鏡像(`pre-red-baseline.md` §4)、解析掛鉤換 `src`(同檔 §5);`sandbox-run.md` §3 之掛鉤只管「下游對某套件之匯入」。
 - e2e 之套件行為敘述已對 w-package-tools-e2e 1.0.97、w-playwright 之原始碼核對。範例集中在 `references/e2e-setup-example.md`(取代原最小骨架);範例未以真瀏覽器整份實跑,`createBaselineGate` 之拋錯次序已單獨實跑。
 - validate 內附 `scripts/audit-own-pkg.mjs`(自有套件使用界線掃描,自驗 `audit-own-pkg.selftest.mjs`);`B1_PUBLIC` 已含 w-component-vue 2.5.111 之公開輔助函數。 規則 F1(檔案函數之回傳值未使用,待判讀)於 8 個自有套件實跑 14 處皆屬實,無誤報(2026-12-23).
 
@@ -75,5 +76,5 @@ update-pks 步驟 6 之安裝腳本處置在 `references/install-scripts.md`,沒
 ## 已知缺口與待辦
 
 - 規則帳本 R3(表列命中)、R4(條文寫法)、R9(本機路徑與使用端專案名)、R14(內容取捨)沒有機械檢查,靠人工與主控之 `private-guard`。
-- 只有使用端回報、本庫未重現者:e2e `touch-and-scroll.md` 之負載下補發事件;validate `對拍工具.md` 之壓縮器重排短名、`服務與外部值.md` 之 MongoDB `$in` 含 `null`;檔案總管刪不掉怪異檔名(指令列之行為已實測);validate `對拍工具.md` 之識別碼依首次出現順序編號;test `pre-red-baseline.md` 之多出紅案、`mutation.md` 之候選數。
+- 只有使用端回報、本庫未重現者:e2e `touch-and-scroll.md` 之負載下補發事件;validate `對拍工具.md` 之壓縮器重排短名、`服務與外部值.md` 之 MongoDB `$in` 含 `null`;檔案總管刪不掉怪異檔名(指令列之行為已實測);validate `對拍工具.md` 之識別碼依首次出現順序編號;test `pre-red-baseline.md` 之多出紅案、`mutation.md` 之候選數;test `external-fetch-in-tests.md` 之「掛著 `route` 時同網址圖片請求 2 次」(Chromium 159 測得 1 次,161 未測);e2e `touch-and-scroll.md` 第 9 點之「偶會對調」(159 恆為後一指先到)。
 - 內建於 w-dispatch-ai 之模型條目與供應商目錄會隨時間下架或改價,`dispatch-*` 之模型表以各檔所記之查證日期為準,派工前以該 CLI 之清單指令複查。
