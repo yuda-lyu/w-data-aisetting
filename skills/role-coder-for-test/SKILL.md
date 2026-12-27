@@ -5,7 +5,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 # 測試規範(全層級)
 
-分工:e2e 特有者(操作層級、隔離、標準圖、截圖穩定性)另加 skill[role-coder-for-test-e2e];spec 之缺漏與不符依 skill[role-coder-for-spec];測試全綠只證明回歸未壞,宣告完成之判準依 skill[role-coder-for-validate].
+分工:e2e 特有者(操作層級、隔離、標準圖、截圖穩定性)另加 skill[role-coder-for-test-e2e];spec 之缺漏與不符依 skill[role-coder-for-spec],spec 本身寫得清不清楚用 skill[role-coder-for-test-spec-by-ai];測試全綠只證明回歸未壞,宣告完成之判準依 skill[role-coder-for-validate].
 
 **順序**:讀 spec 列出要斷言之句 → 以下表找出命中之參考檔並讀完 → 寫測試 → 以變異或修前版證明會紅(§10)→ 重跑(§9.3)→ 勾選(§7).
 

@@ -10,7 +10,7 @@
 |---|---|
 | 寫或改程式(含修 bug,重構,順手改);宣告程式完成前;審查他人程式 | role-coder-for-validate |
 | 寫,改,審,跑測試;產 baseline;產測試或示範數據 | role-coder-for-test;檔名含 `e2e-` 或標準圖者另加 role-coder-for-test-e2e |
-| 寫,改,審規格,流程文件,設計文件,呼叫鏈文件;實作或測試時發現與規格不符 | role-coder-for-spec |
+| 寫,改,審規格,流程文件,設計文件,呼叫鏈文件;實作或測試時發現與規格不符 | role-coder-for-spec;規格或說明定稿後要驗讀者做不做得對,另加 role-coder-for-test-spec-by-ai |
 | 任何前端畫面,元件,互動之改動(即使說成搬移或重構) | role-coder-for-ui;Vue 之非同步送出與 `@event` 另加 role-coder-for-vue-ui |
 | [重新設計][重做][要有設計感],或對版面,比例,留白,風格不滿 | role-designer-for-web-redesign |
 | 報告用之成果亮點圖 | role-designer-for-web-showcase(其[重新設計]也走這個) |

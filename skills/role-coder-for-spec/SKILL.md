@@ -32,7 +32,7 @@ spec 是上游真理源：實作、測試、手冊都由 spec 衍生。發現不
 | 建立或更新跨流程共用文件、登記裁決 | `references/shared-conventions.md` |
 | 呼叫鏈文件（trace 某函式、為 spec API event 產出 markdown） | §5＋`references/call-chain-doc.md` |
 
-分工：寫測試另加 skill[role-coder-for-test]，e2e 與標準圖另加 skill[role-coder-for-test-e2e]，由 spec 與標準圖產手冊用 skill[role-writer-for-report-e2e-to-manual]。
+分工：寫測試另加 skill[role-coder-for-test]，e2e 與標準圖另加 skill[role-coder-for-test-e2e]，由 spec 與標準圖產手冊用 skill[role-writer-for-report-e2e-to-manual]。spec 定稿或大改後，要確認沒看過者只依它做得對，用 skill[role-coder-for-test-spec-by-ai]。
 
 ## 1. 什麼算 spec
 

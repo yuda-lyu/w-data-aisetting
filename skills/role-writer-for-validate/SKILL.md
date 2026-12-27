@@ -194,4 +194,4 @@ description: "報告、技術文件、分析、審計結論、交付說明之自
 
 - [references/文句與因果審閱.md](references/文句與因果審閱.md)：lint 與候選掃描之判準、通讀問題表、他案試讀（共用規範、技能、範本放上共用位置前必做）。
 - [references/派工範本.md](references/派工範本.md)：逐句審閱、逐字校對、事實核對之任務書。
-- 怎麼寫：skill[role-writer-for-report]、skill[role-writer-for-report-final]、skill[role-coder-for-spec]。報告描述自己剛寫之程式時，先以 skill[role-coder-for-validate] 驗程式。
+- 怎麼寫：skill[role-writer-for-report]、skill[role-writer-for-report-final]、skill[role-coder-for-spec]。報告描述自己剛寫之程式時，先以 skill[role-coder-for-validate] 驗程式。讀者須照著做之說明（填報、安裝、操作）另以 skill[role-coder-for-test-spec-by-ai] 驗證：逐句核對抓不到「讀得懂但會做錯」。
