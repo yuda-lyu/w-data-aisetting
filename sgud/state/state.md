@@ -73,5 +73,5 @@ update-pks 步驟 6 之安裝腳本處置在 `references/install-scripts.md`,沒
 ## 已知缺口與待辦
 
 - 規則帳本 R3(表列命中)、R4(條文寫法)、R9(本機路徑與使用端專案名)、R14(內容取捨)沒有機械檢查,靠人工與主控之 `private-guard`。
-- 只有使用端回報、本庫未重現者:e2e `touch-and-scroll.md` 之負載下補發事件;validate `對拍工具.md` 之壓縮器重排短名、`服務與外部值.md` 之 MongoDB `$in` 含 `null`;檔案總管刪不掉怪異檔名(指令列之行為已實測)。
+- 只有使用端回報、本庫未重現者:e2e `touch-and-scroll.md` 之負載下補發事件;validate `對拍工具.md` 之壓縮器重排短名、`服務與外部值.md` 之 MongoDB `$in` 含 `null`;檔案總管刪不掉怪異檔名(指令列之行為已實測);validate `對拍工具.md` 之識別碼依首次出現順序編號;test `pre-red-baseline.md` 之多出紅案、`mutation.md` 之候選數。
 - 內建於 w-dispatch-ai 之模型條目與供應商目錄會隨時間下架或改價,`dispatch-*` 之模型表以各檔所記之查證日期為準,派工前以該 CLI 之清單指令複查。
