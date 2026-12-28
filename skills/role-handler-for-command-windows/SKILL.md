@@ -90,7 +90,7 @@ cscript //nologo <技能目錄>/scripts/proc-cmdline.vbs node.exe 1234 | node -p
 - 該腳本查無時不印任何列、離開碼仍為 0;出錯時訊息也在同一輸出.要下[已不存在]之結論前,連同一個確定存在之 PID 一起查作對照.輸出為系統字碼頁(繁體中文為 Big5),不要加 `//U`(接管線時會失敗).
 
 - **由埠找 PID**:node 內用 `wsemi` 之 `execProcessPortPids(port)`.部分 Windows 11 版本之 `netstat` 會漏列監聽中之埠,`netstat` 查無不等於沒有.
-- **是否還在跑**:用 `process.kill(pid, 0)`、`tasklist` 或工作自己寫之 PID 檔.Git Bash 之 `ps` 與 `$!` 是另一套 PID,且不顯示引數,`ps | grep <腳本名>` 一定查不到.
+- **是否還在跑**:用 `process.kill(pid, 0)`、`tasklist` 或工作自己寫之 PID 檔.Git Bash 之 `ps` 與 `$!` 是另一套 PID,且不顯示引數,`ps | grep <腳本名>` 一定查不到.輪詢只用 `process.kill(pid, 0)` 或 PID 檔:`tasklist` 每次另起行程(實測 0.2～1.3 秒),等候者與對象一多即占滿整機;須核對映像名者一次列出全部,由各等候者共用.
 - **結束整棵樹**:Git Bash 寫 `cmd //c "taskkill /F /T /PID <pid>"`,node 內用 `wsemi` 之 `execProcessKillPid(pid)`.要在父行程還在時做;父行程先死,`/T` 就找不到其後代(離開碼 128).
 - **父行程死後,後代會不會留下**:node 父行程之一般後代隨之結束;`detached: true` 之後代,以及 `cmd.exe` 等非 node 父行程之後代會留下.故測試「樹狀收尾」時,孫行程須以 `detached: true` 起,否則只殺父也會通過,測不出差別.
 

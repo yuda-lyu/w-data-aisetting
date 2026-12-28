@@ -18,10 +18,10 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 | 以腳本判定 mocha 是否通過;用 `--grep`、`--timeout`、`--dry-run`、`--reporter json`;有離開碼 0 而無摘要;一批紅案原因不明 | [mocha-cli-quirks.md](references/mocha-cli-quirks.md) |
 | 跑另一個套件之複本、沙箱、發布包解開目錄之測試;把測試拆成數份同時跑;以下游測試預跑改後之套件 | [sandbox-run.md](references/sandbox-run.md) |
 | 被測物會起外部程式或送外部請求(AI CLI、付費 API、寄信),或預設讀寫家目錄;證明不外連、不開安裝版瀏覽器;操作真實桌面;改寫內建模組注入故障 | [external-cli-requests.md](references/external-cli-requests.md) |
-| 測試時下載執行檔、瀏覽器或資料;頁面載入 CDN;以真瀏覽器測函式庫;測試載入 `dist` | [external-fetch-in-tests.md](references/external-fetch-in-tests.md) |
+| 測試時下載執行檔、瀏覽器或資料;頁面載入 CDN;以真瀏覽器測函式庫或包裝它之元件;測試載入 `dist` | [external-fetch-in-tests.md](references/external-fetch-in-tests.md) |
 | 造合成資料;核對統計量;門檻、並列;只用當下以前之資料 | [synthetic-data.md](references/synthetic-data.md) |
 | 寫替身、`route` 攔截、假伺服器、假客戶端、假模型;以 Node 模擬瀏覽器;造斷線、傳到一半中止、連線被拒;斷言請求次數 | [stand-ins.md](references/stand-ins.md) |
-| 無效選項、Proxy、異常檔名、損毀之檔案等敵意輸入;斷言之值為元件實例、DOM 節點、場景等互相參照之物件或很大;斷言輸出不含某內容;主鍵;刪除、清空、殺行程類函數之保護 | [hostile-input-options-identity.md](references/hostile-input-options-identity.md) |
+| 無效選項、Proxy、異常檔名、損毀之檔案等敵意輸入;斷言之值為元件實例、DOM 節點、場景等互相參照之物件或很大;呼叫後呼叫端再改動輸入;斷言輸出不含某內容;主鍵;刪除、清空、殺行程類函數之保護 | [hostile-input-options-identity.md](references/hostile-input-options-identity.md) |
 | 輪詢、重試、節流、防抖、逾時、關閉類函數;`sleep` 後斷言;依整機負載決定等待;訂閱、退訂、互發請求;假時鐘、時鐘撥回;偶發紅、負載試驗;中止;耗時上限、平方走訪、記憶體釋放 | [timer-tests.md](references/timer-tests.md) |
 | 亂數種子;鎖、互斥檔、占用、先讀後寫、他行程競爭、強制終止後還原、判定子行程已結束;收尾刪不掉暫存夾 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
 | 變異驗證與存活者(含以 `getOptReader` 讀選項者);未處理之拒絕;驗收委派撰寫之測試 | [mutation.md](references/mutation.md) |
@@ -36,12 +36,13 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 3. 能驗端到端不變式(外部應用實際查到之結果)就驗它,不只驗中間資料.
 4. 實作把 N 種狀態併成 M 種訊息時,依 skill[role-coder-for-spec] §3 處置,不改測試將就.
 5. 走到產品缺陷之步驟:依 skill[role-coder-for-spec] §3 記入〈已知落差〉,該步拋帶已知缺陷標記之錯誤使 runner 標 pending;不用旗標放行,也不把壞畫面凍結成 baseline.
-6. 同一規則集中為單一包裝、套到 N 個呼叫點時,N 個呼叫點各有接線案(或逐點改回舊寫法確認轉紅),接縫至少一案不用替身;寫替身時列出它比真實環境少了什麼,少掉者各有一案走真的.同一觸發有兩條綁定加去重者(`pointerenter`／`mouseenter`),逐條以合成事件釘住並計次.「`after` 已還原」由未登記該鉤子之後續 `describe` 量測,並斷言前提已發生.兩處重複之常數合併後,變異改植於各使用處.
+6. 同一規則集中為單一包裝、套到 N 個呼叫點時,N 個呼叫點各有接線案(或逐點改回舊寫法確認轉紅),接縫至少一案不用替身;寫替身時列出它比真實環境少了什麼,少掉者各有一案走真的.同一觸發有兩條綁定加去重者(`pointerenter`／`mouseenter`),逐條以合成事件釘住並計次.「`after` 已還原」由未登記該鉤子之後續 `describe` 量測,並斷言前提已發生.
 7. 被驗之物為截止版、過濾後之子集等導出視圖時,oracle 取「以同一份源頭另行建構之同一物」,含界線案與下游讀到之總數.
 8. 斷言「已通過某道檢查」用下一道之固定訊息或副作用,不用「離開碼不是 N」「不含某訊息」.改訊息字樣前,先 Grep 舊字樣於本套件**與下游套件**之測試:負向斷言會假綠.
 9. 事件序列不逐位釘住協定未保證之先後;「沒有收到」以同一通道之哨兵為屏障,不用 `sleep`.訂閱、退訂、請求與回覆之配對見 [timer-tests.md](references/timer-tests.md) §1.
 10. 「不發生」類斷言附對照:同一輸入走不受攔截之路徑時該事確會發生.
 11. **新測試一律用 `assert/strict`**:寬鬆之 `assert.deepEqual` 完全不比期望陣列內之 `null` 元素(`deepEqual([5], [null])` 通過,巢狀亦同;Node 26 實測).既有測試以 Grep 找期望值含 `null` 之 `assert.deepEqual(`,改為 `deepStrictEqual`.但既有之 `assert` 換成 `assert/strict` 後,負向斷言(`notEqual`、`notDeepEqual`)會**變弱**而照樣全綠:`notEqual(x, null)` 不再擋 `undefined`.逐一改為明確斷言.另 `-0` 與 `0` 改判不等:依可觀察之輸出決定,不為通過而改產品.
+12. **位元組值、元件實例、DOM 節點、圖表不用 `equal`、`deepEqual` 比**:不同時展開差異而耗盡記憶體(1 萬位元組之 `Buffer` 即逾 1 GB).改用 `Buffer#equals`、`assert.ok(a === b, <固定訊息>)`,見 `hostile-input-options-identity.md` 第 1 點.
 
 ## 2. 語意斷言為主,pixel baseline 為補強層(雙向約束)
 
@@ -76,7 +77,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 ### 4.1 測試不得改寫版控內之檔
 
-被測物含模組層常數根(如 `ROOT = process.cwd()`),或會自動整理、歸檔、產報告、更新狀態檔時,把資料夾改到暫存夾並不改變該常數根,平時靜默而在檔案逾上限時才改寫.測試須明關該流程;守門比對該根下檔案之大小與修改時間(`afterEach` 記錄、`after` 才失敗),不以「`git status` 乾淨」為證.動態守門平時必綠,另加靜態守門:含該物件之建構呼叫或流程入口字樣之測試檔,須含關閉設定.會觸發者之全集,以隔離複本把檔案補至逾上限、記錄寫檔呼叫取得,不只修被發現之那一檔.
+被測物含模組層常數根(如 `ROOT = process.cwd()`),或會自動整理、歸檔、產報告、更新狀態檔時,把資料夾改到暫存夾並不改變該常數根,平時靜默而在檔案逾上限時才改寫.測試須明關該流程;守門比對該根下檔案之大小與修改時間(`afterEach` 記錄、`after` 才失敗),不以「`git status` 乾淨」為證.動態守門平時必綠,另加靜態守門,見 [source-scan-tests.md](references/source-scan-tests.md).
 
 ## 5. 執行:`package.json`、mocha 與 port
 
@@ -85,7 +86,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
   - 有 parallel:`mocha --parallel \"test/*.test.mjs\" --timeout 180000`
   - 無 parallel:`mocha --no-parallel \"test/*.test.mjs\" --timeout 180000`
 - **離開碼 0 不等於通過**:須見摘要行(`N passing`)、失敗為 0、案數相符.`--parallel` 之工作者崩潰時離開碼仍為 0 而沒有摘要;發布腳本與變異工具亦依此判.
-- 埠:對外服務與 e2e 用固定基準埠 ≥ 8000 且低於本機臨時埠範圍之起點(預設 49152,可能已被改低;查法見 skill[role-handler-for-network-windows] §4),寫死不隨機,e2e 以 w-package-tools-e2e 之 `reserveE2ePorts` 依占用位移;測試自用之夾具伺服器用 `listen(0, '127.0.0.1')`(不給位址即聽全部介面);被測物只收固定埠時用 ≥ 8000 且與他套件錯開者,不用 8080、8091 等常見埠.
+- 埠:對外服務與 e2e 用固定基準埠 ≥ 8000 且低於本機臨時埠範圍之起點(預設 49152,可能已被改低;查法見 skill[role-handler-for-network-windows] §4),寫死不隨機,e2e 以 w-package-tools-e2e 之 `reserveE2ePorts` 依占用位移;測試自用之夾具伺服器用 `listen(0, '127.0.0.1')`(不給位址即聽全部介面);被測物只收固定埠時用 ≥ 8000 且與他套件錯開者,不用 8080、8091 等常見埠與本機常駐服務之埠(如事件中樞之 8717).
 - 用到全機單一資源者(Office COM、桌面滑鼠鍵盤、螢幕截圖)集中於同一測試檔依序執行;殘留檢查只認本測試建立者(PID 或專屬前綴).Office 另見 skill[role-coder-for-office-com].
 - 逾 2 分鐘之執行依 skill[role-handler-for-schedule-session].
 
@@ -95,7 +96,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 ### 5.2 會起外部程式、送外部請求(外部 CLI、付費 API)或動到家目錄之測試
 
-守門寫在測試內:PATH 移除真實 CLI 並驗證、`fetch` 換替身.修前版與變異可能退回預設執行檔或官方端點而真的計費.被測物未給路徑或埠即用家目錄、預設服務者,每個測試檔之第一個匯入先把家目錄之環境變數指到自建空夾,`./tmp/` 之探測腳本亦同:只靠逐案傳隔離參數,寫錯一次就動到真實資料.見 [external-cli-requests.md](references/external-cli-requests.md) §1.
+守門寫在測試內:PATH 移除真實 CLI 並驗證、`fetch` 換替身.修前版與變異可能退回預設執行檔或官方端點而真的計費.被測物未給路徑或埠即用家目錄、預設服務者,每個測試檔之第一個匯入先把家目錄之環境變數指到自建空夾,`./tmp/` 之探測腳本亦同.見 [external-cli-requests.md](references/external-cli-requests.md) §1.
 
 ### 5.3 測試時取得外部執行檔、資料或 CDN 函式庫
 
@@ -140,7 +141,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 5. 短暫觀察窗只准用於否定斷言;不以重試或加大 timeout 掩蓋.
 6. 加回調之函數補五種回調案;包一層使用端回調者交還其回傳值(`return cb(ev)`).
 7. 穩定與否以負載試驗判;壓不出來之延後時序以注入延遲之替身重現.
-8. 測試所起之計時器、瀏覽器、扣住之回應,於 `afterEach` 一律停止、關閉、放行.
+8. 測試所起之計時器、瀏覽器、扣住之回應與閘門、未結束之交易與鎖,於 `afterEach` 一律停止、關閉、放行:只寫在斷言之後者,斷言一失敗就沒執行,其後各案連帶逾時.
 
 ## 9. 含隨機性、鎖與並行之測試
 
@@ -168,4 +169,4 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 ## 12. 依時區與「現在」之測試
 
-多時區以子行程 `env.TZ` 指定並斷言偏移已生效;在 Git Bash 以 `TZ=… node` 迴圈跑,實際都在本機時區.時刻含夏令期間午夜後 1 小時內者(固定用冬令偏移會算成前一日).見 [timezone-now.md](references/timezone-now.md).
+多時區以子行程 `env.TZ` 指定並斷言偏移已生效;在 Git Bash 以 `TZ=… node` 迴圈跑,實際都在本機時區.時刻含夏令期間午夜後 1 小時內者.見 [timezone-now.md](references/timezone-now.md).

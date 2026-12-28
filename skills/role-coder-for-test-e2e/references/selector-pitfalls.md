@@ -1,6 +1,6 @@
 # 定位、點擊、輸入、鍵盤焦點、命中範圍
 
-**何時讀**：寫或改操作步驟；點擊逾時或點了沒反應；以座標點擊或依位置挑目標；輸入漏字；鍵盤測試；以 `elementFromPoint` 判定可點範圍。等待之寫法見 [waits-and-sync.md](waits-and-sync.md)。
+**何時讀**：寫或改操作步驟；點擊逾時或點了沒反應；以座標點擊或依位置挑目標；輸入漏字；鍵盤測試；輸入法組字中之按鍵；以 `elementFromPoint` 判定可點範圍。等待之寫法見 [waits-and-sync.md](waits-and-sync.md)。
 
 ## 1. 定位與點擊
 
@@ -24,6 +24,7 @@
 
 - 要從頁首重新 Tab，用 `page.reload()`、新頁或換查詢字串之導覽。`blur()` 與 `goto` 同一網址都不重設 Tab 起點。
 - 按 Esc、Enter、方向鍵之前，先斷言焦點在預期元素，並斷言按鍵前之正向狀態（提示已顯示）。否則焦點根本不在時，「按 Esc 後提示不存在」照樣成立。
+- **輸入法組字中之按鍵**：以 CDP `Input.imeSetComposition` 開始組字後再送真按鍵，事件之 `isComposing` 才為真。直接按鍵、以 `keyboard.type` 輸入中文（只有 `input` 事件，沒有 `keydown`）都走不到該分支（實測）。
 
 ## 4. 命中範圍之幾何驗證
 

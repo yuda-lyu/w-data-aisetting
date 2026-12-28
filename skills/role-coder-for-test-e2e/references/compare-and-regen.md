@@ -30,6 +30,6 @@
 
 ## 4. 改共用層、旗標或預設外觀時之證明
 
-- **等價驗證**（共用層、管線、helper 改寫）：改前後各以 `E2E_BASELINE_OUT_DIR` 產一套 → `compareImageDirs` 比對 → `--write-mode changed` 零寫出 → `test/pics` 之 git status 不變。任一張計數大於 0 即不等價，在容差內也要重產（`changed` 只寫出超過容差者，零寫出不足以證明）。計數 0 而 RGBA 不同者也不算等價（門檻內之整片微小色差不計數），登錄漂移點（座標、色差上限、成因）才可歸等價。
+- **等價驗證**（共用層、管線、helper 改寫）：改前後各以 `E2E_BASELINE_OUT_DIR` 產一套 → `compareImageDirs` 比對（給 `sideBySideDir` 即輸出 A、B、差異之並排圖供目視）→ `--write-mode changed` 零寫出 → `test/pics` 之 git status 不變。任一張計數大於 0 即不等價，在容差內也要重產（`changed` 只寫出超過容差者，零寫出不足以證明）。計數 0 而 RGBA 不同者也不算等價（門檻內之整片微小色差不計數），登錄漂移點（座標、色差上限、成因）才可歸等價。
 - **改預設外觀**而須證明差異只落在預期區域：拍三套隔離輸出——改前、改後、把該預設翻回舊值；第三套應與改前一致，否則差異另有來源。只對照版控標準圖會把雜訊與真差異混在一起。
 - 重產後看 `git diff --stat test/pics` 只有預期之檔，並做 pixel-mismatch-diagnosis.md §4 之認證。

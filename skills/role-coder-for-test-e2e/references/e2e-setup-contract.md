@@ -15,14 +15,14 @@
 | C1 | `launchBrowser`、`chromiumLaunchArgs` | 案內關閉自動安裝 |
 | C2、C3 | `reserveE2ePorts`、`resolveE2ePort`、`createServiceManager`、`registerCleanupHooks`、`createTempSettings` | 服務清單、就緒判準、需要之設定鍵 |
 | C5 | `openCasePage` | viewport、locale、登入就緒條件 |
-| C6 | `captureStable`、`waitDrawerReady`、`waitColResizeOverlay`、`resetAgGridScroll`、`probeStuckTooltip`、`waitStyleSheets` | settle 組合 |
+| C6 | `captureStable`、`waitDrawerReady`、`waitColResizeOverlay`、`resetAgGridScroll`、`probeStuckTooltip`、`waitStyleSheets`、`withAlertHeld` | settle 組合 |
 | C7 | `captureStableWithBox`、`stepShots`、`itemsUnionBox`、`gridContentBox`、`inkRect`、`canvasInkRects`、`rowBoxSel` | 夾邊方式、整列之容器順序 |
 | C8 | `maskRegions`、`overlayRegions`、`overlayImageAt`、`cropRegion` | 不可固定之值在哪、如何量 |
 | C9 | `assertBaselineMatch`、`createBaselineCollector` | 不經 `runBaselineCase` 者以 `run` 包住案例 |
 | C10、C11 | `typeIntoInput`、`typeIntoNthInput`、`waitUntilExist`、`pollUntil` | 逾時 |
 | C12 | `waitGridIdle`、`waitAlertGone`、`waitScrollIdle` | 範圍、必要選擇器 |
 | C13 | `runBaselineCase`、`createBaselineGate`、`writeBaselineIfChanged`、`createKnownDefect`、`findOrphanBaselines`、`getE2eMode` | 案例宣告 |
-| 驗證 | `reviewPendingShots`、`acceptPendingShots`、`compareImageDirs`、`snapshotBaselines`、`diffBaselineSnapshots`、`runIsolatedE2e`、`assertTextSpec`、`pageHasText` | — |
+| 驗證 | `reviewPendingShots`、`acceptPendingShots`、`compareImageDirs`、`snapshotBaselines`、`diffBaselineSnapshots`、`runIsolatedE2e`、`assertTextSpec`、`pageHasText`（後兩者逐文字節點比對，不判是否看得見：隱藏之字照樣命中，被標籤拆開者找不到） | — |
 | 其他 | `createDistGuard`（測試期間 dist 被改即報）、`warnDistStale`（src 比 dist 新即警告）、`createCdnLocal`（CDN 資源改由本機供應，測試不外連） | 目錄、清單 |
 
 **既有專案改用套件，要證明標準圖沒變**：①`snapshotBaselines('./test/pics')`。②以現行碼產到暫存目錄（`E2E_BASELINE_OUT_DIR=./test/_tmp/eqv-0`）作對照。③先換共用層、再換測試檔，各再產一次，以 `compareImageDirs` 比對，不同者逐張歸因。④`--write-mode changed` 實跑須零寫出。⑤mocha 全跑、單案、逐檔 runner 各跑一次。⑥`diffBaselineSnapshots` 為 unchanged。參考片段自舉（`_ref` 類）不受暫存目錄影響，先確認該類檔案皆已存在，否則會寫進正式目錄。
@@ -74,7 +74,7 @@
 
 ## C7 captureStableWithBox（紅框後合成）
 
-- 紅框畫在截圖之後，不注入 DOM。目標、遮罩、捲動量都在截圖前同一時點量。
+- 紅框畫在截圖之後，不注入 DOM。目標、遮罩、捲動量都在截圖前同一時點量，並依 `shotOpts` 換算座標：自訂 `capture` 改變截圖範圍（視窗、`clip`）者，同一參數須另給 `opt.shotOpts`，否則框與遮罩錯位。
 - 目標找不到、尺寸為 0 或夾邊後過小即拋錯；確屬設計才給 `allowNoBox:true`。選擇器、Locator 與帶 `probe` 之量測型目標被別的元素蓋住也會拋錯（`coverCheck`）；直接給定之矩形與未帶 `probe` 者（`gridContentBox`、以選擇器字串給定之 `itemsUnionBox`）不檢查遮蔽，須另以 `elementFromPoint` 或目視確認。
 - 只有陣列之第一個目標會被捲入視窗，所以順序會影響截圖；表格整列要聯集中央與固定欄兩個容器，用 `rowBoxSel(i, { order, scope })`，對話框內之列要給 `scope`。
 - 框線與內容之距離、一組多個項目、畫布上之目標，見 [baseline-as-manual.md](baseline-as-manual.md) §3。
