@@ -19,7 +19,7 @@
 | 把網路查到的內容當結論或依據 | role-researcher-for-validate |
 | 選定,實作,審查數值,幾何,統計或領域計算方法 | role-researcher-for-calculation |
 | 用資料判斷[X 有沒有用][哪個設定較好] | role-researcher-for-hypothesis |
-| Windows:殺行程,查行程命令列,大量檔案刪除或複製,目錄連結,robocopy,起 chrome 或 chromium(含 playwright,puppeteer 之一次性截圖,繪圖,自檢),背景腳本再起子行程,`spawn` 失敗,鎖檔 `EPERM`／`EBUSY`,`.bat`,PowerShell,跨 shell 傳路徑,剛改過環境變數而外部程式像沒讀到,長時間背景計算比預期慢 | role-handler-for-command-windows |
+| Windows:殺行程,查行程命令列,大量檔案刪除或複製,目錄連結,robocopy,起 chrome 或 chromium(含 playwright,puppeteer 之一次性截圖,繪圖,自檢),背景腳本再起子行程,`spawn` 失敗,鎖檔 `EPERM`／`EBUSY`,`.bat`,PowerShell,判斷檔案之換行,跨 shell 傳路徑,剛改過環境變數而外部程式像沒讀到,長時間背景計算比預期慢 | role-handler-for-command-windows |
 | 以 COM 驅動 Word,Excel,PowerPoint | role-coder-for-office-com |
 | 以檔案或資料夾當階段中介之排程管線 | role-coder-for-file-pipeline |
 | 指令預估超過 2 分鐘;[現在停下,之後被叫醒再繼續];用到 `Monitor`,`sleep`,`CronCreate`,`ScheduleWakeup` | role-handler-for-schedule-session |

@@ -15,7 +15,7 @@
 | 技能 | 核心字數上限(code point) | 現值 |
 |---|---|---|
 | role-coder-for-test | 9,500 | 約 9,030 |
-| role-coder-for-validate | 11,000 | 約 10,720 |
+| role-coder-for-validate | 11,000 | 約 10,970(下次增補前須先把部分內容移到參考檔) |
 | role-coder-for-test-e2e | 14,000 | 約 11,900 |
 
 - 量測:`node tools/count-core.mjs --refs`(第一行 `COUNT-CORE over=0 refsOver=0`);參考檔全部在 12,000 內。
@@ -76,5 +76,5 @@ update-pks 步驟 6 之安裝腳本處置在 `references/install-scripts.md`,沒
 ## 已知缺口與待辦
 
 - 規則帳本 R3(表列命中)、R4(條文寫法)、R9(本機路徑與使用端專案名)、R14(內容取捨)沒有機械檢查,靠人工與主控之 `private-guard`。
-- 只有使用端回報、本庫未重現者:e2e `touch-and-scroll.md` 之負載下補發事件;validate `對拍工具.md` 之壓縮器重排短名、`服務與外部值.md` 之 MongoDB `$in` 含 `null`;檔案總管刪不掉怪異檔名(指令列之行為已實測);validate `對拍工具.md` 之識別碼依首次出現順序編號;test `pre-red-baseline.md` 之多出紅案、`mutation.md` 之候選數;test `external-fetch-in-tests.md` 之「掛著 `route` 時同網址圖片請求 2 次」(Chromium 159 測得 1 次,161 未測);e2e `touch-and-scroll.md` 第 9 點之「偶會對調」(159 恆為後一指先到);`role-coder-for-vue-ui` §6 第 7 點之「每次拖曳後持續移動不止」;test `external-fetch-in-tests.md` 之「包裝第三方函式庫之元件」一點(出自一個套件之隨機檢查)。
+- 只有使用端回報、本庫未重現者:e2e `touch-and-scroll.md` 之負載下補發事件;validate `對拍工具.md` 之壓縮器重排短名、`服務與外部值.md` 之 MongoDB `$in` 含 `null`;檔案總管刪不掉怪異檔名(指令列之行為已實測);validate `對拍工具.md` 之識別碼依首次出現順序編號;test `pre-red-baseline.md` 之多出紅案、`mutation.md` 之候選數;test `external-fetch-in-tests.md` 之「掛著 `route` 時同網址圖片請求 2 次」(Chromium 159 測得 1 次,161 未測);e2e `touch-and-scroll.md` 第 9 點之「偶會對調」(159 恆為後一指先到);`role-coder-for-vue-ui` §6 第 7 點之「每次拖曳後持續移動不止」;test `external-fetch-in-tests.md` 之「包裝第三方函式庫之元件」一點(出自一個套件之隨機檢查);2026-12-29 收入而條文標「使用端回報」者:test `stand-ins.md` 第 7 點之「回單一位址時改聽全部介面」、第 19 與 21 點,`randomness-locks-concurrency.md` 第 5 點之比率,`external-cli-requests.md` §1 第 13 點;office-com §3 之最近使用清單與 255 字元;command-windows §3 之 WMI 配額次數;vue-ui §6 第 3、10 點;validate `服務與外部值.md` §1 第 5 點。
 - 內建於 w-dispatch-ai 之模型條目與供應商目錄會隨時間下架或改價,`dispatch-*` 之模型表以各檔所記之查證日期為準,派工前以該 CLI 之清單指令複查。

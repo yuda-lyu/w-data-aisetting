@@ -29,7 +29,8 @@ description: "盤查與清理 Claude Code、Codex、OpenCode、Antigravity(agy)�
 - 查 `cleanupPeriodDays` 只 Grep 該鍵,不讀整份設定(`env` 可能有金鑰);要長期生效,改設定庫之 `settings_global.json`(依全域設定 §13 通報),不改 `~/.claude/settings.json`(同步時整檔覆蓋).
 - `agy conversations compact` 保留原檔作備份,要 `--delete-backups` 才真的釋放空間.
 - `opencode session list` 只列目前目錄所屬專案之 session;要全部以 `opencode db "select id, directory, time_updated from session"` 取得.
-- OpenCode 之 VACUUM 須先關閉全部 opencode 行程,並留足與資料庫同量之暫存空間(本機未實跑).不要以換新資料庫代替,會丟掉全部 session.
+- OpenCode 之 `session delete` 一次一筆、各起一次行程,每筆約 1.3～1.8 秒(實測 922 筆約 20 分鐘):多筆者背景執行,逐筆看離開碼.
+- OpenCode 之 VACUUM 須先關閉全部 opencode 行程;它只寫出剩餘之內容,所需暫存空間約等於刪除後剩下之量(實測 3.70 GB 之庫清空 session 後,1 秒縮為 0.3 MB,其後 `opencode session list` 正常),內容多半還在者仍須留足與資料庫同量之空間.不要以換新資料庫代替,會丟掉全部 session.
 - 手刪 Codex 之 `sessions/` 或 agy 之 `conversations/` 可能留下指向不存在紀錄之索引,優先用官方指令.
 
 **刪了會失去什麼**(寫進清單):`projects/` 失去續接、回溯與自動記憶;`file-history/` 失去過去 session 之檢查點還原;`history.jsonl` 失去輸入歷史;`debug/`、`plans/`、`shell-snapshots/` 無可見損失;他家失去該對話之續接與查核依據.

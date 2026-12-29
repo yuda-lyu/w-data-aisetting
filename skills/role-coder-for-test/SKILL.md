@@ -15,7 +15,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 
 | 情境 | 參考檔 |
 |---|---|
-| 以腳本判定 mocha 是否通過;用 `--grep`、`--timeout`、`--dry-run`、`--reporter json`;有離開碼 0 而無摘要;一批紅案原因不明 | [mocha-cli-quirks.md](references/mocha-cli-quirks.md) |
+| 以腳本判定 mocha 是否通過;用 `--grep`、`--timeout`、`--dry-run`、`--reporter json`;有離開碼 0 而無摘要;一批紅案原因不明;共用輔助包裝 `it`、`describe` | [mocha-cli-quirks.md](references/mocha-cli-quirks.md) |
 | 跑另一個套件之複本、沙箱、發布包解開目錄之測試;把測試拆成數份同時跑;以下游測試預跑改後之套件 | [sandbox-run.md](references/sandbox-run.md) |
 | 被測物會起外部程式或送外部請求(AI CLI、付費 API、寄信),或預設讀寫家目錄;證明不外連、不開安裝版瀏覽器;操作真實桌面;改寫內建模組注入故障 | [external-cli-requests.md](references/external-cli-requests.md) |
 | 測試時下載執行檔、瀏覽器或資料;頁面載入 CDN;以真瀏覽器測函式庫或包裝它之元件;測試載入 `dist` | [external-fetch-in-tests.md](references/external-fetch-in-tests.md) |
@@ -26,7 +26,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 | 亂數種子;鎖、互斥檔、占用、先讀後寫、他行程競爭、強制終止後還原、判定子行程已結束;收尾刪不掉暫存夾 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
 | 變異驗證與存活者(含以 `getOptReader` 讀選項者);未處理之拒絕;驗收委派撰寫之測試 | [mutation.md](references/mutation.md) |
 | 取修前版作先紅後綠、對拍或比對 lint;以解析掛鉤把 `src` 換成修前版、變異版 | [pre-red-baseline.md](references/pre-red-baseline.md) |
-| 掃描原始碼之守門測試;去識別檢查 | [source-scan-tests.md](references/source-scan-tests.md) |
+| 掃描原始碼之守門測試;去識別檢查;文件清單、公開範例與程式相符之測試 | [source-scan-tests.md](references/source-scan-tests.md) |
 | 取今日或現在、時區換算、多時區 | [timezone-now.md](references/timezone-now.md) |
 
 ## 1. 測試是規格的翻譯,不是現狀的指紋
