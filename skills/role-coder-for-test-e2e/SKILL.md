@@ -316,6 +316,7 @@ setup 最上層先 `reserveE2ePorts([全部基準埠])`，其後一切埠由解�
 - [ ] 操作無 L4–L6；每條斷言對得到 spec；否定斷言有正向證據；沒有默默略過之步驟
 - [ ] spec 不足之處已回 spec 補，未在測試端自行發明
 - [ ] 每步兩張、一圖一框，spec 與註解之「框住…」一致；已逐張看過、同類全查、交使用者審
+- [ ] 有自行繪製之小元件者：另以螢幕縮放 125%、150% 各驗一次置中（啟動參數 `--force-device-scale-factor` 加 context `viewport: null`；只設 `deviceScaleFactor` 重現不出，見 skill[role-coder-for-ui] §4）；語意斷言即可，標準圖維持 100%
 - [ ] 產製與比對同一函數；差異已對應到元素；重產有授權且 `git diff --stat test/pics` 只有預期之檔
 - [ ] 契約無缺口並已跑 `e2e-setup-contract.md` 之 Audit；條件式契約標適用或不適用；映射表已更新
 - [ ] 單跑與全跑一致；無殘留服務與行程（非自己起的已回報）；`test/_tmp/`、`./tmp/` 已清
