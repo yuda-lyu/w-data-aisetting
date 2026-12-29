@@ -55,6 +55,7 @@ description: "Windows 上殺行程、查行程命令列或父行程,刪除或複
 - 由 node 以 `bash -c <字串>` 執行時,連續兩個反斜線會變一個.含反斜線之腳本改用 `spawnSync('bash', ['-s'], { input })`.
 - 程式以 git 指令取路徑再開檔者用 `-z` 或 `-c core.quotepath=off`:預設把中文檔名輸出成帶引號之八進位跳脫,開檔失敗後常被當成不存在而略過.
 - 路徑經組裝者,寫入前印出絕對路徑,寫入後確認落點;發現寫錯位置所生之資料夾,徵求使用者允許後才刪.
+- `cmd` 之 `set X=值 && 指令` 會把 `&&` 前之空白納入變數值(作路徑時資料夾名以空白結尾),寫成 `set "X=值" && 指令`.
 - **不執行 `npm help <指令>`**:Windows 上會在使用者桌面開瀏覽器說明頁.查用法寫 `npm <指令> --help`.
 
 ### 2.5 判斷換行
@@ -63,7 +64,7 @@ description: "Windows 上殺行程、查行程命令列或父行程,刪除或複
 
 **Git Bash 之 `sed -i` 會把 CRLF 檔整檔改成 LF,沒有訊息,樣式一處都沒命中時亦然**;`awk` 重印同此.改 CRLF 檔用 Edit;要用 `sed` 時加 `-b`(保留 CR,但樣式之 `$` 前面多一個 CR,`c$` 不會命中).
 
-`core.autocrlf=true` 下,`git apply` 會把 LF 檔寫成 CRLF,Write 重寫 CRLF 檔或在 CRLF 庫新增檔則得 LF,`git diff` 看不出整檔換行變動.做完這些動作後以 `git ls-files --eol`(未追蹤者加 `--others`)比對 `w/` 欄,不符者轉回;能用 Edit 就不整檔重寫.
+`core.autocrlf=true` 下,`git apply` 會把 LF 檔寫成 CRLF,Write 重寫 CRLF 檔或在 CRLF 庫新增檔則得 LF,`eslint --fix` 於 CRLF 檔新增之行為 LF(成混合行尾),`git diff` 看不出整檔換行變動.做完這些動作後以 `git ls-files --eol`(未追蹤者加 `--others`)比對 `w/` 欄,不符者轉回;能用 Edit 就不整檔重寫.
 
 ### 2.6 原子寫入:同夾暫存檔再改名
 
