@@ -43,6 +43,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 10. 「不發生」類斷言附對照:同一輸入走不受攔截之路徑時該事確會發生.
 11. **新測試一律用 `assert/strict`**:寬鬆之 `assert.deepEqual` 完全不比期望陣列內之 `null` 元素(`deepEqual([5], [null])` 通過,巢狀亦同;Node 26 實測).既有測試以 Grep 找期望值含 `null` 之 `assert.deepEqual(`,改為 `deepStrictEqual`.但既有之 `assert` 換成 `assert/strict` 後,負向斷言(`notEqual`、`notDeepEqual`)會**變弱**而照樣全綠:`notEqual(x, null)` 不再擋 `undefined`.逐一改為明確斷言.另 `-0` 與 `0` 改判不等:依可觀察之輸出決定,不為通過而改產品.
 12. **位元組值、元件實例、DOM 節點、圖表不用 `equal`、`deepEqual` 比**:不同時展開差異而耗盡記憶體(1 萬位元組之 `Buffer` 即逾 1 GB).改用 `Buffer#equals`、`assert.ok(a === b, <固定訊息>)`,見 `hostile-input-options-identity.md` 第 1 點.
+13. **逐元素比對之前先斷言形狀**(列數與各列長度):以被測結果自身之長度作迴圈界(`for (let i = 0; i < res.length; i++)`)者,結果為空陣列、空列或少一列時零次斷言而通過.以「回空陣列」「回空列」「少一列」三種變異證明會紅.
 
 ## 2. 語意斷言為主,pixel baseline 為補強層(雙向約束)
 
