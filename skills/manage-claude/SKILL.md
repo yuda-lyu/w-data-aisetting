@@ -1,6 +1,6 @@
 ---
 name: manage-claude
-description: "管理本機 Claude Code 之多個訂閱帳號(w-manage-ai):列出帳號與各自 5 小時、7 天額度,切換到指定帳號,額度達門檻時自動換下一個,維持各帳號之登入,記錄每月贈送之 API 額度,設定開機自動監看.使用者要換 Claude 帳號、比較各帳號額度、額度快用盡要自動換、問本機登入哪些帳號、帳號顯示須重新登入或可能過期時使用;只在使用者要求時切換或起監看."
+description: "管理本機 Claude Code 之多個訂閱帳號(w-manage-ai):列出帳號與 5 小時、7 天額度,切換帳號,額度達門檻自動換下一個,不切換而以另一帳號派工用盡其額度,維持各帳號之登入,記錄每月贈送之 API 額度,開機自動監看.使用者要換 Claude 帳號、比較或用完各帳號額度、額度快用盡要自動換、問本機登入哪些帳號、帳號顯示須重新登入或可能過期時使用;只在使用者要求時切換或起監看."
 ---
 
 # manage-claude — 本機 Claude 多帳號之列出、切換、自動輪換與維持登入
@@ -22,6 +22,7 @@ description: "管理本機 Claude Code 之多個訂閱帳號(w-manage-ai):列出
 | 只檢查一次,達門檻才換 | `node <M>/claudeRotate.mjs` |
 | 盯著,達門檻就換,換完即結束(§5) | `node <M>/claudeRotate.mjs --interval 1 --until-switched --log <檔>`,以 detached 執行 |
 | 查、停監看者 | `node <M>/claudeRotate.mjs --status`、`--stop` |
+| 不切換,只讓單次派工用另一帳號(§11) | 見 [references/other-account.md](references/other-account.md) |
 | 維持各帳號之登入(§7):一次、常駐 | `node <M>/claudeKeep.mjs`、`node <M>/claudeKeep.mjs --interval 10` |
 | 每月贈送之 API 額度(§8):記錄、列出 | `node <M>/claudeCredit.mjs` |
 | 開機自動監看(§6) | `node <M>/claudeAutostart.mjs --xml <檔>` |
@@ -101,6 +102,7 @@ node <M>/claudeRotate.mjs --status
 - 一台只容一個監看者(含他 session 與開機監看所起者).已有時新起者印其資訊即結束,回報既有者,不重試.
 - 判準:使用中帳號之 5 小時或 7 天視窗(不計單一模型之視窗)達門檻即換.門檻預設 99.5,`--threshold N` 可改;候選預設為全部槽位,`--emails a,b` 指定順序與範圍.
 - 換到已確認未達門檻之帳號即結束;全部帳號都達門檻時留在原帳號,續等至有帳號重置.
+- 剛換下之帳號通常還剩約 0.5%(門檻 99.5);要用盡者依 §11,於監看者結束後以它派一件工作.
 - 提前停止用 `--stop`,不要殺行程:殺在切換中途會使憑證與帳號資訊不一致.
 
 離開碼(`claudeRotate`):0 完成(含未達門檻、已有監看者);1 查不到額度、前一次切換未完成、`--stop` 逾時或執行失敗;2 參數錯誤;3 使用中帳號已達門檻而無可用帳號;4 可用帳號不足 2 個.
@@ -153,3 +155,10 @@ access token 約 8 小時到期,沒在使用之帳號無人換新就查不到額
 ## 10. 背景接收通知
 
 等 issue 結案、等某時刻等,用本機事件中樞,不自己輪詢:見 skill[role-handler-for-ai-event].中樞與帳號切換互不相干,換帳號期間之事件不會遺失.
+
+## 11. 不切換而讓單次派工用另一帳號
+
+換帳號後把剛換下、快用完之帳號用盡,或另一帳號額度尚多而即將重置時,不必換回去:以該帳號之槽位作為單次 `claude -p` 之 `CLAUDE_CONFIG_DIR`,只影響該行程;額度用盡(`errorType` 為 `quota`)時,把對話紀錄複製回使用中之設定夾,以使用中帳號續接同一對話(實測可行).
+
+- 只在使用者或專案規範要求時用;條件、可直接取用之範例與限制見 [references/other-account.md](references/other-account.md),照其條件全部成立才派.
+- 執行期間不切換到該帳號,也不起監看;使用中帳號已用 90% 以上者不派.

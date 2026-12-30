@@ -150,5 +150,6 @@ Max、Ultra、Team 方案每月贈送 API 額度，須先在 claude.ai 的 Billi
 - 結果為 `{ ok, stdout, stderr, code, error, errorType, durationMs, pid, attempts }`。失敗時 `error` 帶輸出尾段，不以全等比對，看 `errorType` 與 `errorDetail.exitCode`。逾時為 `errorType: 'timeout'`；訂閱額度用盡為 `errorType: 'quota'`（`w-dispatch-ai` 1.0.168 起），算得出重置時刻時另帶 `limitUntil`，此時產物可能只做了一半，不要拿來驗收，等重置後重派；權限不足不會有 `errorType`。
 - `dispatchAiFallback(prompt, opt)` 只收兩個引數，選項誤放第三引數會被靜默忽略，派工以 5 分鐘逾時執行。`resolveProviders` 的回傳要檢查 `missing`（條目名打錯）與 `skipped`（缺金鑰）。
 - 遞補層的訂閱條目預設先查額度，任一視窗用量達 95% 就略過（`errorType: 'quota'`、`attempts: 0`）；換帳號後以 `wda.forgetQuota(store, 'claude')` 清帳。直接呼叫 `dispatchClaude()` 不查。
+- 不切換使用中帳號，只讓這次派工用另一個已登入的訂閱帳號（例如把即將重置的剩餘額度用完）：依 skill[manage-claude] §11。
 
 其他選項與細節依 [dispatch-common.md](references/dispatch-common.md)〈表以外的細節一律查原始碼〉。
