@@ -77,7 +77,7 @@ description: "任何動到前端畫面、元件、互動之任務都先用,即�
 19. **圖示、標籤與文字之垂直對齊**:以漢字本體之墨跡中心為準,不計方括號、引號.
     - 瀏覽器把文字、svg、底色各自取整到整數 px,差值隨頁面位置跳 1px:以 `margin` 或 `padding` 下移 0、0.25、0.5、0.75px 各量一次,平均差 0.5px 內、每次 ±1px 內即可.微調以 `transform` 給,不用 `top`、`margin`.
     - Playwright 之 `deviceScaleFactor` 放大截圖,取整仍同 1 倍;使用者螢幕有縮放時,另以啟動參數 `--force-device-scale-factor` 加 context `viewport: null` 量.
-20. **藏住溢出內容之外殼用 `overflow: clip`**(加 `display: flow-root`),不用 `hidden`:`hidden` 仍會被聚焦、`scrollIntoView`、錨點捲動而使內容錯位.要退回 `hidden` 給舊瀏覽器時以 `CSS.supports` 擇一,不在 Vue 2 之 `:style` 字串重複寫同一屬性(只取後者).驗收:各種捲動後外殼之 `scrollTop`、`scrollLeft` 皆為 0.
+20. **藏住溢出內容之外殼用 `overflow: clip`**(加 `display: flow-root`),不用 `hidden`:`hidden` 仍會被聚焦、`scrollIntoView`、錨點捲動而使內容錯位.要退回 `hidden` 給舊瀏覽器時以 `CSS.supports` 擇一,不在 Vue 2 之 `:style` 字串重複寫同一屬性(只取後者).驗收:各種捲動後外殼之 `scrollTop`、`scrollLeft` 皆為 0.對既有文字加 `overflow: hidden`(單行省略)時,左右各加 2px 內距並以等量負外距抵消:否則沒截到字也會裁掉溢出字框 1px 之反鋸齒,只有逐像素比對看得出(實測).
 21. **容器新增會形成堆疊層之樣式**(`isolation`、`opacity` 小於 1、`transform`、`translate`／`scale`／`rotate`、`filter`、`backdrop-filter`、`perspective`、`clip-path`、`mask`、`will-change`、`contain: layout` 或 `paint`、`content-visibility: auto`、`mix-blend-mode`、`position` 加 `z-index`、flex 或 grid 子元素之 `z-index`;Chromium 159 之 `container-type` 不會):於其內放一個對話框與一個下拉實看.放在格內之 `position: fixed` 對話框,其 `z-index` 出不了該格,會被後面之鄰格蓋住;`transform`、`translate`／`scale`／`rotate`、`filter`、`backdrop-filter`、`perspective`、`contain`、`content-visibility: auto`、`will-change: transform` 另使它改以該容器定位.
 22. **間距隨內容之大小而定,不沿用鄰區**:帶小圖示之單行列(提示、警告、縮小後之工具列),左與上下之留白差 2px 內,左右內距相同;不套用大標題區或卡片區之左右內距,區塊縮小時內距隨之縮小.按鈕、chip、輸入框沿用元件庫之內距,不適用本條.
     - 留白以看得到之圖形量(svg 之 `path`、圖檔扣除透明邊、文字之字框),四邊皆量,不以外框量.

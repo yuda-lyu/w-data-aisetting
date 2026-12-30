@@ -39,11 +39,11 @@ Windows 之 `core.autocrlf=true` 下,`git archive`、`git show`、checkout、`gi
 7. **本輪替身加了新的必要條件**(如缺某引數即失敗)者,修前碼會使用到該替身之案全部連帶轉紅,看不出各案自身會不會紅:另以不含該條件之替身對修前碼再跑一次,以該次之紅案為準(使用端回報:25 紅中 14 案為連帶).
 8. **新增選項之測試**對修前碼跑時,修前碼忽略該選項,凡等待其作用之案皆等到逾時才紅,整檔可達十分鐘:另給較短之單案時限(如 5 秒),並分列「逾時」與「斷言不符」;案內起過子行程者,逾時後查有無殘留.
 
-## 5. 不動工作樹:以解析掛鉤把 `src/` 換成另一份
+## 5. 不動工作樹:以模組掛鉤把 `src/` 換成另一份
 
-同一支測試或對拍腳本要跑修前版、變異版時,可不建鏡像、不改工作樹:以 `--import` 預載 `registerHooks`(形式見 [sandbox-run.md](sandbox-run.md) §3),解析結果落在套件 `src/` 者改回副本之同一相對路徑.
+同一支測試或對拍腳本要跑修前版、變異版時,可不建鏡像、不改工作樹:以 `--import` 預載 `registerHooks`,其 `load` 對 `src/` 之網址改供副本之內容(`{ ...nextLoad(url, context), source: <副本全文>, shortCircuit: true }`;副本沒有之新檔照讀現檔).網址不變,裸名與相對匯入照原位置解析;測試以 `fs` 讀 `src` 或頁面 HTML 者另包 `fs.readFileSync`.
 
-1. 副本位於套件樹外時,由副本發出之裸名匯入找不到相依:把 `context.parentURL` 換回原 `src/` 之對應檔再呼叫 `nextResolve`.**這只對 ESM 有效**:`require` 與 `createRequire(…).resolve` 仍自副本起算而得 `MODULE_NOT_FOUND`,須以 `createRequire(<原檔>).resolve(<名稱>)` 算出後回 `{ url, shortCircuit: true }`,並以旗標避免該次解析再進同一掛鉤(Node 26 實測).
+1. 同一行程要並存兩版者才改以 `resolve` 換網址(形式見 [sandbox-run.md](sandbox-run.md) §3);副本位於套件樹外時,由副本發出之裸名匯入找不到相依:把 `context.parentURL` 換回原 `src/` 之對應檔再呼叫 `nextResolve`.**這只對 ESM 有效**:`require` 與 `createRequire(…).resolve` 仍自副本起算而得 `MODULE_NOT_FOUND`,須以 `createRequire(<原檔>).resolve(<名稱>)` 算出後回 `{ url, shortCircuit: true }`,並以旗標避免該次解析再進同一掛鉤(Node 26 實測).
 2. 行程結束時把實際換入之檔記入紀錄檔並核對:路徑樣式寫錯時沒有任何錯誤,修前版全綠、各變異皆「存活」.
 
 ## 6. 修前版之副作用、懸置與崩潰

@@ -28,7 +28,7 @@
 4. 瀏覽器自身之連線 node 端看不到:放行之 headless shell 另加 `--host-resolver-rules` 與 `--log-net-log`,或以 `--proxy-server` 指向本機記錄代理,各附正向對照.
 5. 使系統瀏覽器找不到之作法(`PROGRAMFILES` 須與 `ProgramW6432` 一併改)見 skill[role-handler-for-command-windows] §5.
 6. 起真實第三方 server 而預期其因佔埠退出之案,只對該一個 spawn 改為只記錄不拒絕,並列入報告.
-7. 報告寫明涵蓋限制:移除 `NODE_OPTIONS` 之子行程、非 node 程式之網路行為不在內.
+7. 報告寫明涵蓋限制:移除 `NODE_OPTIONS` 之子行程、非 node 程式之網路行為不在內.所起之原生程式(掃描工具、git 等)另給 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`(大小寫皆設)指向本機無人監聽之埠並清空 `NO_PROXY`;只對讀取這些變數者有效,先以本機記錄代理證明它確實走代理.
 
 ## 3. 改寫內建模組以注入故障
 

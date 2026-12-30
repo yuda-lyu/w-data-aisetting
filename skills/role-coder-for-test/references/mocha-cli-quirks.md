@@ -14,6 +14,6 @@
 5. `--grep` 濾掉外層 `it` 時,內層 `before` 可能在資料未備妥前執行(「找不到 user」「30s timeout」是此假象,不是產品缺陷):內層自行 setup,或外層改用 `before`.
 6. `--dry-run` 照常執行 `describe` 本體而不跑任何 hook:暫存夾改在 `before` 內建,否則每盤點一次殘留一個.
 7. 停掉背景測試後,依命令列確認其子行程全部結束才重起(skill[role-handler-for-command-windows] §4).
-8. **前一案遺留之例外記在同一行程其後之案上**(顯示為 `Uncaught …`,常伴隨 `done() called multiple times`):一批紅案先逐檔單獨跑,分出真紅與被波及者,再逐一查因.
+8. **前一案遺留之例外記在同一行程其後之案上**(顯示為 `Uncaught …`,常伴隨 `done() called multiple times`):一批紅案先逐檔單獨跑,分出真紅與被波及者,再逐一查因.`--parallel` 之同一工作者依序跑多檔而共用全域物件:前檔掛上假 `document` 未還原者,後檔匯入之 UMD 套件誤認為瀏覽器,載入即拋錯而整檔案例不執行(使用端回報).
 9. **共用輔助於模組載入時存下 `it`、`describe`(如 `let itX = cond ? it : it.skip`)者,`--parallel` 下同一工作者自第二檔起,經該別名登記之案不執行、不計數、無訊息,離開碼仍為 0**(實測 3 檔少 1 案);單檔與 `--no-parallel` 皆正常,故不易察覺.輔助內一律於呼叫當下才取用 `it`、`describe`、`before`、`after`,並比對平行與 `--no-parallel` 之案數相等.
 10. `npm test --silent` 會把 `npm_config_loglevel=silent` 帶給測試與其子行程(實測),依此決定是否輸出之程式與直接跑 mocha 時之輸出不同.以子行程輸出作判定之測試清除或明給該變數,兩種跑法各跑一次.

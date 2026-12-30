@@ -25,7 +25,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 | 輪詢、重試、節流、防抖、逾時、關閉類函數;`sleep` 後斷言;依整機負載決定等待;訂閱、退訂、互發請求;假時鐘、時鐘撥回;偶發紅、負載試驗;中止;耗時上限、平方走訪、記憶體釋放 | [timer-tests.md](references/timer-tests.md) |
 | 亂數種子;鎖、互斥檔、占用、先讀後寫、他行程競爭、強制終止後還原、判定子行程已結束;收尾刪不掉暫存夾 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
 | 變異驗證與存活者(含以 `getOptReader` 讀選項者);未處理之拒絕;驗收委派撰寫之測試 | [mutation.md](references/mutation.md) |
-| 取修前版作先紅後綠、對拍或比對 lint;以解析掛鉤把 `src` 換成修前版、變異版 | [pre-red-baseline.md](references/pre-red-baseline.md) |
+| 取修前版作先紅後綠、對拍或比對 lint;以模組掛鉤把 `src` 換成修前版、變異版 | [pre-red-baseline.md](references/pre-red-baseline.md) |
 | 掃描原始碼之守門測試;去識別檢查;文件清單、公開範例與程式相符之測試 | [source-scan-tests.md](references/source-scan-tests.md) |
 | 取今日或現在、時區換算、多時區 | [timezone-now.md](references/timezone-now.md) |
 
@@ -44,6 +44,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 11. **新測試一律用 `assert/strict`**:寬鬆之 `assert.deepEqual` 完全不比期望陣列內之 `null` 元素(`deepEqual([5], [null])` 通過,巢狀亦同;Node 26 實測).既有測試以 Grep 找期望值含 `null` 之 `assert.deepEqual(`,改為 `deepStrictEqual`.但既有之 `assert` 換成 `assert/strict` 後,負向斷言(`notEqual`、`notDeepEqual`)會**變弱**而照樣全綠:`notEqual(x, null)` 不再擋 `undefined`.逐一改為明確斷言.另 `-0` 與 `0` 改判不等:依可觀察之輸出決定,不為通過而改產品.
 12. **位元組值、元件實例、DOM 節點、圖表不用 `equal`、`deepEqual` 比**:不同時展開差異而耗盡記憶體(1 萬位元組之 `Buffer` 即逾 1 GB).改用 `Buffer#equals`、`assert.ok(a === b, <固定訊息>)`,見 `hostile-input-options-identity.md` 第 1 點.
 13. **逐元素比對之前先斷言形狀**(列數與各列長度):以被測結果自身之長度作迴圈界(`for (let i = 0; i < res.length; i++)`)者,結果為空陣列、空列或少一列時零次斷言而通過.以「回空陣列」「回空列」「少一列」三種變異證明會紅.
+14. **斷言須證明有執行**:寫在監聽函數、`for await`、條件式內者,案末另斷言執行次數或總量;驗「監聽者拋錯不影響其他」者,監聽者先計數再拋錯.實際值不寫成 `實際值 ?? 期望值`:實際值為 `undefined` 時恆真.
 
 ## 2. 語意斷言為主,pixel baseline 為補強層(雙向約束)
 
