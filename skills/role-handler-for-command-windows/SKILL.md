@@ -103,6 +103,7 @@ cscript //nologo <技能目錄>/scripts/proc-cmdline.vbs node.exe 1234 | node -p
 - **刪除**:確認路徑真的不存在.刪除目標由變數組成時寫 `"${VAR:?}"`.
 - **檔名為空白、`NUL`、`con` 或以點、空白結尾之檔**:node 會照樣建立而不報錯,`cmd` 之 `del` 刪不掉(使用端回報檔案總管亦然).以 Git Bash 之 `rm -f -- "<檔名>"`,或 node 之 `fs.unlinkSync('\\\\?\\<絕對路徑>')` 刪除.拿這類檔名試寫檔之腳本,第一步先 `process.chdir()` 到專用之暫存夾,否則檔案落在專案根目錄.
 - **曾作子行程工作目錄之夾**:子行程未完全結束前,`fs.rmSync` 立即得 `EPERM`,`fsDeleteFolderSafe` 之預設重試(共約 0.3 秒)也常不夠.測試收尾用 `fs.rmSync(夾, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })`,或給 `fsDeleteFolderSafe` 之 `retries`(8 次共約 1.8 秒).
+- **檔名含 `:`**:node 寫檔不報錯,夾內只見冒號前之名稱而內容不在該檔(寫進替代資料流);`<>"|?*` 與控制字元才會得 `ENOENT`.以外部值(壓縮檔項目名,上傳檔名)作檔名者,寫出前以 `wsemi` 之 `isFileName` 逐段判定,不以[寫出沒有失敗]推論檔案存在.
 - **刪除被別的程式開著之檔**:`unlinkSync` 得 `EBUSY`,`rmSync` 得 `EPERM`,兩者與 `EACCES` 都當成占用而有上限地重試.用 `wsemi` 之 `fsDeleteFileSafe`、`fsDeleteFolderSafe`(已含重試,不存在視為成功).自寫重試而用 `rmSync` 者明給 `maxRetries: 0, retryDelay: 0`,否則它自己還會等一次.**刪不掉時不可退而清空內容**:Chromium 使用中之設定檔夾有多個檔案刪除與改名得 `EBUSY`,開檔截斷卻會成功(實測),會弄壞使用中之資料.
 - **記憶體對映之檔**(如 LMDB 之 `.mdb`):刪掉後,仍在跑之舊行程會繼續用舊資料而不報錯.先停行程再刪.
 - **鎖檔**:別的行程正在刪同名檔時,`link`、`unlink` 可能得 `EPERM` 或 `EBUSY`,與 `EEXIST` 一樣當成他人占用而重試,要有次數與期限.其餘設計見 skill[role-coder-for-validate] Step 6〈標記與鎖〉.
