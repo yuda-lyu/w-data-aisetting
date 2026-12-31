@@ -1,6 +1,6 @@
 # OpenCode 條目、Go 額度與錯誤字樣
 
-型錄常變。本檔查核日 2026-12-22（OpenCode 1.19.6 之 `opencode models opencode --verbose`、套件 `providers.mjs`、官方文件頁）。現行條目以 `wda.providers` 為準；id 已移除時 `resolveProviders` 會放進 `missing`。
+型錄常變。本檔查核日 2026-12-31（OpenCode 1.19.6 之 `opencode models opencode --verbose`、套件 `providers.mjs`、官方文件頁）。現行條目以 `wda.providers` 為準；id 已移除時 `resolveProviders` 會放進 `missing`。
 
 免費池收錄原則（使用者常設規則）：有免費模型即自動實測並收錄；資料政策各異，是否使用由使用端依其專案決定，套件與本技能不代為取捨。
 
@@ -19,8 +19,9 @@
 | `big-pickle` | 無 | 200K（輸入 160K）／32K | 文字 | 可能用於改進模型 |
 | `iceman-free` | 無 | 256K／128K | 文字 | 保留並用於改進模型 |
 | `flint-v1.1-free` | 無 | 256K／256K | 文字 | 可能用於改進模型；保留 30 天 |
+| `crux-alpha-free`（`w-dispatch-ai` 1.0.180 起） | high | 1M／131K | 文字；圖片實測兩次皆未成功 | 官方載明僅供試用、「do not submit personal or confidential data」；會保留並用於改進。美國不可用 |
 
-- 逾 160K token 的免費派工：`hy4-flash-free`、`muse-ember-1.1-free` 曾以約 1M token 的長文找字測試答對。
+- 逾 160K token 的免費派工：`hy4-flash-free`、`muse-ember-1.1-free`、`crux-alpha-free` 曾以約 1M token 的長文找字測試答對。
 - 脈絡 256K 的條目與 `iceman-contributor-free` 自帶 `outputTokenMax: 32000`（表列輸出是型錄值）：輸出上限會等量扣掉可用輸入，不要調高。
 - 不是對話模型的 `jev-1.13-free` 走 REST 條目 `zen:jev-1.13-free`（決策模型，須給 `questions`），不受免費層的 403 限制。
 
@@ -34,7 +35,7 @@
 
 | id | 檔位 | 型錄脈絡／輸出 | Go 月額度 | 官方資料政策 |
 |---|---|---|---|---|
-| `deepseek-v4.1-flash` | high（low、high、max） | 1M／384K | $100 | 不保留、不訓練（零保留協議逐月續約，所載期限 2026-12-31，之後先重查官方 Go 頁） |
+| `deepseek-v4.1-flash`（2026-12 起為 1214 版，代碼不變） | high（low、high、max） | 1M／384K | $100 | 不保留、不訓練（零保留協議逐月續約，所載期限 2026-12-31，之後先重查官方 Go 頁） |
 | `glm-5.3-flash` | high（low、high、max） | 1M／128K | $60 | 不保留 |
 | `beam-contributor` | high（low～max） | 1M／128K | 限時不計 | 以請求內容訓練；保留 30 天 |
 | `iceman-contributor-free` | 無 | 1M／128K（實際輸入上限約 23 萬） | 限時不計 | 以請求內容訓練 |
