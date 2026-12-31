@@ -44,7 +44,7 @@ let WFfmpeg = rq('w-ffmpeg')
 let fd = './tmp/<案名>'
 let sec = 5 //每幾秒一格
 
-await WDwloadDlp('<網址>', `${fd}/v.mp4`)
+await WDwloadDlp('<網址>', `${fd}/v.mp4`, { maxRes: 720 }) //720p, 不給則為最高畫質
 let vf = [
     'pad=iw:ih+ih/18',
     `drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':text='%{pts\\:hms}':fontcolor=white:fontsize=h/24:x=8:y=h-th-4`,
@@ -53,9 +53,9 @@ let vf = [
 await WFfmpeg(['-y', '-i', `${fd}/v.mp4`, '-vf', vf, '-q:v', '3', `${fd}/s_%03d.jpg`])
 ```
 
-- 影片以最高畫質下載,長片可達數 GB:先確認磁碟空間,背景執行,看完即刪 `v.mp4`.首次使用另下載 `ffmpeg.exe`,約 1 分鐘.
+- `maxRes` 須 `w-dwload-dlp` 1.0.126 以上,較舊者不報錯而下載最高畫質(長片可達數 GB):先看已裝版本,不足者請使用者執行 `sync.bat`.長片背景執行,看完即刪 `v.mp4`.首次使用另下載 `ffmpeg.exe`,約 1 分鐘.
 - 片長 10 分鐘即有 20 張圖;逾 20 分鐘者把 `sec` 加大(10～30),再就有圖表之段落以 5 秒重抽(`-i` 之前加 `'-ss', '<起秒>', '-t', '<秒數>'`,此時所印時刻自起秒起算).
-- 以 `file` 確認為 JPEG 後逐張看.記下圖上之標題、資料來源、期間、座標與數字;與同一時刻之旁白不符者,兩者並列寫明,不擇一照抄.字太小讀不清者去掉 `tile` 與 `scale` 重抽該段,不猜.
+- 以 `file` 確認為 JPEG 後逐張看.記下圖上之標題、資料來源、期間、座標與數字;與同一時刻之旁白不符者,兩者並列寫明,不擇一照抄.字太小讀不清者去掉 `tile` 與 `scale` 重抽該段,仍不清者改 `maxRes: 1080` 重新下載,不猜.
 
 ## 失敗原因
 
