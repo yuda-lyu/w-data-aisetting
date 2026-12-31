@@ -44,6 +44,7 @@ registerHooks({
 
 - 直接以 node 起**沙箱內之** mocha,工作目錄為沙箱根並必給 `SANDBOX_ROOT`:`spawn(process.execPath, ['<沙箱根>/node_modules/mocha/bin/mocha.js', ...<scripts.test 之參數>], { cwd: '<沙箱根>', env: { ...process.env, SANDBOX_ROOT: '<沙箱根絕對路徑>', NODE_OPTIONS: '--import=<guard.mjs 之 file URL>' } })`.**未給 `SANDBOX_ROOT` 時以 cwd 為根:自上層專案起跑則守門無聲失效,`test/*.test.mjs` 跑到的也是上層專案之測試,全綠而離開碼 0**.不用 `npm test`:守門會先擋下 npm 自己之模組.以 `--omit=dev` 安裝者先於沙箱內補裝同版 mocha.
 - 受測物或測試會起 `npm`／`npx` 者,`SANDBOX_ALLOW` 放行 Node 安裝目錄與 npm 全域目錄(`npm prefix -g`),兩者皆須給.
+- Linux 容器沿用 Windows 安裝之 `node_modules` 時,`npx <工具>` 得離開碼 127(`.bin` 內為 Windows 之轉接檔):以 `node node_modules/<工具>/<進入檔>` 執行.帶平台專屬檔之原生模組(如 rollup)載入不了,列為環境限制,不當成測試失敗.
 - 另跑一次匯入「只存在於上層專案之套件」之探測,須被擋;只見全綠不證明守門生效.
 - 守門只擋模組解析,不擋以 `fs` 讀設定檔.
 

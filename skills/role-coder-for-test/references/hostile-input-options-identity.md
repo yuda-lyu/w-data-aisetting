@@ -27,3 +27,4 @@ SKILL.md §6.3 之細則(Node 26、mocha 12 實測).
 21. **斷言 `opt.debug` 警告內容或次數之案,每案先 `getOptReader.resetWarned()`**:同標籤同鍵每行程只警告一次.`--parallel` 時各檔分屬不同行程而照過,`--no-parallel` 或換檔案次序時,後執行之檔收不到警告才轉紅.
 22. **測試收尾拆目錄連結用 `fs.unlinkSync`**:Windows 之 junction 與 Linux 之符號連結皆只拆連結;`fs.rmdirSync` 於 Linux 對符號連結得 `ENOTDIR`,案子在 Windows 全綠而在 Linux 轉紅.
 23. **包裝層只轉交底層選項之白名單者**:以 `Proxy` 作選項呼叫底層之檢測函數,記錄它實際讀了哪些鍵,與白名單逐一比對;底層升版多讀一鍵時此案即轉紅,不必人工核對.陷阱依底層之讀法選:以描述子讀取者(如 wsemi `getOptReader`)記 `getOwnPropertyDescriptor`,直接取值者記 `get`.另斷言紀錄不為空,否則陷阱選錯時恆綠.
+24. **驗「不觸發 `Proxy` 陷阱、不執行存取器」者以計次斷言為 0**,不只在其內拋錯:受測碼之 `catch` 會接住所拋者,觸發了也照樣全綠.
