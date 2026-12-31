@@ -90,6 +90,8 @@ Vue 2 編譯器不認得 `async` 開頭之行內函數:`@click="async (msg) => {
 
 鍵寫成 `'f:' + id`.未加前綴時 id 為 `constructor`、`toString` 會讀到原型成員而被當成已有資料,`__proto__`、`__ob__`、`_isVue` 會破壞 Vue 2 之響應式.`v-for` 之 `:key` 亦同:Vue 2 以一般物件作 key 表,id 為 `constructor`、`toString` 時報假的 `Duplicate keys`,整批更換清單時可能拋錯(後者由讀 Vue 2.7 原始碼推得,未實跑).測試以這些 id 各跑一次.
 
+元件內之 SVG 定義(`<marker>`、`<clipPath>`、`<pattern>`、漸層、濾鏡)以 `url(#id)` 引用者,id 另加實例之區分(如 `_uid`):引用取整頁第一個同 id 之元素,該元素所在之元件為 `display: none` 時,同頁其他實例之箭頭、裁切隨之失效(無頭 Chromium 實測;被移除者改取下一個,不受影響).jsdom 看不出,須同頁放兩個實例、隱藏第一個,以真瀏覽器量像素.
+
 ## 6. 監看物件屬性、延後更新、`$emit` 之後與高頻改變之值
 
 Vue 2.7 實測:

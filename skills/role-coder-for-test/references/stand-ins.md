@@ -9,6 +9,7 @@
 1. **掛了 `route` 即沒有 HTTP 快取**:情境或頁面只要登錄一個 `route`(樣式不命中亦然),同一網址連取兩次,伺服器兩次都會收到.「失敗後重試」「更新後重取」之案因此全綠,真站上卻一直拿到快取內那份壞的.此類另以真 HTTP 伺服器(帶 `cache-control`)且不掛 `route` 跑一案,並先斷言「連取兩次而伺服器只收到一次」.
 2. **事件物件只在派發期間有效**:真實拖放之 `dataTransfer` 與貼上之 `clipboardData` 於派發後(下一個巨任務起)`getData` 回空字串、`types` 為空,`event.currentTarget` 為 `null`;自建之 `new DataTransfer()` 與一般物件則一直可讀,「`await` 之後才讀」之缺陷測不到.替身於派發後之巨任務令其失效,受測碼所等之非同步結果排在失效之後才回.
 3. **以 Node 模擬瀏覽器或 Web Worker** 時不直接刪去 `globalThis.Buffer` 等:內建 `fetch` 與 `WebSocket` 執行時才取全域,`fetch` 會 reject、`send()` 與 `close()` 會拋 `Buffer is not defined`,看似受測碼之錯.改設存取器,依呼叫堆疊只給 `node:` 內部,並斷言受測碼所見為 `undefined`.
+   - jsdom 之 `MouseEvent` 把 `clientX`、`clientY` 截為整數:`100 + 100 * 1.32` 因浮點誤差成為 231,以距離比算倍率之斷言隨之偏差而看似程式錯.手勢測試之座標先取整再送出(使用端回報).
 
 ## 2. 網路
 
