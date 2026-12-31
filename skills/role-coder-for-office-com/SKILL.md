@@ -43,7 +43,7 @@ Office 是全機共用之資源。寫錯時多半不是自己失敗，而是關�
 | 檔案使用中 | 可寫開啟已被他實例開著之檔（§3） |
 | 上次開啟時發生嚴重錯誤 | 該檔已列入停用清單（§5） |
 | 安全性注意事項 | 輸入 docx 含外部網址之圖片連結（`r:link`、`TargetMode="External"`）；開檔前先在副本上處理掉 |
-| 安全性注意事項（更新欄位時） | 會讀檔或連線之欄位（`INCLUDEPICTURE`、`INCLUDETEXT` 等）被更新：呼叫 `Fields.Update()`，或欄位帶 `w:dirty` 而於開檔時更新。**外來之 html 也能帶入欄位**（樣式 `mso-element:field-begin`），經 Word 匯入即成為真正之欄位。更新前先在 docx 內把允許清單以外之欄位加 `w:fldLock="true"`，存檔後再解除 |
+| 安全性注意事項（更新欄位時） | 會讀檔或連線之欄位（`INCLUDEPICTURE`、`INCLUDETEXT` 等）被更新：呼叫 `Fields.Update()`，或欄位帶 `w:dirty` 而於開檔時更新。**外來之 html 也能帶入欄位**（樣式 `mso-element:field-begin`），經 Word 匯入即成為真正之欄位。更新前先在 docx 內把允許清單以外之欄位加 `w:fldLock="true"`，存檔後再解除。只加鎖定對部分種類無效（如 `RD`），數種欄位並存時匯入 html 或開檔即可能停住：先於交給 Word 之 html 與 docx 處理欄位代碼，並逐類、再兩兩並存以真 Word 驗 |
 | 文件中的表格已經毀損（其後之呼叫一律被拒） | 以 `FormattedText` 逐段複製表格儲存格內之段落。改以涵蓋整個表格之範圍一次複製（使用端回報） |
 
 走訪內容時注意：`Document.Tables` 只含最外層之表格，而 `Paragraphs(i)` 之序號計入儲存格內之段落。
