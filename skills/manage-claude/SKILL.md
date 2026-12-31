@@ -44,7 +44,7 @@ description: "管理本機 Claude Code 之多個訂閱帳號(w-manage-ai):列出
 先跑 `claudeList.mjs`.可用帳號(使用中者,或憑證完整、登入未過期且未標 `[可能過期]` 之槽位)不足 2 個時,切換與輪換都不動作(離開碼 4,說明寫明槽位數與可用數;前一次切換未完成者例外,`claudeSwitch.mjs` 照常執行),請使用者補登:
 
 - 使用中帳號尚未存成槽位:`node <M>/claudeCapture.mjs`(不需重登).
-- 加入另一個帳號:`node <M>/claudeLogin.mjs <該帳號 email>`,於開出之瀏覽器登入;不影響使用中之帳號.
+- 加入另一個帳號:`node <M>/claudeLogin.mjs <該帳號 email>`,於開出之瀏覽器登入;不影響使用中之帳號.訊息為 `…email of this account can not be used as an account name` 者,本套件不能管理該帳號,不重試.
 
 槽位夠而可用不足時,`claudeList.mjs` 於列表後附說明(離開碼仍為 0):處置見 §3.
 
@@ -57,6 +57,7 @@ description: "管理本機 Claude Code 之多個訂閱帳號(w-manage-ai):列出
 | `[須重新登入]` | 登入已到期(約 30 天,換新不延長)或已作廢,重試無用 | 請使用者操作:使用中者於 Claude Code 執行 `/login`,其餘執行 `claudeLogin.mjs <email>` |
 | `[使用中之登入已失效]` | 使用中那份不可用,同一帳號之槽位仍可用 | `claudeSwitch.mjs <同一 email>` 即恢復,不必重新登入 |
 | `[可能過期]` | 切離該帳號時,最新憑證沒寫回槽位 | 急用者請使用者執行 `claudeLogin.mjs <email>`,不以 `claudeCapture.mjs` 代替;不急者留給 §7,到期後自動試換一次,仍有效即清除標記 |
+| `[名稱不合規則]` | 槽位夾名含看不出之字元、以點結尾或為 Windows 保留名(1.0.28 起不收),不能切換也不維持登入 | 該帳號之 email 合規則者,請使用者執行 `claudeLogin.mjs <email>` 另建槽位;不代為改名或刪除原夾 |
 | `[讀不到 <檔名>]` | 槽位毀損,或換新中途被結束 | 該列寫明 `claudeKeep.mjs` 者執行一次即復原;其餘請使用者執行 `claudeLogin.mjs <email>` |
 
 ## 4. 切換到指定帳號
@@ -128,7 +129,7 @@ access token 約 8 小時到期,沒在使用之帳號無人換新就查不到額
 |---|---|
 | `settling`、`unconfirmed`、`busy`、`in-use`,輪換之 `owner-unconfirmed` | 不必處置,下次再試;`settling` 為可能正在登入,此時不要收錄 |
 | `no-slot` | 使用中之帳號尚未存成槽位(憑證已備份):執行 `claudeCapture.mjs` |
-| `unknown` | 認不出使用中之登入屬於誰(已備份):先請使用者執行 `claudeLogin.mjs <要使用之帳號>`,之後才於 Claude Code 登入 |
+| `unknown` | 認不出使用中之登入屬於誰(已備份):先請使用者執行 `claudeLogin.mjs <要使用之帳號>`,之後才於 Claude Code 登入.其餘帳號標「可能即此帳號, 不換新」者不必另處置 |
 | 警告寫已備份於 `_backup` | 只說明存於何處,不是失敗 |
 
 **使用中之登入屬於另一帳號**(警告 `the live credentials belong to B while the global config names A`):Claude Code 顯示 A 而實際用 B,B 之登入已保住.不執行 `/login`,一律以切換處置:繼續用 B 執行 `claudeSwitch.mjs <B>`,改用 A 執行 `claudeSwitch.mjs <A>`.警告寫該帳號沒有槽位、讀不到、登入不可用或可能過期者,切換必遭拒絕,先請使用者執行 `claudeLogin.mjs <該帳號>`.
