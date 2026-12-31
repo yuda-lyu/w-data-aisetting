@@ -1,6 +1,6 @@
 ---
 name: fetch-youtube-transcript
-description: "抓取 YouTube 影片字幕(逐字稿、轉錄稿),輸出含時戳之段落、純文字與影片資訊;主路徑用 w-dwload-dlp,不開瀏覽器、不需登入.要取得 YouTube 影片之字幕或逐字稿,或把影片轉成文字、摘要、筆記時使用.一般網頁文章改用 fetch-web."
+description: "抓取 YouTube 影片字幕(逐字稿、轉錄稿),輸出含時戳之段落、純文字與影片資訊;主路徑用 w-dwload-dlp,不開瀏覽器、不需登入.要取得 YouTube 影片之字幕或逐字稿,或把影片轉成文字、摘要、筆記時使用;要摘要有圖表、數字或操作畫面之影片時,另抽畫面核對.一般網頁文章改用 fetch-web."
 ---
 
 # fetch-youtube-transcript — 抓 YouTube 字幕
@@ -27,6 +27,35 @@ node ~/.claude/skills/fetch-youtube-transcript/scripts/fetch_youtube_transcript.
 - 正常 5～11 秒;首次使用或套件升版後要先下載 `yt-dlp.exe`(約 23 MB).
 - 主路徑沒有整體逾時.超過 2 分鐘無輸出視為卡住,以 `taskkill /F /T /PID <node 之 PID>`(Git Bash 前置 `MSYS_NO_PATHCONV=1`)連子行程一起結束,再確認 `yt-dlp.exe` 已消失.
 - 多部影片逐一抓,每部間隔 5 秒以上.遇 `HTTP Error 429` 延後重試,批次時加 `--no-fallback` 以免每部都啟動瀏覽器.
+
+## 要摘要或引用影片內容時:畫面也要看
+
+字幕只有旁白.影片有圖表、數字、程式或操作畫面者(財經、教學、簡報類多半是),摘要前先抽畫面核對;只要逐字稿者不必.摘要寫明是否看過畫面.
+
+把下列存為 `./tmp/<案名>/frames.mjs`,於專案根執行(每 5 秒一格、六格一圖,每格下緣印該畫面在影片中之時刻):
+
+```js
+import os from 'node:os'
+import { createRequire } from 'node:module'
+
+let rq = createRequire(os.homedir() + '/.claude/skills/noop.js')
+let WDwloadDlp = rq('w-dwload-dlp')
+let WFfmpeg = rq('w-ffmpeg')
+let fd = './tmp/<案名>'
+let sec = 5 //每幾秒一格
+
+await WDwloadDlp('<網址>', `${fd}/v.mp4`)
+let vf = [
+    'pad=iw:ih+ih/18',
+    `drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':text='%{pts\\:hms}':fontcolor=white:fontsize=h/24:x=8:y=h-th-4`,
+    `fps=1/${sec}`, 'scale=960:-2', 'tile=3x2',
+].join(',')
+await WFfmpeg(['-y', '-i', `${fd}/v.mp4`, '-vf', vf, '-q:v', '3', `${fd}/s_%03d.jpg`])
+```
+
+- 影片以最高畫質下載,長片可達數 GB:先確認磁碟空間,背景執行,看完即刪 `v.mp4`.首次使用另下載 `ffmpeg.exe`,約 1 分鐘.
+- 片長 10 分鐘即有 20 張圖;逾 20 分鐘者把 `sec` 加大(10～30),再就有圖表之段落以 5 秒重抽(`-i` 之前加 `'-ss', '<起秒>', '-t', '<秒數>'`,此時所印時刻自起秒起算).
+- 以 `file` 確認為 JPEG 後逐張看.記下圖上之標題、資料來源、期間、座標與數字;與同一時刻之旁白不符者,兩者並列寫明,不擇一照抄.字太小讀不清者去掉 `tile` 與 `scale` 重抽該段,不猜.
 
 ## 失敗原因
 
