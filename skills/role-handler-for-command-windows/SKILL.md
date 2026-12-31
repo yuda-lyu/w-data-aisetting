@@ -57,7 +57,7 @@ description: "Windows 上殺行程、查行程命令列或父行程,刪除或複
 - Git Bash 未設 `LANG` 時,`grep -P` 一律以離開碼 2 失敗(`supports only unibyte and UTF-8 locales`),接 `wc -l` 等計數者得 0 而看似「沒有」.改用 Grep 工具、`grep -E`,或前置 `LC_ALL=C.UTF-8`.
 - 路徑經組裝者,寫入前印出絕對路徑,寫入後確認落點;發現寫錯位置所生之資料夾,徵求使用者允許後才刪.
 - `cmd` 之 `set X=值 && 指令` 會把 `&&` 前之空白納入變數值(作路徑時資料夾名以空白結尾),寫成 `set "X=值" && 指令`.
-- **不執行 `npm help <指令>`**:Windows 上會在使用者桌面開瀏覽器說明頁.查用法寫 `npm <指令> --help`.
+- **不執行 `npm help <指令>`、`git help <指令>`、`git <指令> --help`**:Windows 上會在使用者桌面開瀏覽器說明頁(導向 `/dev/null` 亦同),且不會自己關閉.查用法寫 `npm <指令> --help`、`git <指令> -h`.自己開出之視窗用完要關.
 
 ### 2.5 判斷換行
 
