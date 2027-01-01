@@ -525,7 +525,7 @@ async function _runBrowserRung(c, headless) {
             try {
                 await page.waitForFunction(() => {
                     return !!window.ytInitialPlayerResponse?.captions?.playerCaptionsTracklistRenderer?.captionTracks
-                }, { timeout: captionsWaitMs })
+                }, null, { timeout: captionsWaitMs })
             } catch {
                 lastMessage = 'video has no captionTracks (no subtitles available)'
                 lastReason = 'no-captions'
