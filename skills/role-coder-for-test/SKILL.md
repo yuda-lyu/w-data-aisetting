@@ -23,7 +23,7 @@ description: "寫、改、審、拆、移除、重構任何測試,新增測試�
 | 寫替身、`route` 攔截、假伺服器、假客戶端、假模型;以 Node 模擬瀏覽器;造斷線、傳到一半中止、連線被拒;斷言請求次數 | [stand-ins.md](references/stand-ins.md) |
 | 無效選項、Proxy、異常檔名、損毀之檔案等敵意輸入;斷言之值為元件實例、DOM 節點、場景等互相參照之物件或很大;呼叫後呼叫端再改動輸入;斷言輸出不含某內容;主鍵;刪除、清空、殺行程類函數之保護 | [hostile-input-options-identity.md](references/hostile-input-options-identity.md) |
 | 輪詢、重試、節流、防抖、逾時、關閉類函數;`sleep` 後斷言;依整機負載決定等待;訂閱、退訂、互發請求;假時鐘、時鐘撥回;偶發紅、負載試驗;中止;耗時上限、平方走訪、記憶體釋放 | [timer-tests.md](references/timer-tests.md) |
-| 亂數種子;鎖、互斥檔、占用、先讀後寫、他行程競爭、強制終止後還原、判定子行程已結束;收尾刪不掉暫存夾 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
+| 亂數種子;鎖、互斥檔、占用、先讀後寫、他行程競爭、強制終止後還原、判定子行程已結束、逾時即結束行程;收尾刪不掉暫存夾 | [randomness-locks-concurrency.md](references/randomness-locks-concurrency.md) |
 | 變異驗證與存活者(含以 `getOptReader` 讀選項者);未處理之拒絕;驗收委派撰寫之測試 | [mutation.md](references/mutation.md) |
 | 取修前版作先紅後綠、對拍或比對 lint;以模組掛鉤把 `src` 換成修前版、變異版 | [pre-red-baseline.md](references/pre-red-baseline.md) |
 | 掃描原始碼之守門測試;去識別檢查;文件清單、公開範例與程式相符之測試 | [source-scan-tests.md](references/source-scan-tests.md) |
