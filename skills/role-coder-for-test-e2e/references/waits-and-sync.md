@@ -4,6 +4,7 @@
 
 - **固定等待該不該改，看有沒有非同步來源，不看秒數**。以 `tools/auditWaits.mjs` 列出候選，逐一看前一動作到預期狀態之間有無伺服器往返、轉址、計時器、廣播、防抖；有就改偵測。頁面內用 `waitUntilExist`，頁面外（後端計時器寫資料庫、背景產檔）用 `pollUntil`；含伺服器往返者上限給 60 秒級，上限只影響失敗多久才報。
 - **改成偵測前，先列出原本固定等待「順帶」等到之事**：轉址、toast 消失、動畫、防抖。偵測條件要寫成終態，例如「無密碼欄、已看見使用者頁、權杖已寫入」，只等權杖寫入會落在轉址途中而報 `Execution context was destroyed`。
+- **頁面以平滑動畫捲動者（`scrollIntoView({ behavior: 'smooth' })`、`scroll-behavior: smooth`），「目標已落入容器」在動畫中途就成立**，放行後與動畫競態：就緒改等容器之 `scrollend`（操作前先掛監聽；不會發生捲動者，如本不可捲或目標已在定位，略過），不用固定等待或「連續一段時間不動」之判定（主機卡頓時動畫停滯即誤判）。
 - **`timeout: 0` 之意義相反**：套件之等待函數為只檢查一次（不成立即拋錯），Playwright 之 `waitForSelector`、`waitForFunction` 為不逾時（實測）。自寫之等待把呼叫端之值轉交 Playwright 之前，先處理 0。
 - 頁面之 CSP 禁用 `eval` 時不用 `waitForFunction`：它本身需要 `eval`，會逾時並在主控台留下假的 CSP 違規；改以 `page.evaluate` 由 node 端輪詢。
 - 導覽不用 `networkidle` 加固定上限當就緒條件；用 `domcontentloaded` 加元件就緒之偵測。
