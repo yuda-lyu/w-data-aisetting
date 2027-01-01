@@ -105,9 +105,9 @@ description: "把系統或專案成果做成一張放進報告之圖(亮點圖�
 `scripts/` 於**專案根**執行,專案須已裝 `w-playwright` 與 `pngjs`;缺瀏覽器時於專案根執行一次 `node -e "require('w-playwright').ensureChromium()"`.程式不連外,字型與圖都須在本機.離開碼:0 通過、1 有不合格項、2 參數、依賴或啟動錯誤.標記、檢核範圍與選項見 [references/checks.md](references/checks.md).
 
 1. 把 `assets/` 之 `base.css`、`viewer.js`、`index.html` 複製到專案之圖夾,以 `assets/example.html` 為骨架寫 html.色票只改專案內之副本.
-2. `node <技能根>/scripts/check-layout.mjs --dir <html 夾> --accent <強調色>`;放射等非分欄版面加 `--skip-align <名稱>`.
-3. `node <技能根>/scripts/check-crops.mjs --dir <html 夾> --baseline test/pics/ [--rules <專案 lint>.mjs]`.
-4. `node <技能根>/scripts/render.mjs --dir <html 夾> --scale 2`,**逐張開圖看**:第一眼落在哪、最大的矩形、大片空白、文字是否達意.
+2. `node <本技能目錄>/scripts/check-layout.mjs --dir <html 夾> --accent <強調色>`;放射等非分欄版面加 `--skip-align <名稱>`.
+3. `node <本技能目錄>/scripts/check-crops.mjs --dir <html 夾> --baseline test/pics/ [--rules <專案 lint>.mjs]`.
+4. `node <本技能目錄>/scripts/render.mjs --dir <html 夾> --scale 2`,**逐張開圖看**:第一眼落在哪、最大的矩形、大片空白、文字是否達意.
 5. 自己審過再交付,不說「待你審」.檢視頁用圖夾內之 `index.html`(先填 `figs` 清單;一次一張,滾輪縮放).放入報告後確認報告內之圖與 PNG 相同.
 
 ## 9. 被指正或反覆不滿時

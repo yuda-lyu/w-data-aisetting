@@ -1,5 +1,5 @@
 //audit-own-pkg 自我測試: 以壞樣本確認每條規則抓得到, 乾淨樣本不誤報, 掃描範圍壞掉時不得回報通過; 暫存放 ./tmp/audit-own-pkg-selftest, 結束即刪
-//執行(於專案根): node <技能根>/scripts/audit-own-pkg.selftest.mjs [--verbose]
+//執行(於專案根): node <本技能目錄>/scripts/audit-own-pkg.selftest.mjs [--verbose]
 //結果: 末行 PASS <通過>/<總數> 且離開碼 0 才算通過; 任一項不符印 FAIL 列並離開碼 1
 import fs from 'fs'
 import path from 'path'
