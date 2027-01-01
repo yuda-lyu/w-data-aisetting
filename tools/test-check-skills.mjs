@@ -466,6 +466,13 @@ check('[H2] 技能以外之入版控文字檔(工具、sgud)亦查; 同一行同
 r = run(mkRepo('h-bom', { 'tools/y.mjs': String.fromCodePoint(0xfeff) + 'let a = 1\n', 'sgud/b.md': `全形空格　與一般空格 及 U+00A0 字樣\n` }))
 check('[H3] 負對照: 檔首 BOM、全形空格(U+3000)、以可見文字寫之 U+00A0 → 不報', r.code === 0 && r.nErr === 0 && r.nWarn === 0, r.out)
 
+//====== [引數] SKILL.md 之 $ 緊接數字 ======
+let aMd = L('---', 'name: role-tester-for-plain', 'description: 說明.', '---', '', '# x', '', '單價 $4.', '', "awk '{print $(1)}' 與 \$B 與 \\u00241.")
+r = run(mkRepo('a-1', { 'skills/role-tester-for-plain/SKILL.md': aMd }))
+check('[A1] SKILL.md 之 $4 → error(檔:行); $(1)、$B、\\u00241 不報', r.code === 1 && r.nErr === 1 && has(r.errors, `SKILL.md:${lineOf(aMd, '單價')}`, '$ 緊接數字'), r.out)
+r = run(mkRepo('a-2', { 'skills/role-tester-for-plain/references/x.md': L('# x', '', '單價 $4.'), 'README.md': L('# r', '', '$4') }))
+check('[A2] references/ 與技能以外之檔 → 不報', r.code === 0 && r.nErr === 0, r.out)
+
 //====== [技能] 說明字數上限、[全域] 大小與情境表 ======
 let dMd = (desc) => L('---', 'name: role-tester-for-plain', `description: ${desc}`, '---', '', '# x', '', '一般說明.')
 //以 BMP 外之字(每字 2 個 UTF-16 單位)驗上限依 code point 計,不依 .length

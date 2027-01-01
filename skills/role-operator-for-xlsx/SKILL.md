@@ -79,7 +79,7 @@ officecli --version; node -p "const r='<技能根>/';[require(r+'node_modules/@o
 {"command":"set","path":"/參數/B1","props":{"value":"0.05","numFmt":"0.0%","font.color":"0000FF"}},
 {"command":"set","path":"/參數/D1","props":{"value":"是"}},
 {"command":"set","path":"/參數/D2","props":{"value":"否"}},
-{"command":"add","parent":"/","type":"namedrange","props":{"name":"GrowthRate","ref":"參數!$B$1"}},
+{"command":"add","parent":"/","type":"namedrange","props":{"name":"GrowthRate","ref":"參數!$B\u00241"}},
 {"command":"set","path":"/Sheet1/A1","props":{"value":"月份","bold":"true","fill":"1F4E79","font.color":"FFFFFF"}},
 {"command":"set","path":"/Sheet1/B1","props":{"value":"營收","bold":"true","fill":"1F4E79","font.color":"FFFFFF"}},
 {"command":"set","path":"/Sheet1/A2","props":{"value":"1月"}},
@@ -88,7 +88,7 @@ officecli --version; node -p "const r='<技能根>/';[require(r+'node_modules/@o
 {"command":"set","path":"/Sheet1/B3","props":{"formula":"B2*(1+GrowthRate)","numFmt":"#,##0"}},
 {"command":"set","path":"/Sheet1/col[B]","props":{"width":"14"}},
 {"command":"set","path":"/Sheet1","props":{"freeze":"A2","orientation":"landscape","fitToPage":"1x0","printTitleRows":"1:1"}},
-{"command":"add","parent":"/Sheet1","type":"validation","props":{"sqref":"C2:C100","type":"list","formula1":"參數!$D$1:$D$2"}},
+{"command":"add","parent":"/Sheet1","type":"validation","props":{"sqref":"C2:C100","type":"list","formula1":"參數!$D\u00241:$D\u00242"}},
 {"command":"add","parent":"/Sheet1","type":"conditionalformatting","props":{"sqref":"A2:B3","type":"formula","formula":"$B2>43000","fill":"FFF2CC"}},
 {"command":"add","parent":"/Sheet1","type":"chart","props":{"chartType":"column","dataRange":"Sheet1!A1:B3","title":"月營收","anchor":"E2:L18"}}
 ]

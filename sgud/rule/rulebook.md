@@ -145,3 +145,9 @@
 | 擴充前盤點(R12) | 報告之盤點表;`node tools/verify-move.mjs --base HEAD skills/<技能> --refs --notes <註記檔>` | `missing=0 stale=0 refs=0`;盤點表無空格 |
 | update-pks 自驗 | `node skills/update-pks/scripts/self-test.mjs` | 末行 `RESULT cases=N fail=0` |
 | ai-event 監看程式自驗 | `node skills/role-handler-for-ai-event/scripts/self-test.mjs` | 末行 `RESULT cases=N fail=0` |
+
+## R16 SKILL.md 不寫 `$` 緊接數字
+
+- 規則:`skills/*/SKILL.md` 內(含程式碼區塊)不得出現 `$` 後接數字。金額寫「N 美元」,awk 欄位寫 `$(1)`,JSON 內之 Excel 絕對位址把列號前之 `$` 寫成 `\u0024`,或整段移到 `references/`。
+- 為何:帶引數調用技能時,Claude Code 以引數取代 `$0`、`$1`…,模型讀到之單價、指令因而是別的字,沒有任何訊息(實例:單價之 `$4` 變成引數之第 5 個字)。`references/` 等子檔由讀檔取得,不經取代。
+- 盤點:`node tools/check-skills.mjs`(為錯誤);測試 `node tools/test-check-skills.mjs` 之 [A1]、[A2]。

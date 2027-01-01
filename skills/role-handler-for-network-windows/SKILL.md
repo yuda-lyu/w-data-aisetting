@@ -97,7 +97,7 @@ MSYS_NO_PATHCONV=1 wevtutil qe System "/q:*[System[Provider[@Name='Tcpip'] and (
 # 目前範圍
 netsh int ipv4 show dynamicport tcp
 # 各狀態之連線數、範圍內已用之埠數(49152 改為上一列所示之起始埠)、TIME_WAIT 集中於哪個對方埠
-netstat -ano | awk '$1=="TCP"{s[$4]++; n=split($2,a,":"); if($4!="LISTENING")p[a[n]]=1; m=split($3,b,":"); if($4=="TIME_WAIT")r[b[m]]++} END{for(k in s)print k,s[k]; for(k in p)if(k+0>=49152)c++; print "used",c+0; for(k in r)if(r[k]>50)print "remote port",k,r[k]}'
+netstat -ano | awk '$(1)=="TCP"{s[$(4)]++; n=split($(2),a,":"); if($(4)!="LISTENING")p[a[n]]=1; m=split($(3),b,":"); if($(4)=="TIME_WAIT")r[b[m]]++} END{for(k in s)print k,s[k]; for(k in p)if(k+0>=49152)c++; print "used",c+0; for(k in r)if(r[k]>50)print "remote port",k,r[k]}'
 ```
 
 | 所見 | 判讀 |

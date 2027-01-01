@@ -28,6 +28,8 @@
 //  [中立] skills/dispatch-*/ 之現行敘述不得含代使用端取捨之字樣(NEUTRAL_BANNED; 模型之資料政策只標示,是否使用由使用端依其專案自行決定);
 //         例外: references/*-check-history.md(各版查核之歷程紀錄)、同一行含「官方」且禁詞位於「」內之逐字引用
 //  [隱形] 追蹤檔(含未忽略之新檔)含罕見空白或不可見字元(U+00A0、U+00AD、U+200B～U+200F、U+2028、U+2029、U+2060、非檔首之 U+FEFF)即提示
+//  [引數] SKILL.md 不得含 $ 緊接數字: 帶引數調用時, Claude Code 以引數取代 $0、$1…(程式碼區塊內亦然), 費用、awk 欄位、Excel 絕對位址因而變成別的字;
+//         references/ 等子檔不經取代, 不在此限
 //結果: 第一行為 CHECK-SKILLS errors=<n> warnings=<m>; 有錯誤離開碼 1, 只有提示離開碼 0
 import fs from 'fs'
 import path from 'path'
@@ -631,6 +633,7 @@ catch (e) {
     warn('git', `無法列出檔案,略過公開庫衛生檢查: ${e.message}`)
 }
 let reSecret = /(sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/
+let reSkillMd = /^skills\/[^/]+\/SKILL\.md$/
 let reIp = /(?<![\d.])((?:10|127|172|192|100)\.\d{1,3}\.\d{1,3}\.\d{1,3})(?![\d.])/g
 //[隱形] 以 \u{…} 書寫, 不放原始字元(工具寫檔時會把四位 \\u 跳脫解碼為原始字元, 肉眼不可見)
 let reHidden = /[\u{A0}\u{AD}\u{200B}-\u{200F}\u{2028}\u{2029}\u{2060}\u{FEFF}]/gu
@@ -670,6 +673,9 @@ for (let f of files) {
         }
         for (let [k, c] of hid) {
             warn(`${f}:${i + 1}`, `含不可見或罕見空白字元 ${k}(${c} 處); 說明文字改寫為可見之「${k}」, 程式改用 \\u{…} 或 String.fromCodePoint`)
+        }
+        if (reSkillMd.test(f) && /\$\d/.test(ln)) {
+            err(`${f}:${i + 1}`, '$ 緊接數字: 帶引數調用時會被引數取代; 金額改寫「N 美元」, awk 欄位寫 $(1), JSON 內之 $ 寫 \\u0024, 或移到 references/')
         }
         if (reSecret.test(ln)) {
             err(`${f}:${i + 1}`, '疑似金鑰或私鑰(公開庫不得含)')

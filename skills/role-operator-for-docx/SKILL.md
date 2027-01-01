@@ -93,7 +93,7 @@ officecli --version; node -p "const r='<技能根>/';[require(r+'node_modules/@o
 ```json
 [
 {"command":"add","parent":"/body","type":"paragraph","props":{"text":"第一章 總覽","style":"Heading1"}},
-{"command":"add","parent":"/body","type":"paragraph","props":{"text":"營收 $50M,優於計畫.","spaceAfter":"8pt"}},
+{"command":"add","parent":"/body","type":"paragraph","props":{"text":"營收 5,000 萬元,優於計畫.","spaceAfter":"8pt"}},
 {"command":"add","parent":"/body","type":"table","props":{"rows":"3","cols":"3","width":"100%"}},
 {"command":"set","path":"/body/tbl[1]/tr[1]","props":{"header":"true","c1":"項目","c2":"營收","c3":"成長"}},
 {"command":"set","path":"/body/tbl[1]/tr[1]/tc[1]","props":{"fill":"1F4E79","bold":"true","color":"FFFFFF"}},
