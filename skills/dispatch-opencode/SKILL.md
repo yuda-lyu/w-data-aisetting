@@ -119,6 +119,7 @@ d=./tmp/<案名>; end=$(( $(date +%s) + 6900 )); while [ ! -f "$d/result.json" ]
 | `ok: true` | 只代表跑完且有文字 | 驗產物。帶 `compacted: true`（`w-dispatch-ai` 1.0.180 起，須開 `detectTruncation`），或 stdout 混入「## Objective」之類的摘要，代表脈絡中途被壓縮過，結論可能不完整：重驗內容，或拆小重派。沒有這個欄位不保證沒壓縮過 |
 | `errorType: 'denied'` | `ask` 被拒而整段結束；`deniedTool`、`deniedRule` 指出是哪個 | 見下節。規則不變就不要原樣重派。**被拒那一步已有文字時會漏判成 `ok: true`**：看 `result.finish`，`stop` 才是正常收尾，`tool_calls` 代表最後停在工具呼叫，多半是被拒而中止 |
 | `'quota'`、`failureKind: 'rate-limit'` | 額度用盡或限流；CLI 本身會一直等，套件已代為終止 | 免費額度逐模型計，換另一個免費條目仍可能可用；Go 是整把金鑰共用一組額度 |
+| `'exec'` 帶 `failureKind: 'context-too-long'`（`w-dispatch-ai` 1.0.181 起） | 提示詞超過該模型的脈絡上限，被伺服器拒收 | 換金鑰與重跑都沒用：縮短提示詞，或換脈絡較大的條目。遞補鏈會自行跳過該條目續試下一條，被跳過者列於 `contextTooLong` |
 | `'incomplete'` | 推理加正文用完輸出上限 | 把任務拆窄，不重試同一請求；細節見〈診斷〉 |
 | `'validation'` | 回覆是空的 | 先看 `stdout.log` 最後幾個事件 |
 | `'params'` | 選項給了無效值，沒有啟動 | 照 `error` 改 |
