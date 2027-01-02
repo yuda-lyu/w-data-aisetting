@@ -48,6 +48,7 @@ Windows 之 `core.autocrlf=true` 下,`git archive`、`git show`、checkout、`gi
 
 1. 同一行程要並存兩版者才改以 `resolve` 換網址(形式見 [sandbox-run.md](sandbox-run.md) §3);副本位於套件樹外時,由副本發出之裸名匯入找不到相依:把 `context.parentURL` 換回原 `src/` 之對應檔再呼叫 `nextResolve`.**這只對 ESM 有效**:`require` 與 `createRequire(…).resolve` 仍自副本起算而得 `MODULE_NOT_FOUND`,須以 `createRequire(<原檔>).resolve(<名稱>)` 算出後回 `{ url, shortCircuit: true }`,並以旗標避免該次解析再進同一掛鉤(Node 26 實測).兩版之載入工具各自註冊掛鉤者不放同一行程:`registerHooks` 為全行程共用,先註冊者也會改寫後載入之一版,紅綠混在一起而像不穩定;各以獨立子行程載入.
 2. 行程結束時把實際換入之檔記入紀錄檔並核對:路徑樣式寫錯時沒有任何錯誤,修前版全綠、各變異皆「存活」.
+3. **打包工具開了檔案快取者(如 webpack 之 `cache.type: 'filesystem'`),快取鍵須含原始碼資料夾**:否則換了資料夾仍沿用前一次之解析結果,修前版與各變異都在測同一份.徵兆為不同版本之紅案與通過數完全相同;採信前先確認修前版為紅(使用端回報).
 
 ## 6. 修前版之副作用、懸置與崩潰
 
