@@ -134,8 +134,8 @@ Max、Ultra、Team 方案每月贈送 API 額度，須先在 claude.ai 的 Billi
 
 | `failureKind` | 意義與處置 |
 |---|---|
-| `no-credit` | 這把金鑰沒額度（CLI 的說法已自動以 REST 交叉確認）；遞補會換下一把 |
-| `env-error` | CLI 說沒額度但 REST 成功：呼叫方式錯了（多半是加了 `--bare` 或只用 `env` 傳金鑰），不是沒額度 |
+| `no-credit` | 這把金鑰沒額度（CLI 的說法已自動以 REST 交叉確認；`w-dispatch-ai` 1.0.182 起，`json` 或 `stream-json` 輸出已有計費紀錄者屬做到一半用盡，不論確認結果皆歸此類）；遞補會換下一把 |
+| `env-error` | CLI 說沒額度但 REST 成功，且輸出沒有計費紀錄：呼叫方式錯了（多半是加了 `--bare` 或只用 `env` 傳金鑰），不是沒額度 |
 | `context-too-long` | 提示詞太長；換金鑰沒用，縮短提示詞或換上下文更大的模型 |
 | `rate-limit`、`overloaded`、`network` | 稍後再試，不當成沒額度 |
 | `key-invalid`、`no-permission` | 金鑰或權限問題，換一把或回報 |
